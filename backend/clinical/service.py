@@ -125,6 +125,7 @@ def read(tx, actor, cmd, now):
         return dict(
             staff=actor,
             voice=doctor and dictation.enabled(),
+            consultationLayout=live.get("consultationLayout", "steps"),
             today=str(now.date()),
             active=live["active"],
             clinic=policy(live, now.date())["name"],
@@ -166,6 +167,20 @@ def write(tx, actor, cmd, now, demo):
     action = cmd.action
     doctor = actor["role"] == DENTIST
     portal = actor["role"] == "Patient"
+    if action == "consultation-layout":
+        check(doctor, "Dentist access required.", 403)
+        layout = d.get("layout")
+        require(layout in ("steps", "scroll"), "Select a consultation layout.")
+        live = tx.get("live", empty_live())
+        current = live.get("consultationLayout", "steps")
+        check(
+            d.get("previous") == current or current == layout,
+            "Clinic layout changed on another device. Refresh and retry.",
+        )
+        if layout != current:
+            live["consultationLayout"] = layout
+            tx.put("live", live)
+        return dict(consultationLayout=layout, target=layout)
     if action == "publish" and not portal:
         return publish(tx, d, actor, now)
     if action == "catalogue-change" and doctor:

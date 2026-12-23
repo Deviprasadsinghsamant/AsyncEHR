@@ -4,7 +4,13 @@ import { indications } from "./suggestions";
 import { variant } from "./medicineFields";
 import { medicineIndex, searchMedicines } from "./search";
 
-export function SuggestionLinks({ options, context, select }) {
+export function SuggestionLinks({
+  options,
+  context,
+  select,
+  navigate,
+  hasCatalogue,
+}) {
   return (
     <div className="stack">
       {options.reviewedByGroq && (
@@ -37,9 +43,8 @@ export function SuggestionLinks({ options, context, select }) {
           <Button
             key={id}
             icon="pulse"
-            onClick={() =>
-              document.getElementById(id)?.scrollIntoView({ block: "start" })
-            }
+            disabled={id === "prescription" && !hasCatalogue}
+            onClick={() => navigate(id)}
           >
             {label} · {items.length}
           </Button>

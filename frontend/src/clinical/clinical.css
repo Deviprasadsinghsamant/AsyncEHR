@@ -136,30 +136,6 @@ dd .report {
   }
 }
 
-.visitNav {
-  position: sticky;
-  top: 0;
-  z-index: 4;
-  display: flex;
-  overflow: auto;
-  gap: 4px;
-  background: #f5f8f9ed;
-  padding: 6px 0;
-  scrollbar-width: none;
-  backdrop-filter: blur(6px);
-}
-.visitNav button {
-  color: #176457;
-  border: 1px solid #cfdfdb;
-  background: white;
-  border-radius: 22px;
-  flex: none;
-  min-height: 36px;
-  font-size: 13px;
-}
-.visitNav button:hover {
-  background: var(--soft);
-}
 .records section[id] {
   scroll-margin-top: 64px;
 }

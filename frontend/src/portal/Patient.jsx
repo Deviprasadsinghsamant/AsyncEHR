@@ -7,7 +7,7 @@ import { Document } from "../clinical/Document";
 export function Reports({ p, doctor, write, read, safe, today, refresh }) {
   const [doc, show] = useState();
   return (
-    <div className="grid">
+    <div className="grid cardPair">
       <section className="card stack">
         <h2>Requested reports</h2>
         {!p.reports?.length && (
@@ -117,7 +117,7 @@ export function Access({ p, write, read, safe, today }) {
   const [invite, set] = useState(),
     [log, show] = useState([]);
   return (
-    <div className="grid">
+    <div className="grid cardPair">
       <section className="stack card">
         <h2>Portal access</h2>
         <Contact p={p} write={write} issued={set} />
@@ -210,7 +210,7 @@ export function Personal({ p, write, staff, tab }) {
     "Shared history",
   ];
   return (
-    <div className="grid">
+    <div className="grid cardPair">
       <Form
         key={tab}
         className="card stack"

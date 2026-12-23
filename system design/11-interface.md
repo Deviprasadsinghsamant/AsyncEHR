@@ -23,7 +23,7 @@ The front desk handles interruptions throughout the day. Keep the person in the 
 - Use the staff search button or Ctrl K to look up a phone number. Only a submitted search sends a lookup. Queue filtering stays on the device.
 - Keep urgent text visible even when other actions are in the patient menu. Reserve red for errors and urgent attention. Pair color with explicit labels.
 - Use the avatar menu for sign-out and reminder settings. Keep token refresh mounted across navigation. Never place patient data in the service worker cache.
-- Desktop navigation collapses into the menu on narrow screens. Patient chart sections remain reachable in a horizontal tab strip. Consultation shortcuts scroll to sections without replacing the draft.
+- Desktop navigation collapses into the menu on narrow screens. Patient chart sections remain reachable in a horizontal tab strip. Consultations support a section at a time or continuous scrolling. Both layouts use the same mounted forms and share one draft. See [clinic usability](12-clinic-usability.md).
 - Load DM Sans from the local build. The build copies its license alongside the font. Keep the PWA cache list in sync when introducing static assets.
 
 ## Review checklist

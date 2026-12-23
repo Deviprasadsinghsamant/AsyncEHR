@@ -97,6 +97,13 @@ assert.equal(total(example.lines),10000)
 assert.deepEqual(applyTemplate(after,null,'',activeCatalog),{...before,treatment:null})
 assert.throws(()=>applyTemplate(before,example,'2026-12-28',{medicines:[],procedures:[]}))
 
+import {sectionAtViewport,visitSections} from '../src/clinical/visitSections.js';
+const sections=visitSections(true);
+assert.deepEqual(sections.map(s=>s.id),["notes","assessment","treatment","teeth","prescription","investigations"]);
+assert.deepEqual(visitSections(false).map(s=>s.id),["notes","assessment","teeth","investigations"]);
+assert.equal(sectionAtViewport(sections,id=>sections.findIndex(s=>s.id===id)*300-830,90),"teeth");
+assert.equal(sectionAtViewport(sections,()=>300,90),"notes");
+assert.equal(sectionAtViewport(sections,()=>300,90,"investigations"),"investigations");
 import {deskPages,recordsPages,deskRoute,workspaceRoute,destination} from "../src/shared/navigation.js";
 import {waited} from "../src/desk/queueTime.js";
 for(const name of Object.keys(deskPages)){

@@ -50,7 +50,7 @@ export function Directory({
           </div>
         </section>
       )}
-      <div className="grid">
+      <div className="grid cardPair">
         <section className="card stack">
           <h2>{entry ? "Link an existing chart" : "Find a patient"}</h2>
           <Form
@@ -67,6 +67,12 @@ export function Directory({
               readOnly={!!entry}
             />
           </Form>
+          {people === null && !entry && (
+            <p className="notice">
+              Search before creating a chart. If family members share a number,
+              confirm the patient's name and date of birth.
+            </p>
+          )}
           {people?.length === 0 && <Empty>No charts for this number.</Empty>}
           {people?.map((person) => (
             <article className="line" key={person.id}>

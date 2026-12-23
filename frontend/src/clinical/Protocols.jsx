@@ -8,7 +8,7 @@ export function Protocols({ catalog, write, back, safe }) {
         <h2>Clinic suggestions</h2>
         <Button onClick={back}>Back to catalogue</Button>
       </header>
-      <div className="grid">
+      <div className="grid cardPair">
         <Form
           className="card stack"
           label="Approve suggestion"

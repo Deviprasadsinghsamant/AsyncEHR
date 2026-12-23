@@ -1,0 +1,273 @@
+.consultTools,
+.sectionMenu,
+.layoutSwitch,
+.layoutDefault,
+.sectionLinks {
+  display: flex;
+  align-items: center;
+}
+.consultTools {
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.consultTools .error {
+  flex-basis: 100%;
+}
+.layoutSwitch {
+  padding: 3px;
+  background: #e5edee;
+  border-radius: 11px;
+  gap: 3px;
+}
+.layoutSwitch button,
+.consultToolsActions .btn,
+.makeDefault {
+  font-size: 13px;
+  min-height: 36px;
+  padding: 7px 11px;
+}
+.layoutSwitch button {
+  color: #546972;
+}
+.layoutSwitch button[aria-pressed="true"] {
+  color: #075f52;
+  background: white;
+  box-shadow: 0 1px 4px #153d3615;
+}
+.layoutDefault {
+  gap: 4px;
+  font-size: 12px;
+}
+.layoutDefault svg {
+  color: var(--brand);
+  width: 16px;
+}
+.makeDefault {
+  color: var(--brand);
+  padding-inline: 4px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.consultToolsActions .btn[aria-expanded="true"] {
+  background: var(--soft);
+  border-color: #9ed5c9;
+  color: #095f55;
+}
+.consultTools + div[hidden],
+.visitPage[hidden],
+.visitAux[hidden] {
+  display: none;
+}
+.sectionMenu {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 8px;
+  border-radius: 14px;
+  background: white;
+  border: 1px solid var(--line);
+  box-shadow: 0 3px 10px #192e3706;
+}
+.sectionMenu > .btn {
+  min-height: 38px;
+  min-width: 38px;
+  padding: 6px;
+  border-radius: 9px;
+}
+.sectionMenu button:disabled {
+  cursor: default;
+}
+.sectionLinks {
+  gap: 5px;
+  flex: 1;
+  justify-content: space-between;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.sectionLinks button {
+  gap: 7px;
+  flex: 1 0 auto;
+  white-space: nowrap;
+  font-size: 13px;
+  color: #475e67;
+  padding: 7px 9px;
+  min-height: 38px;
+}
+.sectionLinks span {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  background: #eef2f4;
+  border-radius: 50%;
+  font-size: 12px;
+}
+.sectionLinks [aria-current="step"] {
+  background: #e3f5ee;
+  color: #066452;
+}
+.sectionLinks [aria-current="step"] span {
+  background: var(--brand);
+  color: white;
+}
+.sectionSelect {
+  display: none;
+}
+.srOnly {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.visitPage:focus {
+  outline: none;
+}
+.visitPage .card > header h2 {
+  margin: 0;
+}
+.visitPage .grid textarea {
+  min-height: 82px;
+}
+.visitPage .stack.card {
+  gap: 16px;
+}
+.visitFields {
+  border: 0;
+  padding: 0;
+}
+.visitFields .toolbar {
+  bottom: max(6px, env(safe-area-inset-bottom));
+  gap: 8px;
+  padding: 10px;
+}
+.visitFields .visitStatus {
+  display: flex;
+  flex: 1 1 110px;
+  flex-direction: column;
+  min-width: 0;
+  padding-left: 4px;
+}
+.visitStatus strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+.visitPage :is(input, textarea, select, button) {
+  scroll-margin-block: 80px 110px;
+}
+.visitFields .toolbar .btn {
+  min-height: 40px;
+}
+.visitFields .nextPage {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .visitPage:not([hidden])[data-direction="forward"] {
+    animation: pageForward 0.16s ease-out;
+  }
+  .visitPage:not([hidden])[data-direction="backward"] {
+    animation: pageBackward 0.16s ease-out;
+  }
+  @keyframes pageForward {
+    from {
+      opacity: 0.6;
+      transform: translateX(8px);
+    }
+  }
+  @keyframes pageBackward {
+    from {
+      opacity: 0.6;
+      transform: translateX(-8px);
+    }
+  }
+}
+@media (max-width: 1150px) {
+  .sectionMenu .sectionLinks {
+    display: none;
+  }
+  .sectionMenu .sectionSelect {
+    display: block;
+    flex: 1;
+    border: 0;
+    background: #e9f6f2;
+    font-size: 14px;
+    color: #0b6758;
+    font-weight: 670;
+    min-height: 40px;
+  }
+}
+@media (max-width: 700px) {
+  .consultTools {
+    gap: 8px;
+  }
+  .consultTools > .row {
+    width: 100%;
+    gap: 6px;
+    justify-content: space-between;
+  }
+  .layoutSwitch button,
+  .makeDefault {
+    font-size: 12px;
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .consultToolsActions .btn {
+    flex: 1;
+    min-height: 40px;
+  }
+  .layoutSwitch .icon {
+    width: 16px;
+  }
+  .sectionMenu {
+    padding: 5px;
+    gap: 6px;
+  }
+  .sectionMenu > .btn {
+    min-height: 42px;
+    min-width: 42px;
+  }
+  .visitFields .toolbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 7px;
+  }
+  .visitFields .toolbar small {
+    grid-column: 1/-1;
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .visitFields .toolbar .btn {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .visitStatus span {
+    flex-shrink: 0;
+    max-width: 65%;
+    text-align: right;
+  }
+  .visitFields .toolbar .btn.nextPage {
+    display: none;
+  }
+  .visitPage .grid textarea {
+    min-height: 74px;
+  }
+}
+@media (max-width: 370px) {
+  .layoutSwitch .icon {
+    display: none;
+  }
+  .layoutDefault {
+    font-size: 11px;
+  }
+}

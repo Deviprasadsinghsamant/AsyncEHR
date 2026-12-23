@@ -1,4 +1,11 @@
 import { ChartAssistant, useChartAssistant } from "./ChartAssistant";
+import {
+  ConsultationTools,
+  SectionMenu,
+  VisitPage,
+  useConsultationFlow,
+} from "./ConsultationFlow";
+import { Icon } from "../shared/Icon";
 import { PatientPlan } from "../treatment/PatientPlan";
 import { SuggestionLinks, SuggestionPanel } from "./SuggestionPanel";
 import { optionsFor } from "./suggestions";
@@ -33,7 +40,17 @@ export function Visit({
   safe,
   voice,
   today,
+  clinicLayout,
+  saveLayout,
 }) {
+  const flow = useConsultationFlow({ clinicLayout, catalog });
+  const [panel, setPanel] = useState(
+    clinicLayout === "scroll" && voice ? "voice" : "",
+  );
+  const [missingComplaint, markMissing] = useState(false);
+  function togglePanel(name) {
+    setPanel((open) => (open === name ? "" : name));
+  }
   const [draft, set] = useState(
     () =>
       p.draft || { ...p.profile, teeth: [], rx: [], entry: entry?.id || "" },
@@ -60,7 +77,39 @@ export function Visit({
     today,
     context,
   });
-  const assist = { options, context, select: selectContext };
+  const blocked = busy || voiceBusy || assistant.working;
+  const assist = {
+    options,
+    context,
+    select: selectContext,
+    navigate: flow.navigate,
+    hasCatalogue: !!catalog,
+  };
+  function noteFields(names) {
+    return (
+      <div className="grid">
+        {names.map((name) => (
+          <Field
+            key={name}
+            name={name}
+            optional={name !== "complaint"}
+            id={name === "complaint" ? "chief-complaint" : undefined}
+            aria-invalid={
+              (name === "complaint" && missingComplaint) || undefined
+            }
+            label={fields[name] + (name === "complaint" ? " *" : "")}
+            maxLength={3000}
+            multi
+            value={draft[name] || ""}
+            onChange={(e) => {
+              if (name === "complaint") markMissing(false);
+              update(name, e.target.value);
+            }}
+          />
+        ))}
+      </div>
+    );
+  }
   const prior = useRef();
   function discardNote() {
     if (
@@ -70,6 +119,7 @@ export function Visit({
     )
       return;
     assistant.clear();
+    markMissing(false);
     set(prior.current.draft);
     selectContext(prior.current.context);
     note(prior.current.status);
@@ -91,6 +141,8 @@ export function Visit({
       ),
     };
     set(next);
+    setPanel("");
+    markMissing(false);
     assistant.review(next);
     transcript(result);
     verify(false);
@@ -112,8 +164,10 @@ export function Visit({
   async function save(review = false) {
     if (saving.current || voiceBusy || assistant.working || !reviewed) return;
     if (review && !draft.complaint?.trim()) {
-      document.getElementById("chief-complaint")?.focus();
-      throw Error("Enter the chief complaint before signing.");
+      markMissing(true);
+      setPanel("");
+      flow.navigate("notes", "chief-complaint");
+      return;
     }
     saving.current = true;
     lock(true);
@@ -151,168 +205,186 @@ export function Visit({
   }, []);
   return (
     <>
-      <nav className="visitNav" aria-label="Consultation sections">
-        {[
-          ["notes", "Notes"],
-          ...(catalog ? [["treatment", "Plan"]] : []),
-          ["teeth", "Dental chart"],
-          ...(catalog ? [["prescription", "Prescription"]] : []),
-          ["investigations", "Tests"],
-        ].map(([id, label]) => (
-          <button
-            type="button"
-            key={id}
-            onClick={() =>
-              document.getElementById(id)?.scrollIntoView({ block: "start" })
-            }
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-      <details className="card history">
-        <summary>
-          Past health records and consultations ({p.timeline.length})
-        </summary>
+      <ConsultationTools
+        {...{ flow, clinicLayout, saveLayout, voice, panel, blocked }}
+        onPanel={togglePanel}
+        historyCount={p.timeline.length}
+      />
+      <section className="card stack visitAux" hidden={panel !== "history"}>
+        <header>
+          <h2>Past records and consultations</h2>
+          <Button
+            icon="close"
+            aria-label="Close history"
+            onClick={() => setPanel("")}
+          />
+        </header>
         <RecordHistory p={p} doctor read={read} />
-      </details>
+      </section>
       {voice && (
-        <ChartAssistant
-          p={p}
-          assistant={assistant}
-          disabled={busy || voiceBusy}
-        />
-      )}
-      {!reviewed ||
-      busy ||
-      assistant.working ||
-      (voice && !assistant.allowed) ? null : (
-        <VoiceNote
-          enabled={voice}
-          demo={demo}
-          patient={p.id}
-          onDraft={applyVoice}
-          onBusy={recording}
-        />
-      )}
-      <fieldset
-        className="stack"
-        disabled={busy || voiceBusy || assistant.working}
-      >
-        <Suggestions
-          note={voiceDraft}
-          discard={discardNote}
-          reviewed={reviewed}
-          accept={() => {
-            verify(true);
-            prior.current = null;
-            note("Unsaved changes");
-          }}
-        >
-          <SuggestionLinks {...assist} />
-        </Suggestions>
-        <section id="notes" className="stack card">
-          <header>
-            <h2>Consultation</h2>
-            <small>{status}</small>
-          </header>
-          {entry && entry.id !== draft.entry && (
-            <p className="notice">
-              This draft belongs to an earlier consultation. Review it before
-              continuing.
-            </p>
-          )}
-          <div className="grid">
-            {Object.entries(fields).map(([name, label]) => (
-              <Field
-                key={name}
-                {...{ name, label }}
-                optional={name !== "complaint"}
-                id={name === "complaint" ? "chief-complaint" : undefined}
-                label={label + (name === "complaint" ? " *" : "")}
-                maxLength={3000}
-                multi
-                value={draft[name] || ""}
-                onChange={(e) => update(name, e.target.value)}
+        <div className="stack visitAux" hidden={panel !== "voice"}>
+          <ChartAssistant
+            p={p}
+            assistant={assistant}
+            disabled={busy || voiceBusy}
+          />
+          {assistant.allowed && reviewed && (
+            <fieldset disabled={busy || assistant.working}>
+              <VoiceNote
+                enabled={voice}
+                demo={demo}
+                patient={p.id}
+                onDraft={applyVoice}
+                onBusy={recording}
               />
-            ))}
-          </div>
-        </section>
-        {!voiceDraft && (
-          <section className="card stack">
-            <h2>Clinical suggestions</h2>
-            <SuggestionLinks {...assist} />
-          </section>
-        )}
-        {catalog && (
-          <PatientPlan
-            catalog={catalog}
-            draft={draft}
-            today={today}
+            </fieldset>
+          )}
+          {!reviewed && (
+            <small>Check the current draft before starting another note.</small>
+          )}
+        </div>
+      )}
+      {assistant.error && panel !== "voice" && (
+        <p className="error" role="alert">
+          {assistant.error}
+        </p>
+      )}
+      {voiceDraft && !reviewed && (
+        <fieldset className="stack" disabled={blocked}>
+          <Suggestions
+            note={voiceDraft}
+            discard={discardNote}
             reviewed={reviewed}
-            replace={(next) => {
-              set(next);
-              dirty.current = true;
+            accept={() => {
+              verify(true);
+              prior.current = null;
               note("Unsaved changes");
             }}
-            save={safe(async () => {
-              await save();
-              if (!dirty.current) change("Estimate");
-            })}
-          />
-        )}
-        <Dental
-          existing={p.findings}
-          items={draft.teeth}
-          update={(items) => update("teeth", items)}
-        />
-        {catalog && (
-          <Prescription
-            items={draft.rx}
-            update={(items) => update("rx", items)}
-            {...{ catalog, write, suggestion }}
           >
-            <SuggestionPanel
-              {...assist}
-              medication
+            <SuggestionLinks {...assist} />
+          </Suggestions>
+        </fieldset>
+      )}
+      <SectionMenu flow={flow} blocked={blocked} />
+      <fieldset className="stack visitFields" disabled={blocked}>
+        <VisitPage flow={flow} id="notes">
+          <section id="notes" className="stack card">
+            <header>
+              <h2>Consultation notes</h2>
+              <small>{status}</small>
+            </header>
+            {entry && entry.id !== draft.entry && (
+              <p className="notice">
+                This draft belongs to an earlier consultation. Review it before
+                continuing.
+              </p>
+            )}
+            {missingComplaint && (
+              <p role="alert" className="error">
+                Enter the chief complaint before signing.
+              </p>
+            )}
+            {noteFields(["complaint", "history", "allergies", "current"])}
+          </section>
+        </VisitPage>
+        <VisitPage flow={flow} id="assessment">
+          <section className="card stack">
+            <h2>Assessment &amp; advice</h2>
+            {noteFields(["exam", "assessment", "plan", "advice"])}
+          </section>
+          {voiceDraft && reviewed && (
+            <details className="card">
+              <summary>Reviewed dictation</summary>
+              <p>{voiceDraft.transcript}</p>
+            </details>
+          )}
+          {(!voiceDraft || reviewed) && (
+            <section className="card stack">
+              <h2>Clinical suggestions</h2>
+              <SuggestionLinks {...assist} />
+            </section>
+          )}
+        </VisitPage>
+        <VisitPage flow={flow} id="treatment">
+          {catalog && (
+            <PatientPlan
               catalog={catalog}
-              items={draft.rx}
-              add={suggest}
-              write={write}
+              draft={draft}
+              today={today}
+              reviewed={reviewed}
+              replace={(next) => {
+                set(next);
+                dirty.current = true;
+                note("Unsaved changes");
+              }}
+              save={safe(async () => {
+                await save();
+                if (!dirty.current) change("Estimate");
+              })}
             />
-          </Prescription>
-        )}
-        <section className="card stack" id="investigations">
-          <h2>Investigations</h2>
-          <SuggestionPanel {...assist} items={tests} add={addTest} />
-          {tests.map((t) => (
-            <div key={t} className="line">
-              <strong className="grow">{t}</strong>
-              <Button
-                onClick={() =>
-                  update(
-                    "tests",
-                    tests.filter((x) => x !== t),
-                  )
-                }
-              >
-                Remove
-              </Button>
-            </div>
-          ))}
-          <Form
-            className="row"
-            label="Add test"
-            submit={(d, f, t) => {
-              addTest(d.test);
-              t.reset();
-            }}
-          >
-            <Field name="test" label="Test name" maxLength={120} />
-          </Form>
-        </section>
+          )}
+        </VisitPage>
+        <VisitPage flow={flow} id="teeth">
+          <Dental
+            existing={p.findings}
+            items={draft.teeth}
+            update={(items) => update("teeth", items)}
+          />
+        </VisitPage>
+        <VisitPage flow={flow} id="prescription">
+          {catalog && (
+            <Prescription
+              items={draft.rx}
+              update={(items) => update("rx", items)}
+              {...{ catalog, write, suggestion }}
+            >
+              <SuggestionPanel
+                {...assist}
+                medication
+                catalog={catalog}
+                items={draft.rx}
+                add={suggest}
+                write={write}
+              />
+            </Prescription>
+          )}
+        </VisitPage>
+        <VisitPage flow={flow} id="investigations">
+          <section className="card stack" id="investigations">
+            <h2>Investigations</h2>
+            <SuggestionPanel {...assist} items={tests} add={addTest} />
+            {tests.map((t) => (
+              <div key={t} className="line">
+                <strong className="grow">{t}</strong>
+                <Button
+                  onClick={() =>
+                    update(
+                      "tests",
+                      tests.filter((x) => x !== t),
+                    )
+                  }
+                >
+                  Remove
+                </Button>
+              </div>
+            ))}
+            <Form
+              className="row"
+              label="Add test"
+              submit={(d, f, t) => {
+                addTest(d.test);
+                t.reset();
+              }}
+            >
+              <Field name="test" label="Test name" maxLength={120} />
+            </Form>
+          </section>
+        </VisitPage>
         <div className="toolbar row">
-          <small>{status}</small>
+          <small className="visitStatus">
+            <strong title={p.name}>{p.name}</strong>
+            <span>{status}</span>
+          </small>
           <Button
             onClick={safe(async () => {
               if (!confirm("Discard this draft?")) return;
@@ -326,9 +398,23 @@ export function Visit({
           <Button disabled={!reviewed} onClick={safe(() => save())}>
             Save draft
           </Button>
-          <Button disabled={!reviewed} primary onClick={safe(() => save(true))}>
-            Review & sign
+          <Button
+            disabled={!reviewed}
+            primary={!flow.steps || !flow.next}
+            onClick={safe(() => save(true))}
+          >
+            Review &amp; sign
           </Button>
+          {flow.steps && flow.next && (
+            <button
+              className="btn primary nextPage"
+              type="button"
+              onClick={() => flow.navigate(flow.next.id)}
+            >
+              Next · {flow.next.label}
+              <Icon name="next" />
+            </button>
+          )}
         </div>
       </fieldset>
       {review && (

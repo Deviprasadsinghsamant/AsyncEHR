@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, Check, Field, Form, Empty } from "../shared/UI";
-import { money, paise, clock } from "../shared/api";
+import { money, paise } from "../shared/api";
 import { teeth } from "../clinical/teeth";
 const Price = ({ name, label, ...props }) => (
   <Field
@@ -22,7 +22,7 @@ export function Quote({ catalog, today, write, change }) {
       </Empty>
     );
   return (
-    <div className="grid">
+    <div className="grid cardPair">
       <Form
         className="card stack"
         label="Add line"
@@ -189,78 +189,4 @@ export function Transactions({ doc, doctor, submit }) {
         )}
       </section>
     );
-}
-export function Ledger({
-  report: r,
-  day,
-  select,
-  doctor,
-  today,
-  write,
-  safe,
-  open,
-}) {
-  return (
-    <div className="grid">
-      <section className="stack card">
-        <Field
-          type="date"
-          label="Business date"
-          value={day}
-          max={today}
-          onChange={(e) => select(e.target.value)}
-        />
-        <h2>Net collected · {money(r.captured - r.refunded)}</h2>
-        {["billed", "captured", "refunded", "credits", "cash"].map((k) => (
-          <header key={k}>
-            <strong>{k}</strong>
-            {money(r[k])}
-          </header>
-        ))}
-        {r.entries.map((x) => (
-          <div className="line" key={x.id}>
-            <span className="grow">
-              {clock(x.time)} · {x.kind} · {money(x.amount)}
-            </span>
-            <Button onClick={safe(() => open(x.patient, "Timeline"))}>
-              Chart
-            </Button>
-          </div>
-        ))}
-      </section>
-      {r.close ? (
-        <section className="card stack">
-          <h2>Day closed</h2>
-          {["opening", "counted", "expected", "variance"].map((k) => (
-            <p key={k}>
-              {k} · {money(r.close[k])}
-            </p>
-          ))}
-          <p>{r.close.reason}</p>
-        </section>
-      ) : (
-        doctor && (
-          <Form
-            className="card stack"
-            label="Close business day"
-            submit={(d) =>
-              write("close-day", {
-                day,
-                count: r.entries.length,
-                opening: paise(d.opening),
-                counted: paise(d.counted),
-                reason: d.reason,
-              })
-            }
-          >
-            <h2>Cash reconciliation</h2>
-            <Price name="opening" label="Opening float" />
-            <Price name="counted" label="Cash counted" />
-            <Field name="reason" label="Reason for any difference" optional />
-            <Check name="confirmed">No further postings for this day</Check>
-          </Form>
-        )
-      )}
-    </div>
-  );
 }

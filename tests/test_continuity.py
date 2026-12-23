@@ -242,6 +242,25 @@ class ContinuityTests(TestCase):
             with patch.dict(os.environ, K_SERVICE="real"):
                 self.assertFalse(dictation.chart_enabled())
 
+    def test_consultation_layout(self):
+        c = self.c
+        c.invite()
+        c.op("save", dict(complaint="Example"))
+        before = c.view()
+        self.assertEqual(c.op("home")["consultationLayout"], "steps")
+        setting = dict(layout="scroll", previous="steps")
+        c.op("consultation-layout", setting, 403, portal=True)
+        c.op("consultation-layout", dict(setting, layout="other"), 422)
+        c.op("consultation-layout", setting)
+        self.assertEqual(c.op("home")["consultationLayout"], "scroll")
+        self.assertEqual(c.view()["draft"], before["draft"])
+        self.assertEqual(c.version, before["version"])
+        c.op("consultation-layout", dict(previous="steps", layout="steps"), 409)
+        c.op("consultation-layout", dict(previous="scroll", layout="steps"))
+        self.assertEqual(c.op("home")["consultationLayout"], "steps")
+        c.login("Reception")
+        c.op("consultation-layout", setting, 403)
+
     def test_clinic_metrics(self):
         c = self.c
         day = c.op("home")["today"]

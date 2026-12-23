@@ -91,52 +91,68 @@ export function Catalogue({ catalog, write, safe, refreshCatalog }) {
         )
         .slice(0, 50);
   return (
-    <div className="grid">
-      <section className="card stack">
-        <Tabs
-          choices={[
-            "medicines",
-            "procedures",
-            "Treatment plans",
-            pending.length > 0 && "Review",
-            "Rules",
-          ]}
-          value={kind}
-          change={select}
-        />
-        <Field
-          name="search"
-          type="search"
-          value={q}
-          onChange={(e) => set(e.target.value)}
-          optional
-        />
-        {items.map((m) => (
-          <article className="line" key={m.id}>
-            <strong className="grow">
-              {med ? variant(m) : m.name + " · " + money(m.price)}
-            </strong>
-            <Button
-              onClick={safe(
-                () =>
-                  confirm("Retire this item from future use?") &&
-                  write("catalogue-change", {
-                    kind,
-                    revision: catalog.version,
-                    retire: m.id,
-                  }),
-              )}
-            >
-              Retire
-            </Button>
-          </article>
-        ))}
-        <Button onClick={safe(refreshCatalog)}>Refresh catalogue</Button>
-      </section>
-      <section className="card stack">
-        <h2>{med ? "New medicine" : "New procedure"}</h2>
-        <NewItem key={kind} {...{ catalog, write, kind }} />
-      </section>
-    </div>
+    <>
+      <Tabs
+        choices={[
+          "Medicines",
+          "Procedures",
+          "Treatment plans",
+          pending.length > 0 && "Review",
+          "Rules",
+        ]}
+        value={med ? "Medicines" : "Procedures"}
+        change={(value) => {
+          set("");
+          select(
+            ["Medicines", "Procedures"].includes(value)
+              ? value.toLowerCase()
+              : value,
+          );
+        }}
+      />
+      <div className="grid cardPair">
+        <section className="card stack">
+          <h2>{med ? "Clinic medicines" : "Clinic procedures"}</h2>
+          <Field
+            name="search"
+            label="Search by name"
+            type="search"
+            value={q}
+            onChange={(e) => set(e.target.value)}
+            optional
+          />
+          <div className="catalogueList">
+            {!items.length && (
+              <Empty>{q ? "No matches found." : "No active items yet."}</Empty>
+            )}
+            {items.map((m) => (
+              <article className="line" key={m.id}>
+                <strong className="grow">
+                  {med ? variant(m) : m.name + " · " + money(m.price)}
+                </strong>
+                <Button
+                  onClick={safe(
+                    () =>
+                      confirm("Retire this item from future use?") &&
+                      write("catalogue-change", {
+                        kind,
+                        revision: catalog.version,
+                        retire: m.id,
+                      }),
+                  )}
+                >
+                  Retire
+                </Button>
+              </article>
+            ))}
+          </div>
+          <Button onClick={safe(refreshCatalog)}>Refresh catalogue</Button>
+        </section>
+        <section className="card stack cardForm">
+          <h2>{med ? "New medicine" : "New procedure"}</h2>
+          <NewItem key={kind} {...{ catalog, write, kind }} />
+        </section>
+      </div>
+    </>
   );
 }

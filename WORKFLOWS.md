@@ -14,7 +14,7 @@ Urgent patients appear first. Alert the dentist directly. The dentist acknowledg
 
 ## Dentist
 
-**Timeline** groups clinical and financial records by date. Search record labels, clinicians, dates and saved complaint previews. During a consultation expand **Past health records and consultations** to view full prior records without leaving the draft. Access is limited to the linked clinic chart, including submitted reports. Patient-private notes remain private.
+**Timeline** groups clinical and financial records by date. Search record labels, clinicians, dates and saved complaint previews. During a consultation choose **History** to view full prior records without leaving the draft. Access is limited to the linked clinic chart, including submitted reports. Patient-private notes remain private.
 
 The only required consultation narrative is **Chief complaint** at signing. Incomplete drafts may be saved. Prescription safety review and signing confirmation still apply. Adding a medicine to the catalogue requires only a name. Pick a route and form when known. **Catalogue → Review** contains inactive [imported presentations](catalogue/README.md). Review each entry individually. **Catalogue → Rules** controls local suggestions. See [voice and manual suggestion workflows](VOICE.md).
 
@@ -62,7 +62,16 @@ Enabling reminders on a patient device selects quiet hours from 9 pm to 8 am IST
 
 On the clinic desk, choose **Add walk-in** or **Book appointment**. Choose the three dots next to a patient to manage a queue entry or appointment. Use the week strip to view a date. The small queue search filters the displayed list by name, token or phone. The search button in the header or Ctrl K opens the separate patient chart lookup.
 
-On a phone, use the menu at the top left for workspace pages. The profile button at the top right opens reminder settings and sign-out. Inside a chart, use the tabs below the patient's name. In Consultation the shortcut row jumps directly to notes, the plan, dental chart, prescriptions and tests.
+On a phone, use the menu at the top left for workspace pages. The profile button at the top right opens reminder settings and sign-out. Inside a chart, use the tabs below the patient's name. In **Consultation**, pick the view that works for this visit.
+
+- **Sections** opens one page at a time. Use the arrows, choose a section by name or use the phone picker. Skip optional sections freely. **Review & sign** returns you to Notes if the chief complaint is missing.
+- **Scroll** keeps the whole form on one page. Use the section names or **Jump to section** to move directly to a field group.
+- **Set clinic default** appears when the selected view differs from the clinic preference. A dentist can use it to set the starting layout for the whole clinic. Reload other workspaces after saving their drafts to see the change. Until a preference is saved, visits start in Sections.
+- Switching layouts keeps partially entered fields in the open visit. Finish any **Add** actions and use **Save draft** before leaving the chart. Use **History** for past records and **Voice & AI** for dictation when available.
+
+### Check the cash drawer
+
+In **Ledger**, choose the business date above the cards. Check net collections and net cash separately. Enter the opening float and the amount counted. The difference is the count minus expected cash (opening float plus net cash). Explain any difference and verify that posting is finished before closing the day. Only the dentist can close it. Transactions for the selected day appear below the summary.
 
 ## Treatment progress
 

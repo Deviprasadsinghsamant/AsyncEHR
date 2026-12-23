@@ -17,7 +17,8 @@ import { Visit } from "./Visit";
 import { Catalogue } from "./Catalogue";
 import { Access, Personal, Reports } from "../portal/Patient";
 import { Timeline } from "./Timeline";
-import { Quote, Ledger } from "../billing/Billing";
+import { Ledger } from "../billing/Ledger";
+import { Quote } from "../billing/Billing";
 
 export function Workspace() {
   const [home, setHome] = useState(),
@@ -155,6 +156,17 @@ export function Workspace() {
     entry,
     catalog,
     voice: home.voice,
+    clinicLayout: home.consultationLayout || "steps",
+    saveLayout: async (layout) => {
+      const result = await act("consultation-layout", {
+        layout,
+        previous: home.consultationLayout || "steps",
+      });
+      setHome((old) => ({
+        ...old,
+        consultationLayout: result.consultationLayout,
+      }));
+    },
     dirty,
     refreshCatalog,
   };
@@ -409,7 +421,7 @@ export function Workspace() {
               tab === "Estimate" && <Quote {...ctx} />
             )}
             {tab === "Appointments" && (
-              <div className="grid">
+              <div className="grid cardPair">
                 <section className="card">
                   <h2>Visits</h2>
                   {!p.appointments?.length && (

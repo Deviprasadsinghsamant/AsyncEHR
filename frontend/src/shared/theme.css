@@ -222,6 +222,44 @@ footer {
   align-items: start;
   gap: 20px;
 }
+.cardPair {
+  align-items: stretch;
+  gap: 20px;
+}
+.cardPair > .card {
+  min-width: 0;
+}
+.cardPair > .card:only-child {
+  grid-column: 1/-1;
+}
+.cardPair > .card > h2:first-child {
+  margin: 0;
+  line-height: 1.4;
+}
+.cardPair > form.stack > .btn[type="submit"]:last-child {
+  margin-top: auto;
+}
+.cardPair > .cardForm > form.stack {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.cardPair > .cardForm > form.stack > .btn[type="submit"]:last-child,
+.cardPair > .card > .catalogueList + .btn {
+  margin-top: auto;
+}
+.catalogueList {
+  max-height: clamp(320px, 52vh, 660px);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding-right: 5px;
+}
+@media (max-width: 740px) {
+  .grid.cardPair {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
 .columns {
   grid-template-columns: minmax(0, 1.55fr) minmax(295px, 1fr);
 }

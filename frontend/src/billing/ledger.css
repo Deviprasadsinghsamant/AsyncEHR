@@ -1,0 +1,124 @@
+.businessDay {
+  justify-content: flex-start;
+  gap: 16px;
+}
+.businessDay label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.businessDay input {
+  width: auto;
+}
+.dayState {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 620;
+  color: #126956;
+  background: #dbf4e9;
+  border-radius: 8px;
+}
+.dayState.closed {
+  background: #e6ecf3;
+  color: #3e5367;
+}
+.dayState svg {
+  width: 16px;
+  height: 16px;
+}
+.ledger h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ledger h2 svg {
+  color: var(--brand);
+}
+.netAmount,
+.cashPreview {
+  background: #eef8f6;
+  border-radius: 12px;
+  padding: 16px 18px;
+}
+.netAmount strong {
+  display: block;
+  color: #066c5c;
+  letter-spacing: -0.035em;
+  font-size: 1.92rem;
+}
+.ledgerSummary .amountList {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.amountList > div {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+.amountList > div:first-child {
+  padding-top: 0;
+}
+.amountList > div:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.amountList dt {
+  font-weight: 500;
+  color: #526670;
+}
+.amountList dd,
+.ledgerEntries strong {
+  font-weight: 670;
+  font-variant-numeric: tabular-nums;
+}
+.amountFields,
+.cashPreview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.cashPreview {
+  background: #f4f7f8;
+  padding: 12px 15px;
+}
+.cashPreview strong {
+  font-size: 1.08rem;
+}
+.mismatch {
+  color: #9b4412;
+}
+.ledgerEntries p {
+  margin-top: 14px;
+  font-size: 0.93rem;
+}
+@media (max-width: 580px) {
+  .businessDay {
+    gap: 8px;
+    align-items: end;
+    justify-content: space-between;
+  }
+  .businessDay label {
+    display: grid;
+    gap: 5px;
+  }
+  .dayState {
+    margin: 5px 0;
+  }
+  .amountFields {
+    gap: 10px;
+  }
+  .amountFields label {
+    font-size: 0.81rem;
+  }
+  .ledgerEntries .grow {
+    flex-basis: 70px;
+  }
+}

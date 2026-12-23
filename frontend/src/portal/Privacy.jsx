@@ -30,7 +30,7 @@ export function Privacy({ p, refresh }) {
           {message}
         </p>
       )}
-      <div className="grid">
+      <div className="grid cardPair">
         <Form
           className="card stack"
           label="Download JSON"
