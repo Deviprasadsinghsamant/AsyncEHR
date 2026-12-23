@@ -19,14 +19,14 @@ $files = & $Gcloud meta list-files-for-upload
 if ($LASTEXITCODE -or !$files) { throw 'Could not check upload manifest.' }
 foreach ($file in $files) {
   $path = $file.Replace('\','/')
-  if ($path -notmatch '^(Dockerfile|\.dockerignore|backend/([a-z_]+/)*[a-z_]+\.py|backend/requirements\.txt|frontend/dist/(app\.(js|css)|sw\.js|index\.html|portal\.html|icon\.svg|icon-(192|512)\.png|(portal|manifest)\.webmanifest))$') {
+  if ($path -notmatch '^(Dockerfile|\.dockerignore|backend/([a-z_]+/)*[a-z_]+\.py|backend/requirements\.txt|frontend/dist/(app\.(js|css)|dm-sans\.woff2|dm-sans-license\.txt|sw\.js|index\.html|portal\.html|icon\.svg|icon-(192|512)\.png|(portal|manifest)\.webmanifest))$') {
     throw "Unexpected source file $file"
   }
 }
-& $Gcloud run deploy asyncclinic --project=$project --region=$region --source=. --quiet --no-allow-unauthenticated `
+& $Gcloud run deploy asyncclinic --project=$project --region=$region --source=. --quiet --no-allow-unauthenticated --invoker-iam-check `
   --build-service-account="projects/$project/serviceAccounts/$builder" --service-account=$runtime `
   --cpu=1 --memory=512Mi --cpu-throttling --min-instances=0 --max-instances=1 --concurrency=3 --timeout=90s `
-  --update-env-vars="FIRESTORE_PROJECT=$project,CLINIC_ID=asyncbros,CLINIC_NAME=AsyncBros Sol." 
+  --update-env-vars="FIRESTORE_PROJECT=$project,CLINIC_ID=asyncbros,CLINIC_NAME=AsyncBros Sol."
 if ($LASTEXITCODE) { throw 'Private deployment failed. Inspect the Cloud Build log.' }
 & $Gcloud run services describe asyncclinic --project=$project --region=$region --format='value(status.url,status.latestReadyRevisionName)'
 & $Gcloud run services get-iam-policy asyncclinic --project=$project --region=$region --format='table(bindings.role,bindings.members)'
