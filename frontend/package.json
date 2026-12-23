@@ -14,7 +14,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test tests/search.test.js",
+    "test": "node --test tests/search.test.js tests/capture.test.js",
     "format": "prettier --write src public/sw.js build.mjs"
   }
 }

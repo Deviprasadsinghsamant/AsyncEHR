@@ -1,6 +1,5 @@
 import { useState, useRef } from "react";
 import { api } from "../shared/api";
-import { Button } from "../shared/UI";
 
 export function useChartAssistant(p, draft, voice, write) {
   const [result, setResult] = useState(null);
@@ -20,8 +19,10 @@ export function useChartAssistant(p, draft, voice, write) {
     clear();
     try {
       await action();
+      return true;
     } catch (e) {
       setError(e.message);
+      return false;
     } finally {
       pending.current = false;
       setWorking(false);
@@ -65,77 +66,4 @@ export function useChartAssistant(p, draft, voice, write) {
     data,
     stale: !!result && !same,
   };
-}
-
-export function ChartAssistant({ assistant, p, disabled }) {
-  const { change, review, working, allowed, chart, data, stale, error } =
-    assistant;
-  const restricted = working || disabled;
-  return (
-    <section className="card stack">
-      <header>
-        <h2>Groq assistant</h2>
-        {allowed && (
-          <Button disabled={restricted} onClick={() => change(false)}>
-            Withdraw permission
-          </Button>
-        )}
-      </header>
-      {!allowed ? (
-        <>
-          <p>
-            Confirm once that this patient has authorised Groq to process
-            dictation and typed notes.
-            {p.groqScope === "chart-v1" &&
-              " Analysis also sends the current consultation and prior clinical text, including medicines, findings and written report notes, for suggestions."}{" "}
-            Permission stays with this chart until withdrawn. Exclude
-            identifying details.
-          </p>
-          <Button primary disabled={restricted} onClick={() => change(true)}>
-            Record permission for this patient
-          </Button>
-        </>
-      ) : chart ? (
-        <>
-          <p>
-            Groq reviews this draft and clinical history after dictation or when
-            you request suggestions. Verify each option independently. AI output
-            can be incorrect or miss contraindications. Nothing is ordered
-            automatically.
-          </p>
-          <Button
-            icon="pulse"
-            primary
-            disabled={restricted}
-            onClick={() => review()}
-          >
-            {working
-              ? "Reviewing chart…"
-              : data || stale
-                ? "Refresh Groq suggestions"
-                : "Get Groq suggestions"}
-          </Button>
-          {data && (
-            <small role="status">
-              Groq reviewed the consultation and {data.visits} past signed
-              visits. {data.medicines.length} medicine ·{" "}
-              {data.laboratory.length} lab · {data.imaging.length} imaging
-            </small>
-          )}
-          {stale && (
-            <p className="notice">
-              The consultation changed. Refresh to account for the latest edits.
-            </p>
-          )}
-        </>
-      ) : (
-        <small>Dictation permission recorded. Chart sharing is off.</small>
-      )}
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
-    </section>
-  );
 }

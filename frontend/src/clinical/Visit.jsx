@@ -1,4 +1,4 @@
-import { ChartAssistant, useChartAssistant } from "./ChartAssistant";
+import { useChartAssistant } from "./ChartAssistant";
 import {
   ConsultationTools,
   SectionMenu,
@@ -12,7 +12,7 @@ import { optionsFor } from "./suggestions";
 import { useEffect, useState, useRef } from "react";
 import { Button, Field, Form, Modal, Check } from "../shared/UI";
 import { clock } from "../shared/api";
-import { VoiceNote, Suggestions } from "./VoiceNote";
+import { VoiceNote, NoteReview } from "./VoiceNote";
 import { RecordHistory } from "./RecordHistory";
 import { Dental } from "./Dental";
 import { Prescription } from "./Prescription";
@@ -44,11 +44,13 @@ export function Visit({
   saveLayout,
 }) {
   const flow = useConsultationFlow({ clinicLayout, catalog });
-  const [panel, setPanel] = useState(
-    clinicLayout === "scroll" && voice ? "voice" : "",
-  );
+  const [panel, setPanel] = useState("");
   const [missingComplaint, markMissing] = useState(false);
   function togglePanel(name) {
+    if (!reviewed && (name === "voice" || name === "voiceOptions")) {
+      setPanel("reviewNote");
+      return;
+    }
     setPanel((open) => (open === name ? "" : name));
   }
   const [draft, set] = useState(
@@ -61,8 +63,8 @@ export function Visit({
     [review, show] = useState(),
     [busy, lock] = useState(false);
   const saving = useRef(false);
-  const [voiceBusy, recording] = useState(false),
-    [voiceDraft, transcript] = useState(),
+  const voiceBusy = panel === "voice" || panel === "voiceOptions";
+  const [voiceDraft, transcript] = useState(),
     [reviewed, verify] = useState(true),
     [suggestion, suggest] = useState();
   const tests = draft.tests || [];
@@ -119,6 +121,7 @@ export function Visit({
     )
       return;
     assistant.clear();
+    setPanel("");
     markMissing(false);
     set(prior.current.draft);
     selectContext(prior.current.context);
@@ -141,7 +144,7 @@ export function Visit({
       ),
     };
     set(next);
-    setPanel("");
+    setPanel("reviewNote");
     markMissing(false);
     assistant.review(next);
     transcript(result);
@@ -221,49 +224,62 @@ export function Visit({
         </header>
         <RecordHistory p={p} doctor read={read} />
       </section>
-      {voice && (
-        <div className="stack visitAux" hidden={panel !== "voice"}>
-          <ChartAssistant
-            p={p}
-            assistant={assistant}
-            disabled={busy || voiceBusy}
-          />
-          {assistant.allowed && reviewed && (
-            <fieldset disabled={busy || assistant.working}>
-              <VoiceNote
-                enabled={voice}
-                demo={demo}
-                patient={p.id}
-                onDraft={applyVoice}
-                onBusy={recording}
-              />
-            </fieldset>
-          )}
+      {voice && voiceBusy && (
+        <VoiceNote
+          {...{ demo, p, assistant }}
+          mode={panel}
+          onDraft={applyVoice}
+          close={() => setPanel("")}
+        />
+      )}
+      {voiceDraft && !reviewed && panel === "reviewNote" && (
+        <NoteReview
+          note={voiceDraft}
+          {...{ assistant, fields }}
+          previous={prior.current.draft}
+          close={() => setPanel("")}
+          discard={discardNote}
+          accept={() => {
+            verify(true);
+            prior.current = null;
+            setPanel("");
+            note("Unsaved changes");
+          }}
+        />
+      )}
+      {voiceDraft && (
+        <div className="aiSummary">
           {!reviewed && (
-            <small>Check the current draft before starting another note.</small>
+            <Button primary onClick={() => setPanel("reviewNote")}>
+              Review AI draft
+            </Button>
+          )}
+          {assistant.working ? (
+            <small role="status">Checking the chart…</small>
+          ) : (
+            <>
+              <small>
+                {assistant.error
+                  ? "Chart review unavailable"
+                  : assistant.stale
+                    ? "Draft changed since analysis"
+                    : options.reviewedByGroq
+                      ? "Suggestions · Groq & clinic"
+                      : "Clinic & dictated options"}
+              </small>
+              <div>
+                {catalog && (
+                  <Button onClick={() => flow.navigate("prescription")}>
+                    Medicines · {options.medicines.length}
+                  </Button>
+                )}
+                <Button onClick={() => flow.navigate("investigations")}>
+                  Tests &amp; imaging · {options.tests.length}
+                </Button>
+              </div>
+            </>
           )}
         </div>
-      )}
-      {assistant.error && panel !== "voice" && (
-        <p className="error" role="alert">
-          {assistant.error}
-        </p>
-      )}
-      {voiceDraft && !reviewed && (
-        <fieldset className="stack" disabled={blocked}>
-          <Suggestions
-            note={voiceDraft}
-            discard={discardNote}
-            reviewed={reviewed}
-            accept={() => {
-              verify(true);
-              prior.current = null;
-              note("Unsaved changes");
-            }}
-          >
-            <SuggestionLinks {...assist} />
-          </Suggestions>
-        </fieldset>
       )}
       <SectionMenu flow={flow} blocked={blocked} />
       <fieldset className="stack visitFields" disabled={blocked}>

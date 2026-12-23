@@ -94,12 +94,6 @@
   font-weight: 650;
   color: var(--brand);
 }
-.dictation {
-  background: linear-gradient(105deg, #fff, #eaf8f5);
-}
-.dictation .check {
-  font-size: 0.95rem;
-}
 .dentalModel {
   background: radial-gradient(ellipse at center, #fff 0%, #f3f5fc 94%);
   border: 1px solid #e4eaec;

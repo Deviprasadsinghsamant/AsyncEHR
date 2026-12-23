@@ -76,7 +76,7 @@ export function Check({ name, children, ...props }) {
     </label>
   );
 }
-export function Modal({ title, close, children }) {
+export function Modal({ title, close, children, className }) {
   const ref = useRef();
   useEffect(() => {
     const d = ref.current;
@@ -86,15 +86,16 @@ export function Modal({ title, close, children }) {
   return (
     <dialog
       ref={ref}
+      className={className}
       onCancel={(e) => {
         e.preventDefault();
-        close();
+        close?.();
       }}
       aria-label={title}
     >
       <header>
         <h2>{title}</h2>
-        <Button aria-label="Close" icon="close" onClick={close} />
+        {close && <Button aria-label="Close" icon="close" onClick={close} />}
       </header>
       {children}
     </dialog>

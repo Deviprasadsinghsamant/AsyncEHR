@@ -1,45 +1,191 @@
-.micMeter {
-  background: linear-gradient(115deg, #073e42, #075850);
-  color: white;
-  padding: 16px 18px;
-  border-radius: 16px;
-  display: grid;
-  gap: 9px;
-  font-variant-numeric: tabular-nums;
-}
-.micMeter div {
+.voiceLaunch {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
+  align-items: stretch;
+}
+.voiceLaunch .btn:first-child {
+  border-radius: 10px 0 0 10px;
+  color: var(--brand);
+  background: var(--soft);
+  border-color: #b6dad2;
+  white-space: nowrap;
+}
+.voiceLaunch .btn:last-child {
+  border-radius: 0 10px 10px 0;
+  border-color: #b6dad2;
+  color: var(--brand);
+  border-left: 0;
+  padding-inline: 8px;
+  min-width: 36px;
+  flex: none;
+}
+.voiceLaunch .btn:hover {
+  background: #d9f1ec;
+}
+dialog.voiceDialog {
+  width: min(365px, calc(100% - 28px));
+  padding: 18px 20px;
+  border-radius: 22px;
+}
+.voiceDialog > header,
+.noteReview > header {
+  margin: 0 0 12px;
+}
+.voiceDialog header .btn {
+  padding: 6px;
+  min-height: 36px;
+  border-radius: 50%;
+}
+.voiceBody,
+.recordingArea,
+.micMeter,
+.voiceWait {
+  display: grid;
+  gap: 14px;
+}
+.voiceBody > small {
+  text-align: center;
+  line-height: 1.45;
+  font-size: 12px;
+}
+.micMeter,
+.voiceWait {
+  justify-items: center;
+  align-content: center;
+  font-variant-numeric: tabular-nums;
   gap: 4px;
-  font-size: 0.9rem;
-  color: #edeafb;
+  min-height: 210px;
 }
 .micMeter strong {
+  font-size: 1.2rem;
+}
+.micMeter [role="timer"] {
+  font-size: 14px;
+  color: var(--muted);
+}
+.micRipple,
+.voiceWait span {
+  display: grid;
+  place-items: center;
+  height: 68px;
+  width: 68px;
+  border-radius: 50%;
+  position: relative;
+  background: var(--brand);
+  color: white;
+  margin: 18px 0 20px;
+  box-shadow: 0 0 0 8px #e6f6f2;
+}
+.micRipple .icon,
+.voiceWait .icon {
+  width: 32px;
+  height: 32px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .micRipple::before,
+  .micRipple::after,
+  .voiceWait span::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    border: 2px solid #139680;
+    animation: micRing 1.8s ease-out infinite;
+  }
+  .micRipple::after {
+    animation-delay: -0.9s;
+  }
+  @keyframes micRing {
+    from {
+      transform: scale(1);
+      opacity: 0.65;
+    }
+    to {
+      transform: scale(1.68);
+      opacity: 0;
+    }
+  }
+}
+.voiceDialog .micMeter canvas {
+  width: min(100%, 238px);
+  display: block;
+  height: 40px;
+  cursor: default;
+}
+.recordActions {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 10px;
+}
+.recordActions .btn {
+  min-height: 44px;
+  padding: 8px;
+}
+.stopMark {
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  border-radius: 3px;
+}
+.voicePermission {
+  background: none;
+  padding: 6px;
+  font-size: 13px;
+  text-decoration: underline;
+  color: var(--muted);
+}
+.aiSummary,
+.aiSummary > div {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.aiSummary {
+  background: var(--soft);
+  padding: 8px 12px;
+  border-radius: 12px;
+}
+.aiSummary > div {
+  margin-left: auto;
+}
+.aiSummary .btn {
+  min-height: 36px;
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.noteContent {
+  display: grid;
   gap: 10px;
-  color: white;
-  font-size: 1rem;
+  max-height: 40dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
 }
-.micMeter strong:before {
-  content: "";
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #ff7377;
-  box-shadow: 0 0 0 5px #ff73772b;
+.noteContent > div {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
 }
-.micMeter canvas {
-  width: 100%;
-  height: 64px;
-  display: block;
+.noteContent p {
+  white-space: pre-wrap;
 }
-.micMeter progress {
-  width: 100%;
-  height: 5px;
-  accent-color: #92efdd;
+.noteReview .voiceWait {
+  min-height: auto;
+  font-size: 14px;
+}
+.noteReview .voiceWait span {
+  display: none;
+}
+@media (max-width: 700px) {
+  .voiceLaunch {
+    flex: 1;
+  }
+  .aiSummary > div {
+    width: 100%;
+  }
+  .aiSummary .btn {
+    flex: 1;
+    padding-inline: 4px;
+    font-size: 12px;
+  }
 }
 .assistBox {
   background: #edf8f6;
@@ -95,11 +241,5 @@
 @media (max-width: 480px) {
   .assistBox article > .btn {
     width: 100%;
-  }
-  .micMeter {
-    padding: 12px;
-  }
-  .micMeter canvas {
-    height: 42px;
   }
 }

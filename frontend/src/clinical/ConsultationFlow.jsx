@@ -148,14 +148,24 @@ export function ConsultationTools({
           History ({historyCount})
         </Button>
         {voice && (
-          <Button
-            icon="pulse"
-            aria-expanded={panel === "voice"}
-            disabled={blocked}
-            onClick={() => onPanel("voice")}
-          >
-            Voice &amp; AI
-          </Button>
+          <div className="voiceLaunch">
+            <Button
+              icon="mic"
+              aria-haspopup="dialog"
+              disabled={blocked}
+              onClick={() => onPanel("voice")}
+            >
+              Voice &amp; AI
+            </Button>
+            <Button
+              icon="down"
+              aria-haspopup="dialog"
+              disabled={blocked}
+              aria-label="Type a note or manage voice permission"
+              title="Type a note or manage voice permission"
+              onClick={() => onPanel("voiceOptions")}
+            />
+          </div>
         )}
       </div>
       {error && (

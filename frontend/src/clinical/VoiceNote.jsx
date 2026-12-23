@@ -1,234 +1,267 @@
 import { useEffect, useRef, useState } from "react";
 import { RecordingMeter, openMeter } from "./RecordingMeter";
-import "./assistant.css";
+import { capture } from "./capture";
 import { api } from "../shared/api";
-import { Button, Field } from "../shared/UI";
+import { Button, Field, Modal } from "../shared/UI";
+import { Icon } from "../shared/Icon";
+import "./assistant.css";
 
-export function VoiceNote({ enabled, demo, patient, onDraft, onBusy }) {
+function Recorder({ onFile, onError, onCancel }) {
+  const [input, listen] = useState();
+  const session = useRef();
+  // Mount only on an explicit recording request, after chart permission.
+  useEffect(() => {
+    const context = openMeter();
+    const current = capture({
+      ready: (stream) =>
+        listen({ stream, context, started: performance.now() }),
+      submit: onFile,
+      fail: onError,
+    });
+    session.current = current;
+    return () => {
+      current.discard();
+      context?.close().catch(() => {});
+    };
+  }, []);
+  return (
+    <div className="recordingArea">
+      {input ? (
+        <RecordingMeter {...input} />
+      ) : (
+        <ProgressMessage>Opening microphone…</ProgressMessage>
+      )}
+      <div className="recordActions">
+        <Button onClick={onCancel}>Cancel</Button>
+        <Button
+          primary
+          disabled={!input}
+          onClick={() => session.current.stop()}
+        >
+          <span className="stopMark" aria-hidden="true" />
+          Stop
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ProgressMessage({ children }) {
+  return (
+    <div className="voiceWait" role="status">
+      <span aria-hidden="true">
+        <Icon name="pulse" />
+      </span>
+      {children}
+    </div>
+  );
+}
+
+export function VoiceNote({ mode, demo, p, assistant, onDraft, close }) {
+  const [stage, setStage] = useState(mode === "voice" ? "record" : "text");
   const [text, setText] = useState("");
-  const [stage, setStage] = useState("idle"),
-    [error, fail] = useState("");
-  const recording = useRef(),
-    timer = useRef(),
-    meter = useRef(),
-    started = useRef(),
-    mounted = useRef(true);
-  function release() {
-    clearTimeout(timer.current);
-    meter.current?.close().catch(() => {});
-    meter.current = null;
-    recording.current?.stream.getTracks().forEach((t) => t.stop());
-  }
+  const [error, fail] = useState("");
+  const pending = useRef(false);
+  const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      if (recording.current) recording.current.onstop = null;
-      release();
     };
   }, []);
-  function finish() {
-    if (recording.current?.state === "recording") recording.current.stop();
-  }
-  function cancel() {
-    if (recording.current) recording.current.onstop = null;
-    finish();
-    release();
-    setStage("idle");
-    onBusy(false);
+  const locked = stage === "processing" || assistant.working;
+  function fallback(message) {
+    fail(message);
+    setStage("text");
   }
   async function analyse(file) {
-    setStage("transcribing");
-    onBusy(true);
+    if (pending.current) return;
+    pending.current = true;
+    setStage("processing");
     fail("");
     try {
       if (file.size > 4194304 || !file.size)
         throw Error("Use a shorter, clear dictation.");
-      const note = await api("dictation", file, {
-        "X-Chart": patient,
-      });
+      const note = await api("dictation", file, { "X-Chart": p.id });
       if (mounted.current) onDraft(note);
     } catch (e) {
-      if (mounted.current) fail(e.message);
+      if (mounted.current) fallback(e.message);
     } finally {
-      if (mounted.current) {
-        setStage("idle");
-        onBusy(false);
-      }
-    }
-  }
-  async function start() {
-    fail("");
-    setStage("starting");
-    onBusy(true);
-    try {
-      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder)
-        throw Error("Use an HTTPS browser with microphone support.");
-      meter.current = openMeter();
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!mounted.current) {
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      const type = [
-        "audio/webm;codecs=opus",
-        "audio/mp4",
-        "audio/ogg;codecs=opus",
-      ].find((m) => MediaRecorder.isTypeSupported(m));
-      if (!type) {
-        stream.getTracks().forEach((t) => t.stop());
-        throw Error("Recording is unavailable in this browser.");
-      }
-      let rec;
-      try {
-        rec = new MediaRecorder(stream, {
-          mimeType: type,
-          audioBitsPerSecond: 64000,
-        });
-      } catch (e) {
-        stream.getTracks().forEach((t) => t.stop());
-        throw e;
-      }
-      recording.current = rec;
-      const parts = [];
-      rec.ondataavailable = (e) => parts.push(e.data);
-      rec.onerror = () => {
-        fail("Could not record audio.");
-        cancel();
-      };
-      rec.onstop = async () => {
-        release();
-        if (!mounted.current) return;
-        await analyse(
-          new File(parts, "dictation", { type: rec.mimeType.split(";")[0] }),
-        );
-      };
-      rec.start();
-      started.current = performance.now();
-      timer.current = setTimeout(finish, 90000);
-      setStage("recording");
-    } catch (e) {
-      release();
-      fail(e.message);
-      setStage("idle");
-      onBusy(false);
+      pending.current = false;
     }
   }
   return (
-    <section className="card stack dictation">
-      <header>
-        <h2>Dictate or type a note</h2>
-        <small>Groq · 90 seconds per note</small>
-      </header>
-      {enabled ? (
-        <>
+    <Modal
+      title="Voice & AI"
+      className="voiceDialog"
+      close={locked ? undefined : close}
+    >
+      {!assistant.allowed ? (
+        <div className="stack">
           <p>
-            Dictate or type a de-identified note. Audio and transcript or typed
-            text go to Groq for processing. Only blank fields are filled. Review
-            every detail before saving.
+            Confirm this patient has authorised Groq to process audio,
+            transcripts and typed notes.
+            {p.groqScope === "chart-v1" &&
+              " Suggestions also use this consultation and previous clinical records."}
           </p>
-          {demo && (
-            <p className="notice">
-              Fictional notes only. Try saying "Chief complaint, example
-              discomfort. Assessment, demo review." to see clinic suggestions.
+          <small>
+            Applies to this patient until withdrawn. Leave out identifying
+            details.
+          </small>
+          <Button
+            primary
+            disabled={locked}
+            onClick={() => assistant.change(true)}
+          >
+            {locked
+              ? "Saving…"
+              : stage === "record"
+                ? "Record permission & start"
+                : "Record permission"}
+          </Button>
+          {assistant.error && (
+            <p role="alert" className="error">
+              {assistant.error}
             </p>
           )}
-          {stage === "recording" && (
-            <RecordingMeter
-              stream={recording.current.stream}
-              started={started.current}
-              context={meter.current}
-            />
-          )}
-          <div className="row">
-            {stage === "recording" ? (
-              <>
-                <Button primary onClick={finish}>
-                  Stop & analyse
-                </Button>
-                <Button onClick={cancel}>Discard recording</Button>
-              </>
-            ) : (
-              <Button icon="pulse" disabled={stage !== "idle"} onClick={start}>
-                {stage === "starting"
-                  ? "Opening microphone…"
-                  : stage === "transcribing"
-                    ? "Analysing…"
-                    : "Start dictation"}
-              </Button>
-            )}
-          </div>
-          <details>
-            <summary>Type or paste a note instead</summary>
-            <div className="stack">
+        </div>
+      ) : stage === "processing" ? (
+        <ProgressMessage>Preparing your draft…</ProgressMessage>
+      ) : (
+        <div className="voiceBody">
+          {stage === "record" ? (
+            <>
+              <Recorder onFile={analyse} onError={fallback} onCancel={close} />
+              <small>
+                {demo ? "Fictional notes only. " : ""}Stop or 90 seconds sends
+                audio to Groq
+                {assistant.chart ? " for notes and suggestions" : " for notes"}.
+                Cancel discards it.
+              </small>
+            </>
+          ) : (
+            <>
+              {error && (
+                <p role="alert" className="error">
+                  {error}
+                </p>
+              )}
               <Field
                 multi
-                label="De-identified note"
                 optional
+                label="Type or paste a de-identified note"
                 maxLength={8000}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                disabled={stage !== "idle"}
+                disabled={locked}
               />
-              <Button
-                disabled={stage !== "idle" || !text.trim()}
-                onClick={() =>
-                  analyse(
-                    new File([text.trim()], "note", { type: "text/plain" }),
-                  )
-                }
+              <div className="recordActions">
+                <Button
+                  icon="mic"
+                  disabled={locked}
+                  onClick={() => {
+                    fail("");
+                    setStage("record");
+                  }}
+                >
+                  Record
+                </Button>
+                <Button
+                  primary
+                  disabled={locked || !text.trim()}
+                  onClick={() =>
+                    analyse(
+                      new File([text.trim()], "note", { type: "text/plain" }),
+                    )
+                  }
+                >
+                  Analyse text
+                </Button>
+              </div>
+              <small>
+                {demo ? "Fictional notes only. " : ""}Groq processes notes
+                {assistant.chart
+                  ? " and reviews the chart for suggestions."
+                  : " only. Chart sharing is off."}
+              </small>
+              <button
+                type="button"
+                className="voicePermission"
+                disabled={locked}
+                onClick={async () => {
+                  if (await assistant.change(false)) close();
+                }}
               >
-                Analyse text
-              </Button>
-            </div>
-          </details>
-          {error && (
-            <p role="alert" className="error">
-              {error}
-            </p>
+                Withdraw permission
+              </button>
+              {assistant.error && (
+                <p role="alert" className="error">
+                  {assistant.error}
+                </p>
+              )}
+            </>
           )}
-        </>
-      ) : (
-        <p>
-          Voice notes are off. A clinic administrator can enable Groq after
-          reviewing data handling and installing a new key.
-        </p>
+        </div>
       )}
-    </section>
+    </Modal>
   );
 }
 
-export function Suggestions({ note, reviewed, accept, discard, children }) {
-  if (!note) return null;
+export function NoteReview({
+  note,
+  assistant,
+  accept,
+  discard,
+  close,
+  fields,
+  previous,
+}) {
+  const { data, working, error, stale } = assistant;
   return (
-    <section className="card stack">
-      <header>
-        <h2>Review your note</h2>
-        <b>AI draft</b>
-      </header>
-      <p>{note.transcript}</p>
-      <details>
-        <summary>Compare extracted fields</summary>
-        {Object.entries(note.fields).map(([k, v]) => (
-          <p key={k}>
-            <strong>{k}</strong> · {v}
+    <Modal title="Review AI draft" className="noteReview" close={close}>
+      <div className="stack">
+        <div className="noteContent">
+          <p>{note.transcript}</p>
+          {Object.entries(note.fields)
+            .filter(([, value]) => value)
+            .map(([key, value]) => (
+              <div key={key}>
+                <strong>{fields[key] || key}</strong>
+                {previous[key]?.trim() && <small>Existing entry kept</small>}
+                <p>{value}</p>
+              </div>
+            ))}
+        </div>
+        {working ? (
+          <ProgressMessage>Checking the chart for suggestions…</ProgressMessage>
+        ) : error ? (
+          <p role="alert" className="error">
+            Chart review unavailable. {error}
           </p>
-        ))}
-      </details>
-      <p>
-        Verify against the clinical findings. Suggestions may be wrong or
-        incomplete. Check allergies, contraindications and interactions
-        independently. No order is placed here.
-      </p>
-      {children}
-      {!reviewed && (
-        <div className="row">
-          <Button onClick={discard}>Undo analysis</Button>
-          <Button primary onClick={accept}>
-            I checked the draft · Enable saving
+        ) : stale ? (
+          <small>
+            Draft changed since analysis. Verify against the current chart.
+          </small>
+        ) : (
+          data && (
+            <small className="notice" role="status">
+              Groq suggestions · {data.medicines.length} medicine ·{" "}
+              {data.laboratory.length} lab · {data.imaging.length} imaging
+            </small>
+          )
+        )}
+        <small>
+          Check every field. Medicines and tests need a separate Add action.
+        </small>
+        <div className="recordActions">
+          <Button disabled={working} onClick={discard}>
+            Undo analysis
+          </Button>
+          <Button disabled={working} primary onClick={accept}>
+            I checked the draft
           </Button>
         </div>
-      )}
-    </section>
+      </div>
+    </Modal>
   );
 }

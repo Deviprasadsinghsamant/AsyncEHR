@@ -67,7 +67,7 @@ On a phone, use the menu at the top left for workspace pages. The profile button
 - **Sections** opens one page at a time. Use the arrows, choose a section by name or use the phone picker. Skip optional sections freely. **Review & sign** returns you to Notes if the chief complaint is missing.
 - **Scroll** keeps the whole form on one page. Use the section names or **Jump to section** to move directly to a field group.
 - **Set clinic default** appears when the selected view differs from the clinic preference. A dentist can use it to set the starting layout for the whole clinic. Reload other workspaces after saving their drafts to see the change. Until a preference is saved, visits start in Sections.
-- Switching layouts keeps partially entered fields in the open visit. Finish any **Add** actions and use **Save draft** before leaving the chart. Use **History** for past records and **Voice & AI** for dictation when available.
+- Switching layouts keeps partially entered fields in the open visit. Finish any **Add** actions and use **Save draft** before leaving the chart. Use **History** for past records. When available, tap **Voice & AI** to record immediately after permission. **Stop** sends the note and automatically requests suggestions if chart review is enabled. **Cancel** discards the recording. Open the arrow beside the microphone to type instead or manage permission. See [Voice notes](VOICE.md).
 
 ### Check the cash drawer
 
