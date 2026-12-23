@@ -1,23 +1,16 @@
 import { useEffect, useState, useRef } from "react";
-import { api, uuid, dateText, money, clock } from "../shared/api";
-import {
-  Brand,
-  Button,
-  Check,
-  Empty,
-  Field,
-  Form,
-  Modal,
-  Slot,
-} from "../shared/UI";
-import { Icon } from "../shared/Icon";
-import { Push, logout } from "../shared/Push";
+import { api, uuid, clock } from "../shared/api";
+import { Button, Check, Empty, Field, Form, Modal, Slot } from "../shared/UI";
+import { deskRoute, destination } from "../shared/navigation";
+import { ClinicShell } from "../shared/ClinicShell";
+import { StatStrip } from "./StatStrip";
+import { Schedule } from "./Schedule";
 import { Queue } from "./Queue";
 
 export function Desk() {
   const [data, set] = useState(null),
     [day, select] = useState(""),
-    [tab, show] = useState("Overview"),
+    [tab, show] = useState(deskRoute),
     [form, edit] = useState(null),
     [error, fail] = useState(""),
     [busy, lock] = useState(false);
@@ -75,8 +68,8 @@ export function Desk() {
       edit(null);
       const next =
         action === "walkin" ? "" : values.target || values.day || day;
-      if (action === "walkin") show("Queue");
-      if (action === "book" || action === "move") show("Appointments");
+      if (action === "walkin") navigate("Queue");
+      if (action === "book" || action === "move") navigate("Appointments");
       if (next !== day) select(next);
       else await load(day);
     } catch (e) {
@@ -112,70 +105,51 @@ export function Desk() {
     );
   const count = appointments.filter((x) => x.status === "Scheduled").length;
   const due = reminders.filter((x) => x <= today).length;
-  const nav = [
-    ["Overview", "dashboard"],
-    ["Queue", "queue"],
-    ["Appointments", "calendar"],
-    ["History", "history"],
-  ];
   const book = (item) => edit({ type: item ? "move" : "book", item });
-  const switchTo = (t) => {
+  function navigate(t) {
+    history.replaceState(null, "", t === "Overview" ? "/" : destination(t));
     show(t);
+    window.scrollTo(0, 0);
+  }
+  const switchTo = (t) => {
+    navigate(t);
     select("");
     fail("");
   };
   const walk = form?.type === "walkin",
     move = form?.type === "move";
   return (
-    <div className="shell">
-      <aside>
-        <Brand />
-        <div className="clinic">
-          <Icon name="clinic" />
-          {clinic}
-        </div>
-        <nav>
-          {nav.map(([name, icon]) => (
-            <button
-              key={name}
-              aria-current={name === tab ? "page" : undefined}
-              onClick={() => switchTo(name)}
-            >
-              <Icon name={icon} />
-              {name}
-            </button>
-          ))}
-          <a href="/care#kpis">
-            <Icon name="pulse" /> KPIs
-          </a>
-          <a href="/care">
-            <Icon name="tooth" />
-            Records {due > 0 && <b>{due}</b>}
-          </a>
-        </nav>
-        <div className="profile">
-          <strong>{staff.name}</strong>
-          <small>
-            {staff.role} · {data.plan}
-          </small>
-          <Push staff={staff} />
-          <Button icon="logout" onClick={logout}>
-            Sign out
-          </Button>
-        </div>
-      </aside>
+    <ClinicShell
+      staff={staff}
+      clinic={clinic}
+      demo={data.demo}
+      desk
+      active={tab}
+      change={switchTo}
+      due={due}
+    >
       <main className="desk stack">
-        {data.demo && (
-          <small className="demo">
-            Demo workspace · Fictional patients only
-          </small>
-        )}
-        <header>
+        <header className="pageHeading">
           <div>
+            <h1>
+              {tab === "Overview"
+                ? "Clinic overview"
+                : tab === "Queue"
+                  ? "Patient queue"
+                  : tab}
+            </h1>
             <small>
-              {dateText(data.day)} · Last sync {clock(data.now)} IST
+              {new Date(data.day).toLocaleDateString("en-IN", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+                timeZone: "Asia/Kolkata",
+              })}{" "}
+              <span className="sync">
+                <i /> Synced {clock(data.now)}
+              </span>
             </small>
-            <h1>{tab === "Overview" ? "Clinic overview" : tab}</h1>
           </div>
           <div className="row">
             <Button icon="calendar" onClick={() => book()}>
@@ -217,95 +191,26 @@ export function Desk() {
           </div>
         )}
         {tab === "Overview" && current && (
-          <section className="metrics">
-            {[
-              [
-                "queue",
-                "Waiting",
-                waiting.filter((x) => x.status === "Waiting").length,
-              ],
-              ["calendar", "Scheduled", count],
-              [
-                "done",
-                "Completed",
-                closed.filter((x) => x.status === "Completed").length,
-              ],
-              ["pulse", "Net collected", money(data.net)],
-            ].map(([icon, label, n]) => (
-              <article className="card" key={label}>
-                <span>
-                  <Icon name={icon} />
-                </span>
-                <div>
-                  <small>{label}</small>
-                  <strong>{n}</strong>
-                </div>
-              </article>
-            ))}
-          </section>
+          <StatStrip {...{ waiting, closed, count, net: data.net }} />
         )}
         {due > 0 && tab === "Overview" && (
-          <a className="notice" href="/care">
+          <a className="notice" href="/care#inbox">
             {due} reminders or requests due · Open inbox →
           </a>
         )}
-        <div className={tab === "Overview" ? "columns" : "stack"}>
+        <div className={tab === "Overview" ? "deskColumns" : "stack"}>
           {["Overview", "Queue"].includes(tab) && current && (
             <Queue {...{ waiting, visit, doctor, command, busy, data }} />
           )}
           {["Overview", "Appointments"].includes(tab) && (
-            <section className="card">
-              <header>
-                <h2>Appointments</h2>
-                {tab === "Overview" ? (
-                  <Button onClick={() => switchTo("Appointments")}>
-                    View all
-                  </Button>
-                ) : (
-                  <small>{count} scheduled</small>
-                )}
-              </header>
-              {!appointments.length && (
-                <Empty>No appointments for this date.</Empty>
-              )}
-              {[...appointments]
-                .sort((a, b) => a.time.localeCompare(b.time))
-                .map((a) => (
-                  <article className="line" key={a.id}>
-                    <div className="grow">
-                      <strong>{a.name}</strong>
-                      <small>
-                        {a.visit} · {a.duration} min
-                      </small>
-                      <small>{a.phone}</small>
-                    </div>
-                    <b>{clock(a.time)}</b>
-                    {a.status === "Scheduled" ? (
-                      <div className="row">
-                        {current && (
-                          <Button
-                            disabled={busy}
-                            onClick={() => command("arrive", { id: a.id })}
-                          >
-                            Check in
-                          </Button>
-                        )}
-                        <Button onClick={() => book(a)}>Move</Button>
-                        <Button
-                          onClick={() =>
-                            confirm("Cancel this appointment?") &&
-                            command("cancel", { id: a.id })
-                          }
-                        >
-                          Cancel
-                        </Button>
-                      </div>
-                    ) : (
-                      <small>{a.status}</small>
-                    )}
-                  </article>
-                ))}
-            </section>
+            <Schedule
+              {...{ appointments, day: data.day, today, book, busy, command }}
+              compact={tab === "Overview"}
+              pick={(d) => {
+                switchTo("Appointments");
+                select(d === today ? "" : d);
+              }}
+            />
           )}
           {tab === "History" && (
             <section className="card">
@@ -401,6 +306,6 @@ export function Desk() {
           </Form>
         </Modal>
       )}
-    </div>
+    </ClinicShell>
   );
 }

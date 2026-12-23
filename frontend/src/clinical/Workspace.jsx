@@ -3,8 +3,13 @@ import { act, portal, dateText, clock } from "../shared/api";
 import { Dashboard } from "../analytics/Dashboard";
 import { Progress, ProgressPreview } from "../treatment/Progress";
 import { PlanQuote, SittingBooking } from "../treatment/PlanSummary";
-import { Brand, Button, Empty, Form, Field, Tabs } from "../shared/UI";
-import { Push, logout } from "../shared/Push";
+import { Button, Empty, Form, Field, Tabs } from "../shared/UI";
+import {
+  workspaceRoute,
+  staffCanOpen,
+  destination,
+} from "../shared/navigation";
+import { ClinicShell, Avatar } from "../shared/ClinicShell";
 import { Privacy } from "../portal/Privacy";
 import { Booking } from "../scheduling/Booking";
 import { Directory } from "./Directory";
@@ -59,7 +64,9 @@ export function Workspace() {
       safe(refreshCatalog)();
     const [, kind, id] =
       location.hash.match(/^#(entry|record)-([a-f0-9]{32})$/) || [];
-    if (location.hash === "#kpis") choose("KPIs");
+    const route = workspaceRoute(h.staff.role === "Dentist");
+    if (route) choose(route);
+    if (route === "Ledger") date(h.today);
     if (kind) history.replaceState(null, "", "/care");
     if (kind === "record") await open(id, "Timeline");
     if (kind === "entry") {
@@ -79,16 +86,18 @@ export function Workspace() {
     )
       return;
     dirty.current = false;
-    if (!portal && !p)
-      history.replaceState(null, "", t === "KPIs" ? "/care#kpis" : "/care");
+    const staffSection =
+      !portal && staffCanOpen(t, home.staff.role === "Dentist");
+    if (staffSection) history.replaceState(null, "", destination(t));
     if (tab === "KPIs" && !catalog && home.staff.role === "Dentist")
       safe(refreshCatalog)();
     choose(t);
     fail("");
-    if (t === "Patients") {
+    window.scrollTo(0, 0);
+    if (staffSection) {
       chart(null);
       link(null);
-      safe(refreshHome)();
+      if (t === "Patients") safe(refreshHome)();
     }
     if (t === "Ledger" || t === "Inbox") safe(refreshHome)();
   }
@@ -178,228 +187,267 @@ export function Workspace() {
           "Ledger",
         ];
   return (
-    <main className="records stack">
-      <header>
-        <Brand />
-        <div className="row">
-          {!portal && <Button href="/">Clinic desk</Button>}
-          <Push staff={staff} />
-          <Button onClick={logout} icon="logout">
-            Sign out
-          </Button>
-        </div>
-      </header>
-      {demo && (
-        <small className="demo">Demo workspace · Fictional patients only</small>
-      )}
-      <section className="recordHead">
-        <div>
-          <small>
-            {portal
-              ? "My care · " + staff.scope
-              : home.clinic + " · " + staff.name}
-          </small>
-          <h1>
-            {p
-              ? p.name
-              : tab === "KPIs"
-                ? "Clinic performance"
-                : "Patient records"}
-          </h1>
-          {p && (
-            <small>
-              Born {dateText(p.dob)} · +91 {p.phone}
-            </small>
-          )}
-        </div>
-        <div className="row">
-          {p && !portal && (
-            <Button onClick={() => change("Patients")}>All patients</Button>
-          )}
-          {tab !== "KPIs" && (
-            <Button
-              icon="refresh"
-              onClick={safe(async () => {
-                if (dirty.current && !confirm("Discard unsaved changes?"))
-                  return;
-                dirty.current = false;
-                if (p) {
-                  await open(p.id, undefined, entry);
-                  if (tab === "Consultation") choose("Timeline");
-                } else await refreshHome();
-              })}
-            >
-              Refresh
-            </Button>
-          )}
-        </div>
-      </section>
-      <Tabs choices={choices} value={tab} change={change} />
-      {error && (
-        <div role="alert" className="error">
-          {error}
-        </div>
-      )}
-      {tab === "KPIs" && (
-        <Dashboard
-          key={home.reportSession}
-          today={today}
-          session={home.reportSession}
-        />
-      )}
-      {tab === "Patients" && <Directory {...ctx} active={active} link={link} />}
-      {tab === "Inbox" && (
-        <section className="card">
-          <h2>Reminders & requests</h2>
-          {home.deliveryIssues?.map((x) => (
-            <article className="line" key={x.id}>
-              <div className="grow">
-                <strong>{x.reason}</strong>
+    <ClinicShell
+      onChart={safe(async (id) => {
+        if (
+          dirty.current &&
+          !confirm("Leave the consultation and lose unsaved changes?")
+        )
+          return;
+        await open(id, "Timeline");
+        dirty.current = false;
+        history.replaceState(null, "", "/care");
+        if (!catalog && doctor) await refreshCatalog();
+      })}
+      {...{ staff, clinic: home.clinic, demo, choices, change }}
+      readingChart={!portal && !!p}
+      active={portal ? tab : p ? "Patients" : tab}
+      due={home.inbox?.length || 0}
+    >
+      <main className={"records stack" + (portal ? " portalRecords" : "")}>
+        <section className="recordHead pageHeading">
+          <div className="row">
+            {p && <Avatar name={p.name} />}
+            <div>
+              <h1>
+                {p
+                  ? p.name
+                  : {
+                      KPIs: "Clinic performance",
+                      Patients: "Patient records",
+                      Catalogue: "Clinic catalogue",
+                      Ledger: "Daily ledger",
+                      Inbox: "Clinic inbox",
+                      Availability: "Booking availability",
+                    }[tab] || tab}
+              </h1>
+              {p ? (
                 <small>
-                  {x.target === "doctor" ? "Clinic" : "Patient"} notification -{" "}
-                  {dateText(x.at)} {clock(x.at)}
+                  Born {dateText(p.dob)} · +91 {p.phone}
                 </small>
-                <p>Check the record and follow up using a verified channel.</p>
-              </div>
-              {x.target !== "doctor" && (
-                <Button onClick={safe(() => open(x.target, "Timeline"))}>
-                  Open chart
-                </Button>
-              )}
-              <Button
-                onClick={safe(() => write("review-delivery", { id: x.id }))}
-              >
-                Mark reviewed
-              </Button>
-            </article>
-          ))}
-          {!home.deliveryIssues?.length && !home.inbox.length && (
-            <Empty>All caught up.</Empty>
-          )}
-          {home.inbox.map((x) => (
-            <article className="stack line" key={x.id}>
-              <div className="grow">
-                <strong>
-                  {x.name} · {x.kind}
-                </strong>
+              ) : (
                 <small>
-                  {x.state} · {dateText(x.due)}
-                </small>
-                <p>{x.text}</p>
-                <Button
-                  onClick={safe(() =>
-                    open(
-                      x.patient,
-                      x.kind === "Report received" ? "Reports" : "Timeline",
-                    ),
-                  )}
-                >
-                  Open chart
-                </Button>
-              </div>
-              {x.kind !== "Report received" && (
-                <Form
-                  label="Respond"
-                  submit={(d) => write("resolve", { ...d, id: x.id })}
-                >
-                  <Field name="reply" maxLength={200} />
-                  <Field name="state" options={["Acknowledged", "Closed"]} />
-                </Form>
-              )}
-            </article>
-          ))}
-        </section>
-      )}
-      {tab === "Availability" && <Booking today={today} staff={staff} />}
-      {tab === "Catalogue" && <Catalogue {...ctx} />}
-      {tab === "Ledger" && !home.report && <Empty>Loading ledger…</Empty>}
-      {tab === "Ledger" && home.report && (
-        <Ledger
-          {...ctx}
-          report={home.report}
-          day={day}
-          select={safe(refreshHome)}
-        />
-      )}
-      {p && (
-        <>
-          {[view, "My records"].includes(tab) && (
-            <>
-              <ProgressPreview {...ctx} />
-              <Timeline {...ctx} />
-            </>
-          )}
-          {tab === "Progress" && <Progress {...ctx} />}
-          {tab === "Consultation" && (
-            <Visit
-              {...ctx}
-              key={p.id}
-              entry={
-                active?.find(
-                  (v) => v.patient === p.id && v.status === "In consultation",
-                ) || entry
-              }
-            />
-          )}
-          {tab === "Reports" && <Reports {...ctx} refresh={() => open(p.id)} />}
-          {tab === "Privacy" && owner && (
-            <Privacy p={p} refresh={() => open(p.id)} />
-          )}
-          {tab === "Access" && <Access {...ctx} />}
-          {["Private notes", "Requests"].includes(tab) && (
-            <Personal {...ctx} tab={tab} />
-          )}
-          {tab === "Estimate" &&
-          (p.draft ? p.draft.treatment : p.lastTreatment) ? (
-            <>
-              <PlanQuote {...ctx} />
-              <details className="card">
-                <summary>Create a separate quotation</summary>
-                <Quote {...ctx} />
-              </details>
-            </>
-          ) : (
-            tab === "Estimate" && <Quote {...ctx} />
-          )}
-          {tab === "Appointments" && (
-            <div className="grid">
-              <section className="card">
-                <h2>Visits</h2>
-                {!p.appointments?.length && (
-                  <Empty>No linked appointments yet.</Empty>
-                )}
-                {p.appointments
-                  ?.slice()
-                  .sort((a, b) =>
-                    (a.day + a.time).localeCompare(b.day + b.time),
-                  )
-                  .map((x) => (
-                    <article className="line" key={x.id}>
-                      <div className="grow">
-                        <strong>
-                          {dateText(x.day)} · {clock(x.time)} IST
-                        </strong>
-                        <small>
-                          {x.visit} · {x.duration} min
-                        </small>
-                      </div>
-                      {x.status}
-                    </article>
-                  ))}
-                <Button
-                  onClick={() =>
-                    portal ? change("Requests") : location.assign("/")
+                  {
+                    {
+                      KPIs: "On-demand reports and saved results",
+                      Patients: "Find a chart or register a new patient",
+                      Catalogue:
+                        "Manage medicines, procedures and treatment plans",
+                      Ledger: "Payments, adjustments and cash reconciliation",
+                      Inbox: "Reminders, patient requests and reports",
+                      Availability: "Choose when patients can book online",
+                    }[tab]
                   }
-                >
-                  {portal ? "Request a change" : "Manage at desk"}
-                </Button>
-              </section>
-              {owner && <Booking {...ctx} />}
-              {!portal && <SittingBooking {...ctx} />}
+                </small>
+              )}
             </div>
-          )}
-        </>
-      )}
-    </main>
+          </div>
+          <div className="row">
+            {portal && owner && tab === "My records" && (
+              <Button
+                primary
+                icon="calendar"
+                onClick={() => change("Appointments")}
+              >
+                Book a visit
+              </Button>
+            )}
+            {p && !portal && (
+              <Button icon="back" onClick={() => change("Patients")}>
+                All patients
+              </Button>
+            )}
+            {tab !== "KPIs" && (
+              <Button
+                icon="refresh"
+                onClick={safe(async () => {
+                  if (dirty.current && !confirm("Discard unsaved changes?"))
+                    return;
+                  dirty.current = false;
+                  if (p) {
+                    await open(p.id, undefined, entry);
+                    if (tab === "Consultation") choose("Timeline");
+                  } else await refreshHome();
+                })}
+              >
+                Refresh
+              </Button>
+            )}
+          </div>
+        </section>
+        {p && !portal && <Tabs choices={choices} value={tab} change={change} />}
+        {error && (
+          <div role="alert" className="error">
+            {error}
+          </div>
+        )}
+        {tab === "KPIs" && (
+          <Dashboard
+            key={home.reportSession}
+            today={today}
+            session={home.reportSession}
+          />
+        )}
+        {tab === "Patients" && (
+          <Directory {...ctx} active={active} link={link} />
+        )}
+        {tab === "Inbox" && (
+          <section className="card">
+            <h2>Reminders & requests</h2>
+            {home.deliveryIssues?.map((x) => (
+              <article className="line" key={x.id}>
+                <div className="grow">
+                  <strong>{x.reason}</strong>
+                  <small>
+                    {x.target === "doctor" ? "Clinic" : "Patient"} notification
+                    - {dateText(x.at)} {clock(x.at)}
+                  </small>
+                  <p>
+                    Check the record and follow up using a verified channel.
+                  </p>
+                </div>
+                {x.target !== "doctor" && (
+                  <Button onClick={safe(() => open(x.target, "Timeline"))}>
+                    Open chart
+                  </Button>
+                )}
+                <Button
+                  onClick={safe(() => write("review-delivery", { id: x.id }))}
+                >
+                  Mark reviewed
+                </Button>
+              </article>
+            ))}
+            {!home.deliveryIssues?.length && !home.inbox.length && (
+              <Empty>All caught up.</Empty>
+            )}
+            {home.inbox.map((x) => (
+              <article className="stack line" key={x.id}>
+                <div className="grow">
+                  <strong>
+                    {x.name} · {x.kind}
+                  </strong>
+                  <small>
+                    {x.state} · {dateText(x.due)}
+                  </small>
+                  <p>{x.text}</p>
+                  <Button
+                    onClick={safe(() =>
+                      open(
+                        x.patient,
+                        x.kind === "Report received" ? "Reports" : "Timeline",
+                      ),
+                    )}
+                  >
+                    Open chart
+                  </Button>
+                </div>
+                {x.kind !== "Report received" && (
+                  <Form
+                    label="Respond"
+                    submit={(d) => write("resolve", { ...d, id: x.id })}
+                  >
+                    <Field name="reply" maxLength={200} />
+                    <Field name="state" options={["Acknowledged", "Closed"]} />
+                  </Form>
+                )}
+              </article>
+            ))}
+          </section>
+        )}
+        {tab === "Availability" && <Booking today={today} staff={staff} />}
+        {tab === "Catalogue" && <Catalogue {...ctx} />}
+        {tab === "Ledger" && !home.report && <Empty>Loading ledger…</Empty>}
+        {tab === "Ledger" && home.report && (
+          <Ledger
+            {...ctx}
+            report={home.report}
+            day={day}
+            select={safe(refreshHome)}
+          />
+        )}
+        {p && (
+          <>
+            {[view, "My records"].includes(tab) && (
+              <>
+                <ProgressPreview {...ctx} />
+                <Timeline {...ctx} />
+              </>
+            )}
+            {tab === "Progress" && <Progress {...ctx} />}
+            {tab === "Consultation" && (
+              <Visit
+                {...ctx}
+                key={p.id}
+                entry={
+                  active?.find(
+                    (v) => v.patient === p.id && v.status === "In consultation",
+                  ) || entry
+                }
+              />
+            )}
+            {tab === "Reports" && (
+              <Reports {...ctx} refresh={() => open(p.id)} />
+            )}
+            {tab === "Privacy" && owner && (
+              <Privacy p={p} refresh={() => open(p.id)} />
+            )}
+            {tab === "Access" && <Access {...ctx} />}
+            {["Private notes", "Requests"].includes(tab) && (
+              <Personal {...ctx} tab={tab} />
+            )}
+            {tab === "Estimate" &&
+            (p.draft ? p.draft.treatment : p.lastTreatment) ? (
+              <>
+                <PlanQuote {...ctx} />
+                <details className="card">
+                  <summary>Create a separate quotation</summary>
+                  <Quote {...ctx} />
+                </details>
+              </>
+            ) : (
+              tab === "Estimate" && <Quote {...ctx} />
+            )}
+            {tab === "Appointments" && (
+              <div className="grid">
+                <section className="card">
+                  <h2>Visits</h2>
+                  {!p.appointments?.length && (
+                    <Empty>No linked appointments yet.</Empty>
+                  )}
+                  {p.appointments
+                    ?.slice()
+                    .sort((a, b) =>
+                      (a.day + a.time).localeCompare(b.day + b.time),
+                    )
+                    .map((x) => (
+                      <article className="line" key={x.id}>
+                        <div className="grow">
+                          <strong>
+                            {dateText(x.day)} · {clock(x.time)} IST
+                          </strong>
+                          <small>
+                            {x.visit} · {x.duration} min
+                          </small>
+                        </div>
+                        {x.status}
+                      </article>
+                    ))}
+                  <Button
+                    onClick={() =>
+                      portal ? change("Requests") : location.assign("/")
+                    }
+                  >
+                    {portal ? "Request a change" : "Manage at desk"}
+                  </Button>
+                </section>
+                {owner && <Booking {...ctx} />}
+                {!portal && <SittingBooking {...ctx} />}
+              </div>
+            )}
+          </>
+        )}
+      </main>
+    </ClinicShell>
   );
 }

@@ -58,6 +58,12 @@ Enabling reminders on a patient device selects quiet hours from 9 pm to 8 am IST
 6. **Appointments > Planned sitting** pre-fills a visit name and target day. Choose the actual time and duration, verify the schedule and book each visit. A past target starts the date picker at today. The schedule continues to enforce one chair.
 7. Review the prescription, tests and optional procedures for this patient before signing. Selecting a template never issues a prescription, orders a test, invoices a patient or books a visit.
 
+## Finding your way around
+
+On the clinic desk, choose **Add walk-in** or **Book appointment**. Choose the three dots next to a patient to manage a queue entry or appointment. Use the week strip to view a date. The small queue search filters the displayed list by name, token or phone. The search button in the header or Ctrl K opens the separate patient chart lookup.
+
+On a phone, use the menu at the top left for workspace pages. The profile button at the top right opens reminder settings and sign-out. Inside a chart, use the tabs below the patient's name. In Consultation the shortcut row jumps directly to notes, the plan, dental chart, prescriptions and tests.
+
 ## Treatment progress
 
 - Open a saved plan in **Progress** and choose **Start tracking**. Signing, issuing a plan quotation or booking a planned sitting also starts tracking. The sitting order and target dates then stay fixed. Adjust actual bookings as treatment progresses. Once quoted, changes to procedure prices or selections require a new plan. Each new course has its own totals even if it uses the same clinic template.

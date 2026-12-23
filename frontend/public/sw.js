@@ -3,6 +3,7 @@ const assets = [
   "/static/app.js?v=BUNDLE_HASH",
   "/static/app.css?v=BUNDLE_HASH",
   "/static/icon.svg",
+  "/static/dm-sans.woff2",
   "/static/icon-192.png",
   "/static/icon-512.png",
   "/static/manifest.webmanifest",

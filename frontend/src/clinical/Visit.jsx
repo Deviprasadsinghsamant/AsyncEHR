@@ -151,6 +151,25 @@ export function Visit({
   }, []);
   return (
     <>
+      <nav className="visitNav" aria-label="Consultation sections">
+        {[
+          ["notes", "Notes"],
+          ...(catalog ? [["treatment", "Plan"]] : []),
+          ["teeth", "Dental chart"],
+          ...(catalog ? [["prescription", "Prescription"]] : []),
+          ["investigations", "Tests"],
+        ].map(([id, label]) => (
+          <button
+            type="button"
+            key={id}
+            onClick={() =>
+              document.getElementById(id)?.scrollIntoView({ block: "start" })
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
       <details className="card history">
         <summary>
           Past health records and consultations ({p.timeline.length})
@@ -192,7 +211,7 @@ export function Visit({
         >
           <SuggestionLinks {...assist} />
         </Suggestions>
-        <section className="stack card">
+        <section id="notes" className="stack card">
           <header>
             <h2>Consultation</h2>
             <small>{status}</small>

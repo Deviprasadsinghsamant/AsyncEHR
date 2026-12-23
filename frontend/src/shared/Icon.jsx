@@ -1,4 +1,24 @@
 const shapes = {
+  menu: <path d="M3 6h18M3 12h18M3 18h18" />,
+  down: <path d="m6 9 6 6 6-6" />,
+  patients: (
+    <>
+      <rect x="4" y="4" width="16" height="17" rx="2" />
+      <circle cx="12" cy="10" r="2.5" />
+      <path d="M9 3v3m6-3v3M8 17q4-6 8 0" />
+    </>
+  ),
+  bell: <path d="M4 17h16c-4-3 1-13-8-13S8 14 4 17ZM10 20q2 3 4 0M12 2v2" />,
+  inbox: <path d="M6 4h12l4 10v6H2v-6Zm-4 10h6l2 3h4l2-3h6" />,
+  wallet: (
+    <path d="M20 8V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h16v12H5q-2 0-2-2V6m18 6h-4a2 2 0 0 0 0 4h4" />
+  ),
+  bars: <path d="M4 20V10h3v10Zm7 0V4h3v16Zm7 0v-7h3v7Z" />,
+  book: <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1Zm0 0v14" />,
+  file: <path d="M5 3h9l5 5v13H5zm9 0v6h5M9 13h6m-6 4h4" />,
+  edit: <path d="M4 16 17 3l4 4-13 13-5 1Zm10-10 4 4" />,
+  rupee: <path d="M6 4h12M6 9h12M6 4h3a5 5 0 1 1 0 10H6l8 7" />,
+  filter: <path d="M3 6h18M6 12h12M10 18h4" />,
   dashboard: (
     <>
       <rect x="3" y="3" width="7" height="7" rx="1.5" />

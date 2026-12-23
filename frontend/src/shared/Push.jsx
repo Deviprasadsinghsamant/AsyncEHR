@@ -10,7 +10,7 @@ import { api, portal, uuid } from "./api";
 import { Button } from "./UI";
 
 const pref = "clinic.push";
-export function Push({ staff }) {
+export function useReminderControls(staff) {
   const [config, set] = useState(null),
     [error, fail] = useState(""),
     [on, toggle] = useState(false);

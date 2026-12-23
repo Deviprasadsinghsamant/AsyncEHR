@@ -2,9 +2,11 @@ import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { api, portal } from "./shared/api";
 import { Brand, Form, Field, Button } from "./shared/UI";
+import { DentalArt } from "./shared/DentalArt";
 import { Desk } from "./desk/Desk";
 import { Workspace } from "./clinical/Workspace";
 import "./shared/theme.css";
+import "./shared/shell.css";
 import "./desk/desk.css";
 import "./clinical/clinical.css";
 import "./clinical/records.css";
@@ -19,13 +21,29 @@ function Login() {
   }, []);
   return (
     <main className="signin">
-      <section className="card stack">
+      <div className="welcomeScene">
         <Brand />
-        <h1>{portal ? "My care" : "Staff sign in"}</h1>
+        <DentalArt />
+        <div>
+          <h2>
+            {portal
+              ? "Your care, in one place."
+              : "A clear view of your clinic."}
+          </h2>
+          <p>
+            {portal
+              ? "Keep track of appointments, records and treatment progress."
+              : "From the first check-in to the next follow-up."}
+          </p>
+        </div>
+      </div>
+      <section className="stack">
+        <Brand />
+        <h1>{portal ? "Patient sign in" : "Welcome back"}</h1>
         <p>
           {portal
             ? "Open your personal health record."
-            : "Sign in with your clinic account."}
+            : "Sign in to your clinic workspace."}
         </p>
         <Form
           submit={async (d) => {

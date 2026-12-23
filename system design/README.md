@@ -10,6 +10,7 @@ The first product test is whether a receptionist, dentist, cashier and patient c
 
 | Decision or question | Document |
 |---|---|
+| How are the shared React interface and navigation organized? | [Clinic interface](11-interface.md) |
 | What do major systems offer and what belongs in the first release? | [Product comparison and scope](01-product.md) |
 | Who controls the organization, branches, subscriptions and family access? | [Ownership, access and PHR](02-access-phr.md) |
 | Who goes next, who is in the chair and who needs a reminder? | [Clinic day](03-clinic-day.md) |

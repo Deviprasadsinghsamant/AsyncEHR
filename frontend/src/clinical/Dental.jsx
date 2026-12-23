@@ -20,7 +20,7 @@ export function Dental({ existing, items, update }) {
     );
   }, [existing, items, id, mode, tilt]);
   return (
-    <section className="card stack">
+    <section id="teeth" className="card stack">
       <header>
         <h2>Dental chart</h2>
         <Button onClick={() => set(mode === "FDI" ? "Universal" : "FDI")}>

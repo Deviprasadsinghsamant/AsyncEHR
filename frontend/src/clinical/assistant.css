@@ -1,5 +1,5 @@
 .micMeter {
-  background: linear-gradient(115deg, #211d40, #38305b);
+  background: linear-gradient(115deg, #073e42, #075850);
   color: white;
   padding: 16px 18px;
   border-radius: 16px;
@@ -42,24 +42,24 @@
   accent-color: #92efdd;
 }
 .assistBox {
-  background: #f7f6ff;
+  background: #edf8f6;
   border-radius: 14px;
   padding: 14px;
   display: grid;
   gap: 10px;
-  border: 1px solid #e6e2fb;
+  border: 1px solid #d1eae5;
 }
 .assistBox h3 {
   margin: 0;
   font-size: 1rem;
-  color: #46349e;
+  color: var(--brand);
 }
 .assistBox article {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
-  border-top: 1px solid #e2dff3;
+  border-top: 1px solid #dceae6;
   padding-top: 12px;
 }
 .assistBox article > div {
@@ -69,13 +69,13 @@
   margin-top: 3px;
 }
 .assistBox a {
-  color: var(--violet);
+  color: var(--brand);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 .assistBox .btn {
   background: white;
-  color: var(--violet);
+  color: var(--brand);
 }
 .assistDisclaimer {
   font-size: 0.9rem;

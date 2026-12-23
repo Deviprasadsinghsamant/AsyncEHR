@@ -38,22 +38,22 @@
 .kpiMetric header {
   font-size: 0.91rem;
   font-weight: 600;
-  color: #545878;
+  color: #47606b;
 }
 .kpiMetric .icon {
-  color: var(--violet);
+  color: var(--brand);
 }
 .kpiMetric strong {
   font-size: clamp(1.45rem, 3vw, 2rem);
   letter-spacing: -0.05em;
 }
 .kpiMetric:first-child {
-  background: linear-gradient(120deg, #4733b2, #6853dc);
+  background: linear-gradient(120deg, #054946, #068675);
   color: white;
   border-color: transparent;
 }
 .kpiMetric:first-child :is(header, small, .icon) {
-  color: #f4f2ff;
+  color: #edfffa;
 }
 .kpiStats h2,
 .kpiFlow h2 {
@@ -98,7 +98,7 @@
 }
 .kpiTrend input[type="range"] {
   padding: 0;
-  accent-color: var(--violet);
+  accent-color: var(--brand);
   width: 100%;
   min-height: 32px;
 }
@@ -106,7 +106,7 @@
   display: block;
   width: 100%;
   height: 12px;
-  accent-color: #5141c6;
+  accent-color: #008370;
   margin-top: 6px;
 }
 .kpiFlow div:nth-child(4) progress {
@@ -184,9 +184,9 @@
   min-height: 44px;
 }
 .kpiPicker .btn:disabled {
-  background: #e6e7f1;
+  background: #e3e9eb;
   border-color: transparent;
-  color: #555970;
+  color: #475e6b;
   cursor: default;
 }
 .kpiStamp {
@@ -211,7 +211,7 @@
 .kpiBlank > .icon {
   width: 50px;
   height: 50px;
-  color: var(--violet);
+  color: var(--brand);
   padding: 12px;
   background: var(--soft);
   border-radius: 14px;
@@ -223,7 +223,7 @@
 }
 .kpiRecent summary {
   padding: 5px;
-  color: var(--violet);
+  color: var(--brand);
 }
 .kpiRecent .row {
   margin-top: 12px;

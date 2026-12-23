@@ -33,7 +33,7 @@
   border-radius: 14px;
   padding: 12px;
   justify-content: end;
-  box-shadow: 0 5px 30px #20243f10;
+  box-shadow: 0 5px 30px #192e3710;
 }
 .toolbar small {
   margin-right: auto;
@@ -67,7 +67,7 @@ dl > div:has(dl) {
 dd .report {
   padding: 12px;
   margin: 5px 0;
-  background: #f6f7fb;
+  background: #f5f8f9;
 }
 .paper img {
   width: 100%;
@@ -133,5 +133,61 @@ dd .report {
   .paper img,
   .report {
     break-inside: avoid;
+  }
+}
+
+.visitNav {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  overflow: auto;
+  gap: 4px;
+  background: #f5f8f9ed;
+  padding: 6px 0;
+  scrollbar-width: none;
+  backdrop-filter: blur(6px);
+}
+.visitNav button {
+  color: #176457;
+  border: 1px solid #cfdfdb;
+  background: white;
+  border-radius: 22px;
+  flex: none;
+  min-height: 36px;
+  font-size: 13px;
+}
+.visitNav button:hover {
+  background: var(--soft);
+}
+.records section[id] {
+  scroll-margin-top: 64px;
+}
+.records .toolbar {
+  z-index: 5;
+  box-shadow: 0 8px 30px #153d361a;
+  border: 1px solid #c1ddd7;
+}
+.records .chair {
+  min-height: 150px;
+}
+.records .chair .dentalArt {
+  width: 200px;
+  right: 16%;
+}
+.records .chairInfo header {
+  max-width: 100%;
+}
+@media (max-width: 720px) {
+  .records .chair .dentalArt {
+    right: -4%;
+    width: 36%;
+  }
+  .records .chair header {
+    align-items: start;
+    flex-direction: column;
+  }
+  .records .chair h2 {
+    max-width: 78%;
   }
 }

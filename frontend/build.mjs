@@ -2,9 +2,13 @@ import { build } from "esbuild";
 import { cp, writeFile, readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 await cp("public", "dist", { recursive: true });
+const font = "node_modules/@fontsource-variable/dm-sans/";
+await cp(font + "files/dm-sans-latin-wght-normal.woff2", "dist/dm-sans.woff2");
+await cp(font + "LICENSE", "dist/dm-sans-license.txt");
 await build({
   entryPoints: ["src/main.jsx"],
   bundle: true,
+  external: ["/static/*"],
   minify: true,
   jsx: "automatic",
   target: "es2022",
@@ -15,6 +19,8 @@ await build({
 const hash = createHash("sha256");
 for (const file of [
   "app.js",
+  "dm-sans.woff2",
+  "icon.svg",
   "app.css",
   "sw.js",
   "manifest.webmanifest",
@@ -26,7 +32,7 @@ for (const portal of [false, true]) {
   await writeFile(
     portal ? "dist/portal.html" : "dist/index.html",
     `<!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#5543cc"><link rel="manifest" href="/static/${portal ? "portal" : "manifest"}.webmanifest"><link rel="icon" href="/static/icon.svg"><link rel="apple-touch-icon" href="/static/icon-192.png"><title>${portal ? "My care" : "Clinic desk"} · AsyncClinic</title><link rel="stylesheet" href="/static/app.css?v=${version}"></head><body><div id="root"></div><script type="module" src="/static/app.js?v=${version}"></script></body></html>`,
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#087968"><link rel="manifest" href="/static/${portal ? "portal" : "manifest"}.webmanifest"><link rel="icon" href="/static/icon.svg"><link rel="apple-touch-icon" href="/static/icon-192.png"><title>${portal ? "My care" : "Clinic desk"} · AsyncClinic</title><link rel="stylesheet" href="/static/app.css?v=${version}"></head><body><div id="root"></div><script type="module" src="/static/app.js?v=${version}"></script></body></html>`,
   );
 }
 await writeFile(

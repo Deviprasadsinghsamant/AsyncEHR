@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { DentalArt } from "../shared/DentalArt";
 import { act, dateText } from "../shared/api";
 import { Field, Form, Button, Check, Empty } from "../shared/UI";
 export function Directory({
@@ -27,23 +28,26 @@ export function Directory({
     <>
       {doctor && current && (
         <section className="chair">
-          <small>In consultation · {current.token}</small>
-          <header>
-            <h2>{current.name}</h2>
-            <Button
-              onClick={safe(() =>
-                current.patient
-                  ? open(current.patient, "Consultation", current)
-                  : link(entry ? null : current),
-              )}
-            >
-              {current.patient
-                ? "Open chart"
-                : entry
-                  ? "Cancel linking"
-                  : "Find or link chart"}
-            </Button>
-          </header>
+          <DentalArt />
+          <div className="chairInfo">
+            <small>In consultation · {current.token}</small>
+            <header>
+              <h2>{current.name}</h2>
+              <Button
+                onClick={safe(() =>
+                  current.patient
+                    ? open(current.patient, "Consultation", current)
+                    : link(entry ? null : current),
+                )}
+              >
+                {current.patient
+                  ? "Open chart"
+                  : entry
+                    ? "Cancel linking"
+                    : "Find or link chart"}
+              </Button>
+            </header>
+          </div>
         </section>
       )}
       <div className="grid">

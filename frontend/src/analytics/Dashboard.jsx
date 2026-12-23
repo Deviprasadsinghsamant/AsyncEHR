@@ -205,7 +205,7 @@ function Trend({ data }) {
               width={w * 0.74}
               height={Math.max(1.5, Math.abs(zero - y(pt.value)))}
               fill={
-                pt.value < 0 ? "#c26142" : i === active ? "#5141c6" : "#a19af4"
+                pt.value < 0 ? "#c26142" : i === active ? "#008370" : "#7aced0"
               }
               rx={Math.min(4, w / 5)}
             />

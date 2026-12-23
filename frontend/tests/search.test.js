@@ -96,3 +96,19 @@ assert.equal(total(after.treatment.lines),10500)
 assert.equal(total(example.lines),10000)
 assert.deepEqual(applyTemplate(after,null,'',activeCatalog),{...before,treatment:null})
 assert.throws(()=>applyTemplate(before,example,'2026-12-28',{medicines:[],procedures:[]}))
+
+import {deskPages,recordsPages,deskRoute,workspaceRoute,destination} from "../src/shared/navigation.js";
+import {waited} from "../src/desk/queueTime.js";
+for(const name of Object.keys(deskPages)){
+ const url=new URL(destination(name),"https://example.com");
+ assert.equal(url.pathname,"/");
+ assert.equal(deskRoute(url.hash),name);
+}
+for(const name of Object.keys(recordsPages)){
+ const url=new URL(destination(name),"https://example.com");
+ assert.equal(url.pathname,"/care");
+ assert.equal(workspaceRoute(true,url.hash),name);
+ assert.equal(workspaceRoute(false,url.hash),["Inbox","Catalogue"].includes(name)?undefined:name);
+}
+assert.equal(waited('2026-12-21T23:30:00+05:30','2026-12-22T00:41:00+05:30'),'1h 11m');
+assert.equal(waited('2026-12-21T23:30:00+05:30','2026-12-21T23:33:00+05:30'),'3 min');

@@ -4,7 +4,7 @@
   gap: 16px;
   padding: 18px;
   border-radius: 14px;
-  background: linear-gradient(120deg, #f0edff, #edf9f8);
+  background: linear-gradient(120deg, #e2f4ed, #edf9f8);
 }
 .courseOverview strong {
   display: block;
@@ -30,7 +30,7 @@
   height: 34px;
   border-radius: 50%;
   background: var(--soft);
-  color: var(--violet);
+  color: var(--brand);
   display: grid;
   place-items: center;
   font-weight: 700;

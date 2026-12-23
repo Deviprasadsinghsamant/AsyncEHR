@@ -39,7 +39,7 @@
 }
 .planTotal {
   background: var(--soft);
-  color: var(--violet);
+  color: var(--brand);
   padding: 15px;
   border-radius: 12px;
   font-weight: 700;

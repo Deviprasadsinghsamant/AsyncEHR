@@ -56,7 +56,7 @@ export function PatientPlan({
     }
   }
   return (
-    <section className="card stack">
+    <section id="treatment" className="card stack">
       <header>
         <h2>Treatment plan</h2>
         {current && <b>Patient copy</b>}
