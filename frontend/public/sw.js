@@ -53,7 +53,7 @@ self.addEventListener("fetch", (e) => {
 });
 self.addEventListener("push", (e) => {
   const msg = e.data?.json()?.data;
-  if (!["portal", "care"].includes(msg?.area)) return;
+  if (!/^(?:\/c\/org-[a-f0-9]{12}\/)?(?:portal|care)$/.test(msg?.area)) return;
   e.waitUntil(
     self.registration.showNotification("AsyncClinic", {
       body:
@@ -69,7 +69,11 @@ self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   e.waitUntil(
     self.clients.openWindow(
-      e.notification.data === "portal" ? "/portal" : "/care",
+      e.notification.data.startsWith("/c/")
+        ? e.notification.data
+        : e.notification.data === "portal"
+          ? "/portal"
+          : "/care",
     ),
   );
 });

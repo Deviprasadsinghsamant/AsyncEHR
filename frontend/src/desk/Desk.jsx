@@ -1,4 +1,6 @@
 import { useEffect, useState, useRef } from "react";
+import { site } from "../shared/paths";
+import { Intake } from "./Intake";
 import { api, uuid, clock } from "../shared/api";
 import { Button, Check, Empty, Field, Form, Modal, Slot } from "../shared/UI";
 import { deskRoute, destination } from "../shared/navigation";
@@ -58,13 +60,17 @@ export function Desk() {
     lock(true);
     fail("");
     try {
-      await api("command", {
+      const receipt = await api("command", {
         request_id: uuid(),
         version: data.version,
         day: data.day,
         action,
         ...values,
       });
+      if (action === "start") {
+        location.assign(site("/care#entry-" + receipt.record));
+        return;
+      }
       edit(null);
       const next =
         action === "walkin" ? "" : values.target || values.day || day;
@@ -107,7 +113,11 @@ export function Desk() {
   const due = reminders.filter((x) => x <= today).length;
   const book = (item) => edit({ type: item ? "move" : "book", item });
   function navigate(t) {
-    history.replaceState(null, "", t === "Overview" ? "/" : destination(t));
+    history.replaceState(
+      null,
+      "",
+      t === "Overview" ? site("/") : destination(t),
+    );
     show(t);
     window.scrollTo(0, 0);
   }
@@ -194,7 +204,7 @@ export function Desk() {
           <StatStrip {...{ waiting, closed, count, net: data.net }} />
         )}
         {due > 0 && tab === "Overview" && (
-          <a className="notice" href="/care#inbox">
+          <a className="notice" href={site("/care#inbox")}>
             {due} reminders or requests due · Open inbox →
           </a>
         )}
@@ -257,6 +267,7 @@ export function Desk() {
                 walk
                   ? {
                       ...d,
+                      age: d.age ? Number(d.age) : undefined,
                       day: today,
                       priority: !!d.priority,
                       urgent: !!d.urgent,
@@ -268,25 +279,16 @@ export function Desk() {
                         time: d.time,
                         duration: +d.duration,
                       }
-                    : { ...d, duration: +d.duration },
+                    : {
+                        ...d,
+                        age: d.age ? Number(d.age) : undefined,
+                        duration: +d.duration,
+                      },
                 true,
               )
             }
           >
-            {move ? (
-              <strong>{form.item.name}</strong>
-            ) : (
-              <>
-                <Field name="name" label="Patient name" maxLength={80} />
-                <Field
-                  name="phone"
-                  type="tel"
-                  label="Mobile number"
-                  placeholder="+91"
-                  maxLength={24}
-                />
-              </>
-            )}
+            {move ? <strong>{form.item.name}</strong> : <Intake />}
             {walk ? (
               <>
                 <Check name="urgent" required={false}>

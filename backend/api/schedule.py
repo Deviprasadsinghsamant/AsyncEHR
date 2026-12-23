@@ -5,6 +5,7 @@ from fastapi import APIRouter, Request
 from backend.admin.subscription import policy
 from backend.auth.staff import authenticate
 from backend.clinical.records import Batch
+from backend.infrastructure.tenants import cookie_name
 from backend.notifications.reminders import notify
 from backend.scheduling.queue import (
     Command,
@@ -24,7 +25,9 @@ def schedule(store, staff_cookie, demo, clock):
         chosen = day or now.date()
 
         def read(get, put):
-            staff = authenticate(get, request.cookies.get(staff_cookie, ""))
+            staff = authenticate(
+                get, request.cookies.get(cookie_name(staff_cookie), "")
+            )
             live = get("live") or empty_live()
             if live["version"] == version:
                 return {
@@ -55,7 +58,9 @@ def schedule(store, staff_cookie, demo, clock):
     @router.post("/api/command")
     def command(request: Request, data: Command):
         def commit(get, put):
-            actor = authenticate(get, request.cookies.get(staff_cookie, ""))
+            actor = authenticate(
+                get, request.cookies.get(cookie_name(staff_cookie), "")
+            )
             tx = Batch(get)
             now = clock()
             receipt = execute(tx.get, tx.put, data, actor, now)

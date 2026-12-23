@@ -1,0 +1,196 @@
+dialog.rxDialog {
+  width: min(820px, 96vw);
+  padding: clamp(14px, 3vw, 30px);
+}
+.prescriptionSheet {
+  color: #17303c;
+  display: grid;
+  gap: 18px;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  margin-bottom: 24px;
+}
+.prescriptionSheet :is(p, h2, h3, ol) {
+  margin: 0;
+}
+.prescriptionSheet p {
+  white-space: pre-line;
+  color: inherit;
+}
+.prescriptionSheet header,
+.prescriptionSheet footer,
+.rxPerson {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+}
+.prescriptionSheet header {
+  border-top: 4px solid var(--brand);
+  padding-top: 14px;
+}
+.prescriptionSheet header strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 21px;
+  letter-spacing: -0.6px;
+  color: var(--brand);
+}
+.prescriptionSheet header .icon {
+  height: 26px;
+  width: 26px;
+}
+.prescriptionSheet header > div:last-child,
+.prescriptionSheet footer > div:last-child {
+  text-align: right;
+}
+.prescriptionSheet header h2 {
+  font-size: 19px;
+}
+.prescriptionSheet small,
+.rxPerson strong {
+  display: block;
+}
+.rxPerson {
+  background: #eff7f6;
+  border-block: 1px solid #cfdfdc;
+  padding: 12px;
+}
+.rxPerson strong {
+  font-size: 17px;
+}
+.rxPerson b {
+  font-size: 12px;
+}
+.rxFacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.rxBlock,
+.rxMedicine,
+.prescriptionSheet footer,
+.rxPerson {
+  break-inside: avoid;
+}
+.prescriptionSheet h3 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #086357;
+  margin: 0 0 5px;
+  break-after: avoid;
+}
+.rxOrders h3 {
+  font-size: 16px;
+}
+.rxMedicine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 16px;
+  padding: 12px 0;
+  border-top: 1px solid #cedcd9;
+}
+.rxMedicine strong {
+  font-size: 16px;
+}
+.rxMedicine p {
+  grid-column: 1/-1;
+}
+.rxBlock ol {
+  padding-left: 20px;
+}
+.prescriptionSheet footer {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  font-size: 12px;
+}
+.prescriptionSheet .rxCancelled {
+  padding: 10px;
+  border: 2px solid;
+  color: #992a1b;
+  font-weight: 700;
+}
+.visitActions {
+  justify-content: flex-end;
+}
+.visitActions strong {
+  margin-right: auto;
+  color: var(--brand);
+}
+.visitActions .btn {
+  padding: 7px 10px;
+  min-height: 38px;
+}
+@media screen and (max-width: 580px) {
+  .rxFacts {
+    grid-template-columns: 1fr;
+  }
+  .prescriptionSheet header > div:last-child,
+  .prescriptionSheet footer > div:last-child {
+    text-align: left;
+  }
+  .visitActions strong {
+    width: 100%;
+  }
+  .visitActions .btn {
+    flex: 1;
+    font-size: 12px;
+    padding: 6px;
+  }
+}
+@media print {
+  body:has(.rxDialog[open]) #root {
+    display: block;
+  }
+  body:has(.rxDialog[open])
+    :is(#root, .records, .stack, main, section, div):has(.rxDialog[open]) {
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+  body:has(.rxDialog[open])
+    *:not(:has(.rxDialog[open])):not(.rxDialog[open], .rxDialog[open] *) {
+    display: none !important;
+  }
+  dialog.rxDialog[open] {
+    position: static;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+    width: 100%;
+    border: none;
+    box-shadow: none;
+  }
+  .rxDialog > header,
+  .rxDialog .noPrint {
+    display: none !important;
+  }
+  .prescriptionSheet {
+    display: block;
+    font-size: 10.5pt;
+  }
+  .prescriptionSheet > *,
+  .rxFacts {
+    margin-bottom: 12pt;
+  }
+  .rxFacts {
+    display: block;
+  }
+  .rxFacts > .rxBlock {
+    margin-bottom: 8pt;
+  }
+  .rxMedicine {
+    padding: 8pt 0;
+  }
+}

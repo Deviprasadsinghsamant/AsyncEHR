@@ -1,11 +1,12 @@
 import { useEffect, useState, useRef } from "react";
+import { site } from "./paths";
 import { Icon } from "./Icon";
 export function Button({ icon, children, primary, href, ...props }) {
   const Tag = href ? "a" : "button";
   return (
     <Tag
       className={primary ? "btn primary" : "btn"}
-      {...(href ? { href } : { type: "button" })}
+      {...(href ? { href: site(href) } : { type: "button" })}
       {...props}
     >
       {icon && <Icon name={icon} />}

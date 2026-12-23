@@ -97,6 +97,7 @@ function Choice({ name, route, initial }) {
       <Field
         name={custom ? undefined : name}
         label={labels[name]}
+        optional
         value={selected}
         options={[
           { value: "", label: "Select " + labels[name].toLowerCase() },

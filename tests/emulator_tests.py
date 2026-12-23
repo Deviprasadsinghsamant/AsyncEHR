@@ -68,6 +68,7 @@ def check_emulator():
                         "tests.test_notifications",
                         "tests.test_pilot",
                         "tests.test_continuity",
+                        "tests.test_organisation",
                     ]
                 )
                 result = unittest.TextTestRunner(verbosity=2).run(suite)

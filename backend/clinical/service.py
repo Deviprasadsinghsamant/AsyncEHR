@@ -70,7 +70,11 @@ def visible(item, actor):
 
 
 def patient_view(tx, p, actor):
-    result = {k: p[k] for k in ("id", "name", "dob", "phone", "version")}
+    result = {
+        k: p[k]
+        for k in ("id", "name", "dob", "phone", "version", "age", "ageAt")
+        if k in p
+    }
     result["timeline"] = [m for m in p["timeline"] if visible(m, actor)]
     if actor["role"] == DENTIST or actor.get("scope") == "Patient":
         result["progress"] = progress.view(p, actor["role"] == DENTIST, today())
@@ -270,7 +274,10 @@ def write(tx, actor, cmd, now, demo):
         raise HTTPException(403, "Dentist access required.")
     elif action in ("register", "link"):
         if d.get("entry"):
-            require(d.get("verified") is True, "Verify patient identity.")
+            require(
+                action == "register" or d.get("verified") is True,
+                "Verify patient identity.",
+            )
             link_visit(tx, p, d["entry"])
     elif action in ("share-progress", "track-plan", "sitting-status", "link-sitting"):
         course = progress.update(p, action, d, now)
@@ -381,7 +388,7 @@ def write(tx, actor, cmd, now, demo):
         p["draft"] = None
     elif action == "sign":
         plan = bool((p.get("draft") or {}).get("treatment"))
-        sign(tx, p, d, actor, now, demo)
+        response["documentId"] = sign(tx, p, d, actor, now, demo)
         metrics.record_activity(tx, now.date(), "signed")
         if plan:
             metrics.record_activity(tx, now.date(), "signedPlans")

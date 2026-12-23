@@ -1,15 +1,14 @@
 import { useState, useEffect } from "react";
 import { DentalArt } from "../shared/DentalArt";
-import { act, dateText } from "../shared/api";
-import { Field, Form, Button, Check, Empty } from "../shared/UI";
+import { act, demographics } from "../shared/api";
+import { Field, Form, Button, Empty } from "../shared/UI";
 export function Directory({
   active,
-  link,
+  resume,
   entry,
   write,
   safe,
   open,
-  today,
   doctor,
 }) {
   const [people, list] = useState(null),
@@ -37,14 +36,10 @@ export function Directory({
                 onClick={safe(() =>
                   current.patient
                     ? open(current.patient, "Consultation", current)
-                    : link(entry ? null : current),
+                    : resume(current),
                 )}
               >
-                {current.patient
-                  ? "Open chart"
-                  : entry
-                    ? "Cancel linking"
-                    : "Find or link chart"}
+                Resume visit
               </Button>
             </header>
           </div>
@@ -70,7 +65,7 @@ export function Directory({
           {people === null && !entry && (
             <p className="notice">
               Search before creating a chart. If family members share a number,
-              confirm the patient's name and date of birth.
+              confirm the patient's identity.
             </p>
           )}
           {people?.length === 0 && <Empty>No charts for this number.</Empty>}
@@ -78,7 +73,7 @@ export function Directory({
             <article className="line" key={person.id}>
               <div className="grow">
                 <strong>{person.name}</strong>
-                <small>Born {dateText(person.dob)}</small>
+                <small>{demographics(person)}</small>
               </div>
               <Button
                 onClick={safe(async () => {
@@ -117,7 +112,11 @@ export function Directory({
             className="card stack"
             label={entry ? "Create & link chart" : "Create chart"}
             submit={(d) =>
-              write("register", { ...d, entry: entry?.id, verified: true })
+              write("register", {
+                ...d,
+                age: d.age ? Number(d.age) : undefined,
+                entry: entry?.id,
+              })
             }
           >
             <h2>New patient chart</h2>
@@ -134,10 +133,14 @@ export function Directory({
               defaultValue={entry?.phone || phone}
               readOnly={!!entry}
             />
-            <Field name="dob" label="Date of birth" type="date" max={today} />
-            <Check name="verified">
-              I verified identity, date of birth and contact details.
-            </Check>
+            <Field
+              name="age"
+              label="Age in years · optional"
+              type="number"
+              min="0"
+              max="125"
+              optional
+            />
           </Form>
         )}
       </div>

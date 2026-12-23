@@ -44,7 +44,8 @@ Never include identifiers, diagnostic conclusions, treatment instructions or ord
 
 def redact(text, p):
     text = re.sub(re.escape(p["name"]), "[name]", text, flags=re.I)
-    text = text.replace(p["dob"], "[date]")
+    if p.get("dob"):
+        text = text.replace(p["dob"], "[date]")
     text = re.sub(r"[\w.+-]+@[\w.-]+", "[email]", text)
     return re.sub(r"(?<!\w)\+?\d[\d ()-]{7,}\d(?!\w)", "[number]", text)
 
@@ -102,9 +103,11 @@ def note(value):
 
 
 def context(tx, p, data, now):
-    dob = date.fromisoformat(p["dob"])
-    age = now.year - dob.year - ((now.month, now.day) < (dob.month, dob.day))
-    require(age >= 0, "Verify the date of birth.")
+    age = p.get("age") if p.get("ageAt") == str(now.date()) else None
+    if p.get("dob"):
+        dob = date.fromisoformat(p["dob"])
+        age = now.year - dob.year - ((now.month, now.day) < (dob.month, dob.day))
+        require(age >= 0, "Verify the date of birth.")
     raw = data.get("draft")
     require(isinstance(raw, dict), "Missing consultation.")
     current = note(clinical_draft(tx, p, raw))

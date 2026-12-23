@@ -2,6 +2,8 @@
 
 AsyncClinic · AsyncBros Sol.
 
+See [Organisation administration](ORGANISATION.md) for clinic onboarding, subscriptions and staff invitations.
+
 Read the [pilot operations and recovery guide](OPERATIONS.md). Review the [phone launch and rollback guide](PHONE-ACCESS.md), [voice setup](VOICE.md) and [medicine review set](catalogue/README.md). Public access and external speech processing require separate operator actions.
 
 A React 19 and FastAPI pilot for one dentist, one chair, Indian mobile numbers and Asia/Kolkata visit times. The mobile desk, clinical workspace and personal health record share one API origin. Use the [clinical walkthrough](WORKFLOWS.md), [private deployment guide](DEPLOYMENT.md) and [design and roadmap](system%20design/README.md).

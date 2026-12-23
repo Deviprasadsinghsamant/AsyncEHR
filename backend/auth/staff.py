@@ -29,10 +29,13 @@ def staff_key(phone):
     return "staff-" + digest(phone_number(phone))
 
 
-def provision(store, phone, name, role, password, replace=False):
+def provision(store, phone, name, role, password, replace=False, *, owner=False):
     if len(password) < 15 or len(password) > 128 or not password.strip():
         raise ValueError("Choose 15–128 characters.")
-    if role not in ("Dentist", "Reception") or not name.strip():
+    if (
+        role not in (("Owner",) if owner else ("Dentist", "Reception"))
+        or not name.strip()
+    ):
         raise ValueError("Enter staff name and role.")
     key = staff_key(phone)
     password_hash = hasher.hash(password)
@@ -41,23 +44,27 @@ def provision(store, phone, name, role, password, replace=False):
         old = get(key)
         if bool(old) != replace:
             raise ValueError("Account already exists." if old else "Unknown account.")
-        put(
-            key,
-            dict(
-                id=old["id"] if old else uuid4().hex,
-                name=name.strip(),
-                role=role,
-                password=password_hash,
-                sessions={},
-                failures=[],
-                enabled=True,
-            ),
+        roster = get("org-staff") or {}
+        user = dict(
+            id=old["id"] if old else uuid4().hex,
+            name=name.strip(),
+            role=role,
+            password=password_hash,
+            sessions={},
+            failures=[],
+            enabled=True,
         )
+        put(key, user)
+        if not owner:
+            roster[phone_number(phone)] = {
+                k: user[k] for k in ("id", "name", "role", "enabled")
+            }
+            put("org-staff", roster)
 
     store.run(save)
 
 
-def login(store, phone, password, code=""):
+def login(store, phone, password, code="", *, owner=False):
     key = staff_key(phone)
     now = int(time.time())
     user = store.run(lambda get, put: get(key))
@@ -69,6 +76,8 @@ def login(store, phone, password, code=""):
         valid = False
     seed = user.get("totp") if user else None
     step = now // 30
+    if owner and user and user["role"] != "Owner":
+        valid = False
     if seed or external():
         valid = bool(
             valid
@@ -100,7 +109,7 @@ def login(store, phone, password, code=""):
             active = {k: v for k, v in current["sessions"].items() if v > now}
             if len(active) >= 4:
                 del active[min(active, key=active.get)]
-            active[digest(token)] = now + SESSION_AGE
+            active[digest(token)] = now + (1800 if owner else SESSION_AGE)
             current["sessions"] = active
             if seed:
                 current["last_totp"] = step
@@ -113,7 +122,12 @@ def login(store, phone, password, code=""):
         return valid
 
     if not store.run(update):
-        raise HTTPException(401, "Check your mobile, password and authenticator code.")
+        raise HTTPException(
+            401,
+            "Check your administrator login, password and authenticator code."
+            if owner
+            else "Check your mobile, password and authenticator code.",
+        )
     return key + "." + token
 
 
@@ -133,7 +147,11 @@ def authenticate(get, cookie, logout=None):
             if logout:
                 del user["sessions"][digest(token)]
                 logout(key, user)
-            return {k: user[k] for k in ("id", "name", "role")}
+            return {
+                k: user[k]
+                for k in ("id", "name", "role", "registration")
+                if user.get(k)
+            }
     raise HTTPException(401, "Sign in to continue.")
 
 
@@ -150,7 +168,14 @@ if __name__ == "__main__":
             user = get(key)
             if not user:
                 raise ValueError("Unknown account.")
+            roster = get("org-staff") or {}
             user.update(enabled=False, sessions={})
+            user.pop("invite", None)
+            user.pop("expires", None)
+            roster[phone_number(mobile)] = {
+                k: user[k] for k in ("id", "name", "role", "enabled")
+            }
+            put("org-staff", roster)
             put(key, user)
 
         store.run(disable)

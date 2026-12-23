@@ -53,7 +53,13 @@ export function Queue({ waiting, visit, doctor, command, busy, data }) {
     if (x.status === "In consultation")
       return doctor ? (
         <>
-          <Button href={"/care#entry-" + x.id}>Open chart</Button>
+          {x.patient ? (
+            <Button href={"/care#entry-" + x.id}>Resume visit</Button>
+          ) : (
+            doIt("start", "Resume visit")
+          )}
+          {doIt("return", "Return to queue")}
+          {doIt("leave", "Mark left")}
           {doIt("finish", "Finish visit", true)}
         </>
       ) : (
@@ -65,11 +71,12 @@ export function Queue({ waiting, visit, doctor, command, busy, data }) {
         {x.urgent &&
           !x.acknowledged &&
           doctor &&
+          visit &&
           doIt("acknowledge", "Acknowledge", true)}
-        {x.status === "Waiting" && !visit && doIt("call", "Call", true)}
+
         {doctor &&
           (x.status === "Called" || (!visit && x.status === "Waiting")) &&
-          doIt("start", "Start visit", x.status === "Called")}
+          doIt("start", "Start visit", true)}
         {!restricted &&
           x.status !== "Called" &&
           doIt(
@@ -118,7 +125,7 @@ export function Queue({ waiting, visit, doctor, command, busy, data }) {
                   : "No active consultation"}
               </h2>
               {waiting.some((x) => x.status === "Waiting") && (
-                <p>Call the next patient from the queue below.</p>
+                <p>The next patient is ready in the queue below.</p>
               )}
             </>
           )}
@@ -182,7 +189,7 @@ export function Queue({ waiting, visit, doctor, command, busy, data }) {
               <Icon name="more" />
             </button>
             {x.urgent && escalation(x)}
-            {x.urgent && !x.acknowledged && doctor && (
+            {x.urgent && !x.acknowledged && doctor && visit && (
               <div className="nextUp row">
                 <Button
                   disabled={busy}
@@ -192,16 +199,18 @@ export function Queue({ waiting, visit, doctor, command, busy, data }) {
                 </Button>
               </div>
             )}
-            {!visit && x.status === "Waiting" && x === next && (
+            {!visit && x.status === "Waiting" && (doctor || x === next) && (
               <div className="row nextUp">
-                <b>Next up</b>
-                <Button
-                  primary
-                  disabled={busy}
-                  onClick={() => command("call", { id: x.id })}
-                >
-                  Call patient
-                </Button>
+                {x === next && <b>Next up</b>}
+                {doctor && (
+                  <Button
+                    primary={x === next}
+                    disabled={busy}
+                    onClick={() => command("start", { id: x.id })}
+                  >
+                    Start visit
+                  </Button>
+                )}
               </div>
             )}
           </article>

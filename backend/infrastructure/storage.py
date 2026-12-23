@@ -8,6 +8,10 @@ from contextlib import closing
 from pathlib import Path
 
 
+def local_key(key):
+    return ":".join(key) if isinstance(key, tuple) else key
+
+
 class LocalStore:
     def __init__(self, path):
         self.path = path
@@ -23,13 +27,14 @@ class LocalStore:
 
             def get(key):
                 row = conn.execute(
-                    "SELECT body FROM docs WHERE id=?", (key,)
+                    "SELECT body FROM docs WHERE id=?", (local_key(key),)
                 ).fetchone()
                 return json.loads(row[0]) if row else None
 
             def put(key, body):
                 conn.execute(
-                    "INSERT OR REPLACE INTO docs VALUES (?, ?)", (key, json.dumps(body))
+                    "INSERT OR REPLACE INTO docs VALUES (?, ?)",
+                    (local_key(key), json.dumps(body)),
                 )
 
             return callback(get, put)
@@ -48,26 +53,37 @@ class CloudStore:
             .collection("records")
         )
 
+    def ref(self, key):
+        if isinstance(key, tuple):
+            clinic, name = key
+            return (
+                self.client.collection("asyncclinic_v1")
+                .document(clinic)
+                .collection("records")
+                .document(name)
+            )
+        return self.docs.document(key)
+
     def run(self, callback):
         from google.cloud import firestore
 
         @firestore.transactional
         def execute(tx):
             def get(key):
-                return self.docs.document(key).get(transaction=tx).to_dict()
+                return self.ref(key).get(transaction=tx).to_dict()
 
             def many(keys):
-                refs = [self.docs.document(key) for key in keys]
+                refs = {self.ref(key): key for key in keys}
                 return {
-                    doc.id: doc.to_dict()
-                    for doc in self.client.get_all(refs, transaction=tx)
+                    refs[doc.reference]: doc.to_dict()
+                    for doc in self.client.get_all(list(refs), transaction=tx)
                     if doc.exists
                 }
 
             get.many = many
 
             def put(key, body):
-                tx.set(self.docs.document(key), body)
+                tx.set(self.ref(key), body)
 
             return callback(get, put)
 

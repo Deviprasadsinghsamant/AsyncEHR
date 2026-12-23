@@ -1,0 +1,91 @@
+.orgDesk {
+  max-width: 1200px;
+  margin: auto;
+  padding: clamp(16px, 4vw, 48px);
+}
+.orgGrid {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 2.2fr);
+  gap: 20px;
+  align-items: start;
+}
+.orgDesk h1,
+.orgDesk h2,
+.orgGate h1 {
+  margin: 0;
+}
+.orgList {
+  display: grid;
+  gap: 6px;
+  max-height: 55dvh;
+  overflow: auto;
+}
+.orgList button {
+  text-align: left;
+  justify-content: start;
+  padding: 12px;
+  gap: 12px;
+}
+.orgList button[aria-pressed="true"],
+.orgMetrics,
+.orgGate code {
+  background: var(--soft);
+  color: var(--brand);
+}
+.orgMetrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-radius: 14px;
+  padding: 16px;
+  gap: 14px;
+}
+.orgMetrics strong,
+.orgMember small,
+.orgList small {
+  display: block;
+  text-transform: capitalize;
+}
+.orgMember {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
+}
+.orgMember b {
+  font-size: 13px;
+  color: var(--brand);
+}
+.orgGate.card {
+  width: min(440px, 94%);
+  margin: 8vh auto;
+}
+.orgGate code {
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.orgDesk a,
+.orgGate a {
+  font-weight: 650;
+  color: var(--brand);
+}
+@media (max-width: 780px) {
+  .orgGrid {
+    grid-template-columns: 1fr;
+  }
+  .orgList {
+    max-height: 180px;
+  }
+  .orgMetrics {
+    padding: 12px 10px;
+    font-size: 13px;
+    gap: 6px;
+  }
+  .orgMember .row {
+    width: 100%;
+  }
+  .orgMember .row .btn {
+    flex: 1;
+  }
+}

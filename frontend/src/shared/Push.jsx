@@ -9,7 +9,8 @@ import {
 import { api, portal, uuid } from "./api";
 import { Button } from "./UI";
 
-const pref = "clinic.push";
+import { site, base } from "./paths";
+const pref = "clinic.push" + base;
 export function useReminderControls(staff) {
   const [config, set] = useState(null),
     [error, fail] = useState(""),
@@ -101,5 +102,5 @@ export async function logout() {
     }
   } catch {}
   await api(portal ? "portal/logout" : "logout", {});
-  location.replace(portal ? "/portal" : "/");
+  location.replace(site(portal ? "/portal" : "/"));
 }

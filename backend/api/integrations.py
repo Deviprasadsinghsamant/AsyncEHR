@@ -8,6 +8,7 @@ from backend.auth.staff import authenticate
 from backend.clinical.records import Batch
 from backend.clinical.service import audit, portal_actor, task
 from backend.documents.reports import upload
+from backend.infrastructure.tenants import cookie_name
 from backend.notifications import delivery, reminders
 from backend.scheduling.queue import today
 
@@ -26,7 +27,7 @@ def integrations(store, staff_cookie, patient_cookie):
         return await run_in_threadpool(
             upload,
             store(),
-            request.cookies.get(patient_cookie, ""),
+            request.cookies.get(cookie_name(patient_cookie), ""),
             key,
             await request.body(),
             today,
@@ -43,7 +44,9 @@ def integrations(store, staff_cookie, patient_cookie):
     @router.post("/api/push")
     def register(request: Request, data: dict):
         portal = data.get("portal") is True
-        cookie = request.cookies.get(patient_cookie if portal else staff_cookie, "")
+        cookie = request.cookies.get(
+            cookie_name(patient_cookie if portal else staff_cookie), ""
+        )
 
         def commit(get, put):
             tx = Batch(get)
@@ -68,6 +71,16 @@ def integrations(store, staff_cookie, patient_cookie):
             raise HTTPException(403)
         if not delivery.config():
             raise HTTPException(503)
-        return reminders.dispatch(store(), today())
+        from backend.infrastructure.tenants import DIRECTORY, scope
+
+        root = store()
+        codes = root.run(lambda get, put: (get(DIRECTORY) or {}).get("codes", []))
+        instant = today()
+        results = reminders.dispatch(root, instant)
+        for code in codes:
+            summary = reminders.dispatch(scope(root, code), instant)
+            for k in summary:
+                results[k] += summary[k]
+        return results
 
     return router

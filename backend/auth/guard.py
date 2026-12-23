@@ -45,7 +45,11 @@ def guard(request):
         if origin != "https://" + request.headers.get("host", ""):
             return JSONResponse({"detail": "Use the secure clinic site."}, 403)
     if path.startswith("/api/"):
-        rate = logins if path.endswith("/login") else operations
+        rate = (
+            logins
+            if path.endswith(("/login", "/activate", "/password"))
+            else operations
+        )
         if not rate.permit():
             return JSONResponse(
                 {"detail": "Please wait a minute and retry."},

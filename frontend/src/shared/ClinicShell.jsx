@@ -1,3 +1,5 @@
+import { site } from "./paths";
+import { demographics } from "./api";
 import { useEffect, useState } from "react";
 import { Brand, Button, Modal, Field, Form, Empty } from "./UI";
 import { useReminderControls, logout } from "./Push";
@@ -63,7 +65,7 @@ function Search({ close, onChart }) {
           <Avatar name={x.name} />
           <div className="grow">
             <strong>{x.name}</strong>
-            <small>Born {dateText(x.dob)}</small>
+            <small>{demographics(x)}</small>
           </div>
           <Button
             href={onChart ? undefined : "/care#record-" + x.id}
@@ -231,7 +233,7 @@ export function ClinicShell({
             {doctor && (
               <a
                 className="bell"
-                href="/care#inbox"
+                href={site("/care#inbox")}
                 aria-label={"Inbox, " + due + " due"}
                 onClick={
                   !desk

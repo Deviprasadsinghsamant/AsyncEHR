@@ -200,15 +200,99 @@ def access(public):
     )
 
 
+def update_public():
+    """Keep current phone IAM, environment and origin. Only update the image and admin gate."""
+    image, _ = checked_image()
+    phone = cloud("services", "describe", PHONE)
+    old = phone["status"]["latestReadyRevisionName"]
+    env = {
+        v["name"]: v.get("value")
+        for v in phone["spec"]["template"]["spec"]["containers"][0]["env"]
+    }
+    ensure(
+        env.get("PHONE_ACCESS") == "1"
+        and env.get("FIRESTORE_PROJECT") == PROJECT
+        and env.get("CLINIC_ID") == "asyncbros"
+        and "SCHEDULER_SECRET" not in env,
+        "Unexpected phone configuration.",
+    )
+    traffic = phone["status"]["traffic"]
+    ensure(
+        len(traffic) == 1
+        and traffic[0]["revisionName"] == old
+        and traffic[0].get("percent") == 100,
+        "Review existing phone traffic.",
+    )
+    url = "https://asyncclinic-phones-136071908493.asia-south1.run.app"
+    ensure(
+        requests.get(url + "/api/access", timeout=25).json().get("staff_mfa") is True,
+        "Expected an existing live phone service.",
+    )
+    print("Previous revision", old, flush=True)
+    result = cloud(
+        "services",
+        "update",
+        PHONE,
+        "--image=" + image,
+        "--update-env-vars=ADMIN_LOGIN=1",
+    )
+    latest = result["status"]["latestReadyRevisionName"]
+    try:
+        if result["status"]["traffic"][0].get("revisionName") != latest:
+            cloud(
+                "services", "update-traffic", PHONE, "--to-revisions=" + latest + "=100"
+            )
+        ensure(latest != old, "Expected new revision.")
+        for p in ("/", "/care", "/portal", "/admin", "/activate"):
+            r = requests.get(url + p, timeout=30, allow_redirects=False)
+            ensure(
+                r.status_code == 200 and "/static/app.js" in r.text, p + " did not load"
+            )
+        ensure(
+            requests.get(url + "/api/access", timeout=25).json().get("staff_mfa")
+            is True,
+            "MFA disabled",
+        )
+        ensure(
+            requests.get(url + "/api/board", timeout=25).status_code == 401,
+            "Unprotected clinic board",
+        )
+        ensure(
+            requests.post(url + "/internal/reminders", timeout=25).status_code == 404,
+            "Internal route exposed",
+        )
+        headers = {"Origin": url, "X-Clinic": "1"}
+        ensure(
+            requests.post(
+                url + "/api/admin", json={"action": "list"}, headers=headers, timeout=25
+            ).status_code
+            == 401,
+            "Check administrator session protection",
+        )
+        ensure(
+            requests.post(
+                url + "/api/admin", json={"action": "list"}, timeout=25
+            ).status_code
+            == 403,
+            "Origin check failed",
+        )
+    except BaseException:
+        cloud("services", "update-traffic", PHONE, "--to-revisions=" + old + "=100")
+        raise
+    print("Verified live revision", latest, url + "/admin")
+
+
 def launch():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "action",
-        choices=["check", "stage", "publish", "close"],
+        choices=["check", "stage", "publish", "close", "update-public"],
         default="check",
         nargs="?",
     )
     args = parser.parse_args()
+    if args.action == "update-public":
+        return update_public()
     if args.action == "close":
         access(False)
         private_only(PHONE)

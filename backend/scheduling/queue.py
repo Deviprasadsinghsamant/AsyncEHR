@@ -49,6 +49,8 @@ class Command(BaseModel):
     id: str = Field(default="", max_length=40)
     name: str = Field(default="", max_length=80)
     phone: str = Field(default="", max_length=24)
+    age: int | None = Field(default=None, ge=0, le=125, strict=True)
+    chart: str = Field(default="", max_length=32)
     priority: bool = False
     urgent: bool = False
     time: str = Field(default="", max_length=5)
@@ -167,14 +169,16 @@ TRANSITIONS = {
     "call": (["Waiting"], "Called"),
     "start": (["Waiting", "Called"], "In consultation"),
     "defer": (["Waiting", "Called"], "Deferred"),
-    "return": (["Deferred", "Called"], "Waiting"),
-    "leave": (["Waiting", "Called", "Deferred"], "Left"),
+    "return": (["Deferred", "Called", "In consultation"], "Waiting"),
+    "leave": (["Waiting", "Called", "Deferred", "In consultation"], "Left"),
     "finish": (["In consultation"], "Completed"),
 }
 
 
 def transition(cmd, live, current, origin, now, actor):
     item = find(live["active"], cmd.id)
+    if item["status"] == "In consultation" and cmd.action in ("return", "leave"):
+        check(actor["role"] == "Dentist", "Only a dentist can release the chair.", 403)
     if cmd.action == "escalate":
         check(
             not item.get("urgent") and item["status"] != "In consultation",
@@ -213,6 +217,8 @@ def transition(cmd, live, current, origin, now, actor):
             "Finish the current visit first.",
         )
         item["started"] = now.isoformat()
+    if cmd.action == "return":
+        item.pop("started", None)
     item["status"] = new
     if new in ("Completed", "Left"):
         item["ended"] = now.isoformat()
@@ -280,7 +286,14 @@ def execute(get, put, cmd, actor, now, patient=None):
     else:
         original = find(live["active"], cmd.id)
         origin = load(date.fromisoformat(original["day"]))
-        item = transition(cmd, live, source, origin, now, actor)
+        if (
+            cmd.action == "start"
+            and original["status"] == "In consultation"
+            and not original.get("patient")
+        ):
+            item = original  # Resume a pre-migration visit without resetting its start time.
+        else:
+            item = transition(cmd, live, source, origin, now, actor)
     if cmd.action == "escalate" or (cmd.urgent and cmd.action in ("walkin", "arrive")):
         item.update(
             urgent=True,
@@ -291,7 +304,16 @@ def execute(get, put, cmd, actor, now, patient=None):
         item.pop("acknowledged", None)
         item.pop("acknowledgedBy", None)
 
-    from backend.clinical.records import sync_booking
+    from backend.clinical.records import intake_chart, sync_booking
+
+    if cmd.action in ("walkin", "book", "arrive", "start") and not item.get("patient"):
+        item["patient"] = intake_chart(get, put, item, cmd, actor, now)
+        if cmd.action == "arrive":
+            appt["patient"] = item["patient"]
+        if cmd.action == "start" and item["appointment"]:
+            booked = find(origin["appointments"], item["appointment"])
+            booked["patient"] = item["patient"]
+            sync_booking(get, put, booked, item["day"])
 
     if cmd.action in ("book", "move"):
         sync_booking(get, put, item, when)
@@ -310,6 +332,7 @@ def execute(get, put, cmd, actor, now, patient=None):
         version=live["version"],
         at=now.isoformat(),
         token=item.get("token"),
+        patient=item.get("patient"),
     )
     for name, data in docs.items():
         put(name, data)

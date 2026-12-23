@@ -1,5 +1,6 @@
 import { Modal, Button } from "../shared/UI";
-import { dateText, clock, money } from "../shared/api";
+import { PrescriptionSheet } from "./PrescriptionSheet";
+import { dateText, clock, money, demographics } from "../shared/api";
 const hidden = [
   "owner",
   "fromTemplate",
@@ -69,34 +70,43 @@ export function Details({ data }) {
   );
 }
 export function Document({ doc, close, children }) {
+  const printable = ["Summary", "Prescription"].includes(doc.kind);
   return (
-    <Modal title={doc.kind} close={close}>
-      <div className="paper stack">
-        <h2>{doc.clinic}</h2>
-        <strong>
-          {doc.subject.name} · DOB {dateText(doc.subject.dob)}
-        </strong>
-        <p>
-          {doc.author} · {dateText(doc.at)} · {clock(doc.at)} IST
-        </p>
-        <small>
-          {doc.status} · {doc.id}
-        </small>
-        <Details data={doc.content} />
-        {doc.content.image && (
-          <img
-            src={"data:" + doc.content.mime + ";base64," + doc.content.image}
-            alt={doc.content.caption}
-          />
-        )}
-        {doc.pages?.map((x, i) => (
-          <img
-            key={i}
-            src={"data:image/jpeg;base64," + x}
-            alt={"Rendered report page " + (i + 1)}
-          />
-        ))}
-      </div>
+    <Modal
+      title={doc.kind}
+      className={printable ? "rxDialog" : undefined}
+      close={close}
+    >
+      {printable ? (
+        <PrescriptionSheet doc={doc} />
+      ) : (
+        <div className="paper stack">
+          <h2>{doc.clinic}</h2>
+          <strong>
+            {doc.subject.name} · {demographics(doc.subject)}
+          </strong>
+          <p>
+            {doc.author} · {dateText(doc.at)} · {clock(doc.at)} IST
+          </p>
+          <small>
+            {doc.status} · {doc.id}
+          </small>
+          <Details data={doc.content} />
+          {doc.content.image && (
+            <img
+              src={"data:" + doc.content.mime + ";base64," + doc.content.image}
+              alt={doc.content.caption}
+            />
+          )}
+          {doc.pages?.map((x, i) => (
+            <img
+              key={i}
+              src={"data:image/jpeg;base64," + x}
+              alt={"Rendered report page " + (i + 1)}
+            />
+          ))}
+        </div>
+      )}
       <div className="stack noPrint">
         <Button primary onClick={() => window.print()}>
           Print / Save PDF

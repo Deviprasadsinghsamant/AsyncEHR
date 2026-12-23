@@ -1,3 +1,4 @@
+import { site } from "../shared/paths";
 import { useState } from "react";
 import { api, uuid, dateText } from "../shared/api";
 import { Form, Field, Check, Empty } from "../shared/UI";
@@ -110,7 +111,7 @@ export function Privacy({ p, refresh }) {
               { password: d.password, replacement: d.replacement },
               form,
             );
-            location.replace("/portal");
+            location.replace(site("/portal"));
           }}
         >
           <h2>Change password</h2>

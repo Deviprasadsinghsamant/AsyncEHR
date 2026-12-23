@@ -40,6 +40,7 @@ export function optionsFor({
   catalog,
   note,
   dob,
+  age,
   today,
   context = "auto",
   groq,
@@ -97,14 +98,16 @@ export function optionsFor({
     Boolean,
   );
   const narrative = statements.join(" ");
-  const adult = Boolean(
-    dob &&
-    today &&
-    Number(today.slice(0, 4)) -
-      Number(dob.slice(0, 4)) -
-      (today.slice(5) < dob.slice(5) ? 1 : 0) >=
-      18,
-  );
+  const adult =
+    (Number.isInteger(age) && age >= 18) ||
+    Boolean(
+      dob &&
+      today &&
+      Number(today.slice(0, 4)) -
+        Number(dob.slice(0, 4)) -
+        (today.slice(5) < dob.slice(5) ? 1 : 0) >=
+        18,
+    );
   const matches = (key, re) =>
     context === "auto"
       ? statements.some((s) => positive(s, re))

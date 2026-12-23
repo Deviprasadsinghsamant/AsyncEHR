@@ -12,6 +12,22 @@ def seed(store):
     seed_suggestions(store)
     seed_plan(store)
     if store.run(lambda get, put: get("live")):
+
+        def roster(get, put):
+            from backend.auth.staff import staff_key
+
+            user = get(staff_key("9000000000"))
+            if user and not get("org-staff"):
+                put(
+                    "org-staff",
+                    {
+                        "9000000000": {
+                            k: user[k] for k in ("id", "name", "role", "enabled")
+                        }
+                    },
+                )
+
+        store.run(roster)
         seed_progress(store)
         return
     provision(store, "9000000000", "Dr. Riya Shah", "Dentist", "demo-visit-only")

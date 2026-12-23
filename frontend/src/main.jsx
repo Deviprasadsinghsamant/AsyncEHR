@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import { api, portal } from "./shared/api";
 import { Brand, Form, Field, Button } from "./shared/UI";
 import { DentalArt } from "./shared/DentalArt";
+import { base, page, site } from "./shared/paths";
+import { Organisation, Activate } from "./admin/Organisation";
 import { Desk } from "./desk/Desk";
 import { Workspace } from "./clinical/Workspace";
 import "./shared/theme.css";
@@ -98,6 +100,7 @@ function Login() {
             </details>
           )}
         </Form>
+        {!portal && <Button href="/activate">Activate staff invitation</Button>}
         <Button href={portal ? "/" : "/portal"}>
           {portal ? "Clinic staff sign in" : "Patient portal"}
         </Button>
@@ -112,12 +115,18 @@ function App() {
     window.addEventListener("expired", reset);
     return () => window.removeEventListener("expired", reset);
   }, []);
+  if (page === "/admin") return <Organisation />;
+  if (page === "/activate") return <Activate />;
   if (expired) return <Login />;
-  return location.pathname === "/" ? <Desk /> : <Workspace />;
+  return page === "/" ? <Desk /> : <Workspace />;
 }
 window.addEventListener("pageshow", (e) => {
   if (e.persisted) location.reload();
 });
-if ("serviceWorker" in navigator)
+if (base)
+  document.querySelector('link[rel="manifest"]').href = site(
+    portal ? "/portal.webmanifest" : "/manifest.webmanifest",
+  );
+if ("serviceWorker" in navigator && page !== "/admin")
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 createRoot(document.getElementById("root")).render(<App />);

@@ -60,14 +60,9 @@ export function Prescription({
           <div className="grow">
             <strong>{variant(x.medicine)}</strong>
             <p>
-              {[
-                x.dose,
-                x.route,
-                x.timing,
-                x.duration,
-                x.quantity,
-                x.directions,
-              ].join(" · ")}
+              {[x.dose, x.route, x.timing, x.duration, x.quantity, x.directions]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
           </div>
           <Button

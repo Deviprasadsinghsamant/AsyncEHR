@@ -83,11 +83,17 @@ export function Catalogue({ catalog, write, safe, refreshCatalog }) {
           ))}
       </section>
     );
+  const tests = kind === "tests";
   const items = med
     ? searchMedicines(index, q, 50)
-    : catalog.procedures
+    : (catalog[kind] || [])
         .filter(
-          (i) => i.active && i.name.toLowerCase().includes(q.toLowerCase()),
+          (i) =>
+            i.active &&
+            [i.name, i.category, i.alias]
+              .join(" ")
+              .toLowerCase()
+              .includes(q.toLowerCase()),
         )
         .slice(0, 50);
   return (
@@ -96,23 +102,32 @@ export function Catalogue({ catalog, write, safe, refreshCatalog }) {
         choices={[
           "Medicines",
           "Procedures",
+          "Tests & imaging",
           "Treatment plans",
           pending.length > 0 && "Review",
           "Rules",
         ]}
-        value={med ? "Medicines" : "Procedures"}
+        value={med ? "Medicines" : tests ? "Tests & imaging" : "Procedures"}
         change={(value) => {
           set("");
           select(
-            ["Medicines", "Procedures"].includes(value)
-              ? value.toLowerCase()
-              : value,
+            value === "Tests & imaging"
+              ? "tests"
+              : ["Medicines", "Procedures"].includes(value)
+                ? value.toLowerCase()
+                : value,
           );
         }}
       />
       <div className="grid cardPair">
         <section className="card stack">
-          <h2>{med ? "Clinic medicines" : "Clinic procedures"}</h2>
+          <h2>
+            {med
+              ? "Clinic medicines"
+              : tests
+                ? "Tests & imaging"
+                : "Clinic procedures"}
+          </h2>
           <Field
             name="search"
             label="Search by name"
@@ -128,7 +143,9 @@ export function Catalogue({ catalog, write, safe, refreshCatalog }) {
             {items.map((m) => (
               <article className="line" key={m.id}>
                 <strong className="grow">
-                  {med ? variant(m) : m.name + " · " + money(m.price)}
+                  {med
+                    ? variant(m)
+                    : m.name + " · " + (tests ? m.category : money(m.price))}
                 </strong>
                 <Button
                   onClick={safe(
@@ -149,7 +166,13 @@ export function Catalogue({ catalog, write, safe, refreshCatalog }) {
           <Button onClick={safe(refreshCatalog)}>Refresh catalogue</Button>
         </section>
         <section className="card stack cardForm">
-          <h2>{med ? "New medicine" : "New procedure"}</h2>
+          <h2>
+            {med
+              ? "New medicine"
+              : tests
+                ? "New test or scan"
+                : "New procedure"}
+          </h2>
           <NewItem key={kind} {...{ catalog, write, kind }} />
         </section>
       </div>

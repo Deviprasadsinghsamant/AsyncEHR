@@ -1,5 +1,15 @@
 import { useEffect, useState, useRef } from "react";
-import { act, portal, dateText, clock } from "../shared/api";
+import { site } from "../shared/paths";
+import { Document } from "./Document";
+import {
+  act,
+  api,
+  uuid,
+  portal,
+  dateText,
+  clock,
+  demographics,
+} from "../shared/api";
 import { Dashboard } from "../analytics/Dashboard";
 import { Progress, ProgressPreview } from "../treatment/Progress";
 import { PlanQuote, SittingBooking } from "../treatment/PlanSummary";
@@ -29,6 +39,7 @@ export function Workspace() {
   const [entry, link] = useState(null),
     [day, date] = useState("");
   const dirty = useRef(false);
+  const [issued, setIssued] = useState(null);
   async function refreshHome(selected = day) {
     const h = await act("home", {
       day: selected || undefined,
@@ -68,13 +79,30 @@ export function Workspace() {
     const route = workspaceRoute(h.staff.role === "Dentist");
     if (route) choose(route);
     if (route === "Ledger") date(h.today);
-    if (kind) history.replaceState(null, "", "/care");
+    if (kind) history.replaceState(null, "", site("/care"));
     if (kind === "record") await open(id, "Timeline");
     if (kind === "entry") {
       const v = h.active.find((x) => x.id === id);
-      if (v?.patient) await open(v.patient, "Consultation", v);
-      else link(v);
+      if (!v || v.status !== "In consultation" || h.staff.role !== "Dentist")
+        throw Error("This consultation is no longer active.");
+      if (v.patient) await open(v.patient, "Consultation", v);
+      else await resume(v);
     }
+  }
+  async function resume(v) {
+    const board = await api("board");
+    const result = await api("command", {
+      action: "start",
+      id: v.id,
+      day: board.today,
+      version: board.version,
+      request_id: uuid(),
+    });
+    await refreshHome(board.today);
+    await open(result.patient, "Consultation", {
+      ...v,
+      patient: result.patient,
+    });
   }
   useEffect(() => {
     safe(start)();
@@ -114,8 +142,48 @@ export function Workspace() {
     owner = staff.scope === "Patient";
   const view = "Timeline";
   const read = (action, data) => act(action, data, p?.id, p?.version);
+  const chair =
+    p &&
+    doctor &&
+    active.find((x) => x.patient === p.id && x.status === "In consultation");
+  async function releaseChair(action) {
+    if (dirty.current) {
+      fail("Save the draft before leaving the visit.");
+      return;
+    }
+    if (
+      action !== "return" &&
+      !confirm(
+        (action === "finish" ? "Finish visit for " : "Mark left for ") +
+          p.name +
+          "?",
+      )
+    )
+      return;
+    const board = await api("board");
+    await api("command", {
+      action,
+      id: chair.id,
+      day: board.today,
+      version: board.version,
+      request_id: uuid(),
+    });
+    location.assign(site("/#queue"));
+  }
   async function write(action, data) {
     const result = await read(action, data);
+    if (action === "sign") {
+      change("Timeline");
+      try {
+        await open(p.id, "Timeline", entry);
+        setIssued(await read("document", { id: result.documentId }));
+      } catch {
+        fail(
+          "Visit signed. Refresh the timeline to reopen the signed document.",
+        );
+      }
+      return result;
+    }
     if (action === "save") {
       chart((old) => ({
         ...old,
@@ -208,7 +276,7 @@ export function Workspace() {
           return;
         await open(id, "Timeline");
         dirty.current = false;
-        history.replaceState(null, "", "/care");
+        history.replaceState(null, "", site("/care"));
         if (!catalog && doctor) await refreshCatalog();
       })}
       {...{ staff, clinic: home.clinic, demo, choices, change }}
@@ -235,7 +303,7 @@ export function Workspace() {
               </h1>
               {p ? (
                 <small>
-                  Born {dateText(p.dob)} · +91 {p.phone}
+                  {demographics(p)} · +91 {p.phone}
                 </small>
               ) : (
                 <small>
@@ -287,6 +355,21 @@ export function Workspace() {
             )}
           </div>
         </section>
+        {issued && <Document doc={issued} close={() => setIssued(null)} />}
+        {chair && (
+          <div className="row visitActions">
+            <strong>{chair.token} · In consultation</strong>
+            <Button onClick={safe(() => releaseChair("return"))}>
+              Return to queue
+            </Button>
+            <Button onClick={safe(() => releaseChair("leave"))}>
+              Mark left
+            </Button>
+            <Button primary onClick={safe(() => releaseChair("finish"))}>
+              Finish visit
+            </Button>
+          </div>
+        )}
         {p && !portal && <Tabs choices={choices} value={tab} change={change} />}
         {error && (
           <div role="alert" className="error">
@@ -301,7 +384,7 @@ export function Workspace() {
           />
         )}
         {tab === "Patients" && (
-          <Directory {...ctx} active={active} link={link} />
+          <Directory {...ctx} active={active} resume={resume} />
         )}
         {tab === "Inbox" && (
           <section className="card">
@@ -447,7 +530,7 @@ export function Workspace() {
                     ))}
                   <Button
                     onClick={() =>
-                      portal ? change("Requests") : location.assign("/")
+                      portal ? change("Requests") : location.assign(site("/"))
                     }
                   >
                     {portal ? "Request a change" : "Manage at desk"}

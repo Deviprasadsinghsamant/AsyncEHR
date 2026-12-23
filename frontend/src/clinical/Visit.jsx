@@ -10,7 +10,8 @@ import { PatientPlan } from "../treatment/PatientPlan";
 import { SuggestionLinks, SuggestionPanel } from "./SuggestionPanel";
 import { optionsFor } from "./suggestions";
 import { useEffect, useState, useRef } from "react";
-import { Button, Field, Form, Modal, Check } from "../shared/UI";
+import { TestPicker } from "./TestPicker";
+import { Button, Field, Form, Modal } from "../shared/UI";
 import { clock } from "../shared/api";
 import { VoiceNote, NoteReview } from "./VoiceNote";
 import { RecordHistory } from "./RecordHistory";
@@ -76,6 +77,7 @@ export function Visit({
     catalog,
     note: voiceDraft,
     dob: p.dob,
+    age: p.ageAt === today ? p.age : undefined,
     today,
     context,
   });
@@ -307,6 +309,14 @@ export function Visit({
           <section className="card stack">
             <h2>Assessment &amp; advice</h2>
             {noteFields(["exam", "assessment", "plan", "advice"])}
+            <Field
+              label="Follow-up · optional"
+              name="followUp"
+              optional
+              maxLength={300}
+              value={draft.followUp || ""}
+              onChange={(e) => update("followUp", e.target.value)}
+            />
           </section>
           {voiceDraft && reviewed && (
             <details className="card">
@@ -368,6 +378,7 @@ export function Visit({
         <VisitPage flow={flow} id="investigations">
           <section className="card stack" id="investigations">
             <h2>Investigations</h2>
+            <TestPicker {...{ catalog, write }} items={tests} add={addTest} />
             <SuggestionPanel {...assist} items={tests} add={addTest} />
             {tests.map((t) => (
               <div key={t} className="line">
@@ -384,16 +395,6 @@ export function Visit({
                 </Button>
               </div>
             ))}
-            <Form
-              className="row"
-              label="Add test"
-              submit={(d, f, t) => {
-                addTest(d.test);
-                t.reset();
-              }}
-            >
-              <Field name="test" label="Test name" maxLength={120} />
-            </Form>
           </section>
         </VisitPage>
         <div className="toolbar row">
@@ -436,27 +437,26 @@ export function Visit({
       {review && (
         <Modal title={"Review · " + p.name} close={() => show(null)}>
           <Form
-            label="Sign visit"
+            label={
+              draft.rx.length
+                ? "Confirm review & sign prescription"
+                : "Confirm review & sign visit"
+            }
             submit={async (d) => {
               await write("sign", {
                 draft: review,
                 reviewed: true,
-                manual: !!d.manual,
+                manual: draft.rx.length > 0,
                 confirmation: d.confirmation,
               });
-              change("Timeline");
             }}
           >
             <Details data={draft} />
-            <Check name="reviewed">
-              I reviewed the chart and confirm this visit.
-            </Check>
-            {!!draft.rx.length && (
-              <Check name="manual">
-                I checked indications, allergies, interactions,
-                contraindications, dosage and directions.
-              </Check>
-            )}
+            <p className="notice">
+              {draft.rx.length
+                ? "By signing, I confirm the chart and have checked indications, allergies, interactions, contraindications, doses and directions."
+                : "By signing, I confirm that I have reviewed this chart."}
+            </p>
             {!demo && (
               <Field
                 name="confirmation"

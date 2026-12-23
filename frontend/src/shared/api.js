@@ -1,7 +1,16 @@
 import { cacheName } from "../analytics/reports";
-export const portal = location.pathname === "/portal";
+import { site, page, base } from "./paths";
+export const portal = page === "/portal";
+export const demographics = (person) =>
+  person.dob
+    ? "Born " + dateText(person.dob)
+    : person.age != null
+      ? "Age " +
+        person.age +
+        (person.ageAt ? " · recorded " + dateText(person.ageAt) : "")
+      : "Age not recorded";
 const channel = window.BroadcastChannel
-  ? new BroadcastChannel(portal ? "portal-session" : "staff-session")
+  ? new BroadcastChannel(base + (portal ? "portal-session" : "staff-session"))
   : null;
 function clearReports() {
   if (!portal)
@@ -15,7 +24,7 @@ if (channel)
 export const uuid = () => crypto.randomUUID();
 export async function api(path, body, extra = {}) {
   const file = body instanceof File;
-  const res = await fetch("/api/" + path, {
+  const res = await fetch(site("/api/" + path), {
     method: body === undefined ? "GET" : "POST",
     headers: {
       "X-Clinic": "1",

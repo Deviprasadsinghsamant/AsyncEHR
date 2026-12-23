@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from backend.auth.staff import SESSION_AGE, authenticate, login
+from backend.infrastructure.tenants import cookie_name
 
 
 def sessions(store, staff_cookie, portal_cookie, cloud):
@@ -16,7 +17,7 @@ def sessions(store, staff_cookie, portal_cookie, cloud):
     def sign_in(data: Credentials, response: Response):
         cookie = login(store(), data.phone, data.password, data.code)
         response.set_cookie(
-            staff_cookie,
+            cookie_name(staff_cookie),
             cookie,
             max_age=SESSION_AGE,
             httponly=True,
@@ -30,14 +31,14 @@ def sessions(store, staff_cookie, portal_cookie, cloud):
         try:
             store().run(
                 lambda get, put: authenticate(
-                    get, request.cookies.get(staff_cookie, ""), put
+                    get, request.cookies.get(cookie_name(staff_cookie), ""), put
                 )
             )
         except HTTPException as exc:
             if exc.status_code != 401:
                 raise
         response.delete_cookie(
-            staff_cookie, secure=cloud, httponly=True, samesite="strict"
+            cookie_name(staff_cookie), secure=cloud, httponly=True, samesite="strict"
         )
         return {"ok": True}
 

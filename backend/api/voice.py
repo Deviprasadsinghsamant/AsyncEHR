@@ -5,6 +5,7 @@ from backend.auth.staff import authenticate
 from backend.clinical import chart_review, dictation
 from backend.clinical.records import Batch, check, record_key, ref
 from backend.clinical.service import audit
+from backend.infrastructure.tenants import cookie_name
 from backend.scheduling.queue import today
 
 
@@ -13,7 +14,7 @@ def voice(store, cookie):
 
     def access(get, request, pid, review):
         tx = Batch(get)
-        staff = authenticate(tx.get, request.cookies.get(cookie, ""))
+        staff = authenticate(tx.get, request.cookies.get(cookie_name(cookie), ""))
         check(staff["role"] == "Dentist", "Dentist required.", 403)
         p = tx.get(record_key(pid))
         check(p, "Chart unavailable.", 404)

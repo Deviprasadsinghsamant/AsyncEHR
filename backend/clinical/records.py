@@ -130,24 +130,31 @@ def phone_index(phone):
     return "lookup-" + digest(phone_number(phone))
 
 
-def register(tx, data, actor, now):
+def register(tx, data, actor, now, *, distinct=False):
     name = " ".join(string(data.get("name"), 80).split())
     mobile = phone_number(string(data.get("phone"), 24))
-    dob = as_date(data.get("dob"))
+    dob = as_date(data["dob"]) if data.get("dob") else None
+    if dob:
+        require(dob <= now.date() and dob.year >= 1900, "Check the date of birth.")
+    age = data.get("age")
     require(
-        dob <= now.date() and dob.year >= 1900 and data.get("verified") is True,
-        "Confirm identity and date of birth.",
+        age is None or (type(age) is int and 0 <= age <= 125), "Check age in years."
     )
     key = phone_index(mobile)
     matches = tx.get(key, {"people": []})
     check(
-        not any(
-            p["name"].casefold() == name.casefold() and p["dob"] == str(dob)
+        distinct
+        or not any(
+            p["name"].casefold() == name.casefold()
+            and p["dob"] == (str(dob) if dob else "")
+            and (dob or p.get("age") == age)
             for p in matches["people"]
         ),
         "Matching chart already exists. Select it from search.",
     )
-    info = dict(id=uid(), name=name, phone=mobile, dob=str(dob))
+    info = dict(id=uid(), name=name, phone=mobile, dob=str(dob) if dob else "")
+    if age is not None and not dob:
+        info.update(age=age, ageAt=str(now.date()))
     matches["people"].append(info)
     tx.put(key, matches)
     patient = dict(
@@ -164,6 +171,66 @@ def register(tx, data, actor, now):
     )
     tx.put(record_key(info["id"]), patient)
     return patient
+
+
+def intake_chart(get, put, item, cmd, actor, now):
+    """Resolve only an unambiguous full name and phone. Never match on phone alone."""
+    tx = Batch(get)
+    index = tx.get(phone_index(item["phone"]), {"people": []})
+    matches = [
+        row
+        for row in index["people"]
+        if " ".join(row["name"].split()).casefold() == item["name"].casefold()
+    ]
+    choice = cmd.chart if cmd.action in ("walkin", "book") else ""
+    if choice:
+        if choice != "new":
+            chosen = find(matches, ref(choice))
+            return chosen["id"]
+    elif len(matches) == 1:
+        match = matches[0]
+        if cmd.age is not None:
+            if match["dob"]:
+                birth = as_date(match["dob"])
+                years = (
+                    now.year
+                    - birth.year
+                    - ((now.month, now.day) < (birth.month, birth.day))
+                )
+                check(
+                    years == cmd.age,
+                    "Age differs. Select the chart at registration or choose a new chart.",
+                )
+            elif match.get("age") is not None:
+                elapsed = now.year - as_date(match["ageAt"]).year
+                check(
+                    abs(match["age"] + elapsed - cmd.age) <= min(1, elapsed),
+                    "Age differs. Select a chart at registration.",
+                )
+            if not match["dob"] and (
+                match.get("age") != cmd.age or match.get("ageAt") != str(now.date())
+            ):
+                record = tx.get(record_key(match["id"]))
+                check(record, "Missing patient chart.")
+                match.update(age=cmd.age, ageAt=str(now.date()))
+                record.update(
+                    age=cmd.age, ageAt=str(now.date()), version=record["version"] + 1
+                )
+                tx.put(phone_index(item["phone"]), index)
+                tx.put(record_key(match["id"]), record)
+                tx.flush(put)
+        return match["id"]
+    elif matches:
+        check(False, "Multiple matches. Select the correct chart at registration.")
+    p = register(
+        tx,
+        dict(name=item["name"], phone=item["phone"], age=cmd.age),
+        actor,
+        now,
+        distinct=choice == "new",
+    )
+    tx.flush(put)
+    return p["id"]
 
 
 def link_visit(tx, patient, entry):
@@ -246,7 +313,11 @@ def change_catalogue(tx, data, actor):
         catalog["version"] += 1
         store_catalogue(tx, catalog)
         return
-    require(kind in ("medicines", "procedures", "protocols"), "Choose a catalogue.")
+    require(
+        kind in ("medicines", "procedures", "protocols", "tests"), "Choose a catalogue."
+    )
+    if kind == "tests":
+        catalog.setdefault("tests", [])
     if kind == "protocols":
         rules = catalog.setdefault("protocols", [])
         if data.get("retire"):
@@ -313,6 +384,18 @@ def change_catalogue(tx, data, actor):
             item.update(fields(data, "ingredient strength form route", 100, True))
             item.update(fields(data, "alias", 100, True))
             comparable = ("name", "ingredient", "strength", "form", "route")
+        elif kind == "tests":
+            category = data.get("category")
+            require(
+                category in ("Laboratory", "Imaging", "Chairside", "Other"),
+                "Choose a test category.",
+            )
+            item = dict(
+                name=string(data.get("name"), 120),
+                category=category,
+                alias=string(data.get("alias", ""), 100, True),
+            )
+            comparable = ("name",)
         else:
             item = dict(
                 name=string(data.get("name"), 100), price=integer(data.get("price"))
@@ -343,7 +426,7 @@ def issue(tx, p, kind, content, actor, now, release=False):
         author=actor["name"],
         actor=actor["id"],
         clinic=policy(tx.get("live", empty_live()), now.date())["name"],
-        subject={k: p[k] for k in ("id", "name", "dob")},
+        subject={k: p[k] for k in ("id", "name", "dob", "age", "ageAt") if k in p},
         content=content,
     )
     tx.put("document-" + doc["id"], doc)
@@ -373,6 +456,7 @@ def clinical_draft(tx, p, d):
         isinstance(tests, list) and len(tests) <= 20, "Use up to 20 investigations."
     )
     result["tests"] = [string(test, 120) for test in tests]
+    result["followUp"] = string(d.get("followUp", ""), 300, True)
     result["entry"] = ref(d["entry"]) if d.get("entry") else ""
     prior = p.get("draft")
     if prior:
@@ -407,7 +491,12 @@ def clinical_draft(tx, p, d):
         result["rx"].append(
             dict(
                 medicine=variant,
-                **fields(line, "dose route timing duration quantity directions", 300),
+                **fields(
+                    line,
+                    "dose route timing duration quantity directions",
+                    300,
+                    optional=True,
+                ),
             )
         )
         if line.get("fromTemplate") is True:
@@ -437,18 +526,19 @@ def sign(tx, p, d, actor, now, demo):
         "Enter the chief complaint before signing.",
     )
     rx = draft["rx"]
+    registration = actor.get("registration") or (
+        os.getenv("REGISTRATION_NUMBER")
+        if os.getenv("RX_APPROVED") == "yes"
+        and os.getenv("PRESCRIBER_ID") == actor["id"]
+        else None
+    )
     if rx:
         require(
             d["manual"] is True if "manual" in d else False,
             "Manual prescription safety review required.",
         )
         check(
-            demo
-            or (
-                os.getenv("RX_APPROVED") == "yes"
-                and os.getenv("PRESCRIBER_ID") == actor["id"]
-                and os.getenv("REGISTRATION_NUMBER")
-            ),
+            demo or registration,
             "Prescription issue disabled until local clinical approval and prescriber setup.",
             403,
         )
@@ -473,47 +563,41 @@ def sign(tx, p, d, actor, now, demo):
     p["findings"].extend(
         dict(**f, at=now.isoformat(), visit=note["id"]) for f in draft["teeth"]
     )
-    issue(
-        tx,
-        p,
-        "Summary",
-        dict(
-            visit=note["id"],
-            tests=draft.get("tests", []),
-            **(
-                {
-                    "treatmentPlan": draft["treatment"]["name"],
-                    "plannedSittings": draft["treatment"]["sessions"],
-                    "plannedProcedures": [
-                        line["name"]
-                        for line in draft["treatment"]["lines"]
-                        if line["included"]
-                    ],
-                }
-                if draft.get("treatment")
-                else {}
-            ),
-            **{k: draft[k] for k in ("complaint", "assessment", "plan", "advice")},
-        ),
-        actor,
-        now,
+    # Freeze patient-facing details at signing. Private chart notes stay in Visit.
+    content = dict(
+        visit=note["id"],
+        tests=draft.get("tests", []),
+        **{
+            k: draft.get(k, "")
+            for k in ("complaint", "exam", "assessment", "plan", "advice", "followUp")
+        },
+        teeth=draft["teeth"],
+        registration="DEMO ONLY" if demo else registration or "",
     )
+    if draft.get("treatment"):
+        plan = draft["treatment"]
+        content.update(
+            treatmentPlan=plan["name"],
+            plannedSittings=plan["sessions"],
+            plannedProcedures=[
+                line["name"] for line in plan["lines"] if line["included"]
+            ],
+        )
+    future = sorted(
+        (a["day"], a["time"])
+        for a in p["appointments"].values()
+        if a["status"] == "Scheduled"
+        and (a["day"], a["time"]) > (str(now.date()), now.strftime("%H:%M"))
+    )
+    if future:
+        content["nextAppointment"] = " ".join(future[0])
+    issued = issue(tx, p, "Summary", content, actor, now)
     if rx:
-        issue(
-            tx,
-            p,
-            "Prescription",
-            dict(
-                visit=note["id"],
-                rx=rx,
-                advice=draft["advice"],
-                manualReview=True,
-                registration="DEMO ONLY" if demo else os.environ["REGISTRATION_NUMBER"],
-            ),
-            actor,
-            now,
+        issued = issue(
+            tx, p, "Prescription", dict(content, rx=rx, manualReview=True), actor, now
         )
     p["draft"] = None
+    return issued["id"]
 
 
 def image_record(tx, p, d, actor, now):

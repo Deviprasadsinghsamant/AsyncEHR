@@ -189,7 +189,8 @@ def dispatch(store, instant):
             d,
             delivery.send(
                 d["token"],
-                "care" if d["target"] == "doctor" else "portal",
+                (("/c/" + store.code + "/") if hasattr(store, "code") else "")
+                + ("care" if d["target"] == "doctor" else "portal"),
                 item["kind"],
             ),
         )

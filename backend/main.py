@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from backend.admin.organisation import routes as admin_routes
 from backend.api.charts import charts
 from backend.api.integrations import integrations
 from backend.api.schedule import schedule
@@ -15,12 +17,14 @@ from backend.api.sessions import sessions
 from backend.api.voice import voice
 from backend.auth.guard import external, guard
 from backend.infrastructure.storage import LocalStore, configured_store
+from backend.infrastructure.tenants import CODE, OWNERS, clinic, scope
 from backend.scheduling.queue import (
     today,
 )
 
 WEB = Path(__file__).resolve().parents[1] / "frontend" / "dist"
 CLOUD = bool(os.getenv("K_SERVICE"))
+ADMIN = not external() or os.getenv("ADMIN_LOGIN") == "1"
 DEMO = os.getenv("LOCAL_DEMO") == "1"
 SESSION_COOKIE = "clinic_demo" if DEMO else "clinic"
 PORTAL_COOKIE = SESSION_COOKIE + "_portal"
@@ -39,6 +43,11 @@ if DEMO:
     configure_demo()
 
     seed(store)
+    from backend.admin.owner import bootstrap
+    from backend.auth.staff import staff_key
+
+    if not scope(store, OWNERS).run(lambda get, put: get(staff_key("9000000099"))):
+        bootstrap(store, "9000000099", "Demo owner", "demo-owner-only")
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 if not CLOUD:
@@ -55,6 +64,30 @@ async def invalid_request(request, exc):
 
 @app.middleware("http")
 async def protect(request: Request, call_next):
+    path = request.scope["path"]
+    if path.startswith("/c/"):
+        code, sep, rest = path[3:].partition("/")
+        if (
+            not CODE.fullmatch(code)
+            or not sep
+            or not (
+                rest
+                in (
+                    "",
+                    "care",
+                    "portal",
+                    "activate",
+                    "manifest.webmanifest",
+                    "portal.webmanifest",
+                )
+                or (rest.startswith("api/") and not rest.startswith("api/admin"))
+            )
+        ):
+            return JSONResponse({"detail": "Unknown clinic route."}, 404)
+        clinic.set(code)
+        request.scope["path"] = "/" + rest
+    else:
+        clinic.set("")
     blocked = guard(request)
     if blocked is not None:
         return blocked
@@ -109,12 +142,34 @@ def index():
     return FileResponse(WEB / "index.html")
 
 
+if ADMIN:
+
+    @app.get("/admin")
+    def admin():
+        return FileResponse(WEB / "index.html")
+
+
+@app.get("/activate")
 @app.get("/care")
 @app.get("/portal")
 def workspace(request: Request):
     return FileResponse(
         WEB / ("portal.html" if request.url.path == "/portal" else "index.html")
     )
+
+
+@app.get("/manifest.webmanifest")
+@app.get("/portal.webmanifest")
+def manifest(request: Request):
+    path = request.url.path
+    manifest = json.loads((WEB / path.lstrip("/")).read_text(encoding="utf8"))
+    base = "/c/" + clinic.get() if clinic.get() else ""
+    manifest.update(
+        start_url=base + manifest["start_url"],
+        scope=base + manifest["scope"],
+        id=base + manifest["start_url"],
+    )
+    return JSONResponse(manifest, media_type="application/manifest+json")
 
 
 @app.get("/sw.js")
@@ -126,7 +181,10 @@ app.add_middleware(GZipMiddleware, minimum_size=1100)
 
 
 def get_store():
-    return store
+    return scope(store, clinic.get())
+
+
+app.include_router(admin_routes(lambda: store, get_store, ADMIN, CLOUD))
 
 
 app.include_router(voice(get_store, SESSION_COOKIE))

@@ -1,3 +1,4 @@
+import { site } from "./paths.js";
 export const deskPages = {
   Overview: "dashboard",
   Queue: "queue",
@@ -16,7 +17,9 @@ export const staffCanOpen = (name, doctor) =>
   Object.hasOwn(recordsPages, name) &&
   (doctor || !["Inbox", "Catalogue"].includes(name));
 export const destination = (name) =>
-  (Object.hasOwn(deskPages, name) ? "/" : "/care") + "#" + name.toLowerCase();
+  site(Object.hasOwn(deskPages, name) ? "/" : "/care") +
+  "#" +
+  name.toLowerCase();
 export const workspaceRoute = (doctor, hash = location.hash) =>
   Object.keys(recordsPages).find(
     (x) => "#" + x.toLowerCase() === hash && staffCanOpen(x, doctor),
