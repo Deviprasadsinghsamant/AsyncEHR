@@ -105,8 +105,10 @@ export function VoiceNote({ mode, demo, p, assistant, onDraft, close }) {
               " Suggestions also use this consultation and previous clinical records."}
           </p>
           <small>
-            Applies to this patient until withdrawn. Leave out identifying
-            details.
+            Confirm the clinic permits this external processing. Audio goes
+            directly to Groq via the clinic server. Leave out names and
+            identifying details. Permission applies to this patient until
+            withdrawn.
           </small>
           <Button
             primary
@@ -222,6 +224,13 @@ export function NoteReview({
       <div className="stack">
         <div className="noteContent">
           <p>{note.transcript}</p>
+          {note.omitted?.length > 0 && (
+            <small className="notice" role="status">
+              Check the transcript for{" "}
+              {note.omitted.map((key) => fields[key] || key).join(", ")}.
+              Unmatched or repeated text was left out.
+            </small>
+          )}
           {Object.entries(note.fields)
             .filter(([, value]) => value)
             .map(([key, value]) => (

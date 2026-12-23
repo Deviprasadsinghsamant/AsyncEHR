@@ -6,16 +6,28 @@ import subprocess
 import sys
 from getpass import getpass
 
-from phones import GCLOUD, PHONE, PRIVATE, PROJECT, REGION, run
+if __package__:
+    from .phones import GCLOUD, PHONE, PRIVATE, PROJECT, REGION, ROOT, run
+else:
+    from phones import GCLOUD, PHONE, PRIVATE, PROJECT, REGION, ROOT, run
 
 NAME = "asyncclinic-groq"
 RUNTIME = "clinic-runtime@asyncclinicehr.iam.gserviceaccount.com"
 
 
-def provision():
-    if not sys.stdin.isatty():
-        raise SystemExit("Enter the replacement key in a trusted interactive terminal.")
-    value = getpass("New Groq API key (hidden): ").strip()
+def provision(from_env_file=False):
+    if from_env_file:
+        if not __package__:
+            raise SystemExit("Use python -m deploy.voice_secret store --from-env-file")
+        from backend.clinical.dictation import read_key
+
+        value = read_key(ROOT / ".env")
+    else:
+        if not sys.stdin.isatty():
+            raise SystemExit(
+                "Enter the replacement key in a trusted interactive terminal."
+            )
+        value = getpass("New Groq API key (hidden): ").strip()
     if not value or len(value) < 24 or any(c.isspace() for c in value):
         raise SystemExit("Invalid key format.")
     run("services", "enable", "secretmanager.googleapis.com")
@@ -52,6 +64,11 @@ def main():
     args.add_argument("action", choices=["store", "enable", "disable"])
     args.add_argument("--service", choices=[PRIVATE, PHONE], default=PRIVATE)
     args.add_argument("--version", type=int)
+    args.add_argument(
+        "--from-env-file",
+        action="store_true",
+        help="Store only the project .env Groq key via stdin.",
+    )
     args.add_argument("--data-review-complete", action="store_true")
     args.add_argument(
         "--chart-review",
@@ -60,7 +77,7 @@ def main():
     )
     options = args.parse_args()
     if options.action == "store":
-        provision()
+        provision(options.from_env_file)
         return
     flags = [
         "--remove-env-vars=GROQ_APPROVED,GROQ_CHART_REVIEW",

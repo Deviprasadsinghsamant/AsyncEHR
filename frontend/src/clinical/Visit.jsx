@@ -28,6 +28,7 @@ const fields = {
   assessment: "Assessment",
   plan: "Treatment plan",
   advice: "Advice",
+  followUp: "Follow-up",
 };
 export function Visit({
   p,

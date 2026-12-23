@@ -166,6 +166,48 @@ class ContinuityTests(TestCase):
             self.assertEqual(provider.call_count, 1)
             self.assertFalse(c.view()["draft"])
 
+    def test_draft_rejects_inventions_and_masks_identifiers(self):
+        c = self.c
+        output = {k: "" for k in dictation.FIELDS}
+        output.update(
+            complaint="tooth pain",
+            history="Chief complaint tooth pain.",
+            exam="swelling",
+            assessment="Inferred illness",
+            plan="Invented plan",
+            advice="Made up advice",
+            followUp="Return next Friday.",
+            medicines=["ExampleDrug"],
+            tests=[],
+            imaging=[],
+        )
+        with (
+            patch.dict(os.environ, GROQ_APPROVED="yes", GROQ_API_KEY="test"),
+            patch.object(
+                dictation,
+                "call",
+                return_value={
+                    "choices": [{"message": {"content": json.dumps(output)}}]
+                },
+            ) as provider,
+        ):
+            c.op("groq-permission", dict(enabled=True, scope=dictation.scope()))
+            r = c.staff.post(
+                "/api/dictation",
+                content=b"Test Patient 9000000000. Chief complaint tooth pain. No swelling. Do not take ExampleDrug. Return next Friday.",
+                headers={"Content-Type": "text/plain", "X-Chart": c.pid},
+            )
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(
+                r.json()["fields"],
+                {"complaint": "tooth pain", "followUp": "Return next Friday"},
+            )
+            self.assertFalse(r.json()["medicines"])
+            self.assertIn("plan", r.json()["omitted"])
+            prompt = provider.call_args.kwargs["json"]["messages"][1]["content"]
+            self.assertNotIn("9000000000", prompt)
+            self.assertNotIn("Test Patient", prompt)
+
     def test_chart_permission_and_review(self):
         c = self.c
 
@@ -175,7 +217,10 @@ class ContinuityTests(TestCase):
                 json=dict(
                     patient=c.pid,
                     version=c.version,
-                    draft=dict(complaint="Synthetic pain"),
+                    draft=dict(
+                        complaint="Synthetic pain",
+                        followUp="Fictional return instruction",
+                    ),
                 ),
             )
             self.assertEqual(r.status_code, expected, r.text[:120])
@@ -218,6 +263,7 @@ class ContinuityTests(TestCase):
             self.assertEqual(result["imaging"], output["imaging"])
             message = send.call_args.kwargs["json"]["messages"][1]["content"]
             self.assertIn("Synthetic pain", message)
+            self.assertIn("Fictional return instruction", message)
             self.assertIn("Ibuprofen", message)
             for secret in (c.pid, "9000000000", "Test Patient", c.person["dob"]):
                 self.assertNotIn(secret, message)

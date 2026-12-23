@@ -56,10 +56,21 @@ def voice(store, cookie):
                 instant,
             )
             tx.flush(put)
-            return case, staff["id"], p["groqPermission"]["at"]
+            return (
+                case,
+                staff["id"],
+                p["groqPermission"]["at"],
+                {"name": p["name"], "dob": p.get("dob")},
+            )
 
-        case, owner, granted = store().run(authorize)
-        result = chart_review.generate(case) if review else dictation.analyse(raw, mime)
+        case, owner, granted, identity = store().run(authorize)
+        result = (
+            chart_review.generate(case)
+            if review
+            else dictation.analyse(
+                raw, mime, redact=lambda text: chart_review.redact(text, identity)
+            )
+        )
 
         def verify(get, put):
             _, staff, p = access(get, request, pid, review)

@@ -25,7 +25,7 @@ SCHEMA = {
 
 PROMPT = """You are assisting a licensed dentist with chart review. Return only possible options
 for independent clinician verification. The dentist makes every decision.
-Consider the patient's age and developmental stage. Exclude items if critical safety data is missing.
+Consider the patient's age and developmental stage. A previously reported age is historical only. Exclude items if critical safety data is missing.
 Generate a ranked shortlist of possible medicine, laboratory and imaging candidates for the
 dentist to evaluate. Independently identify relevant options even when none are named in the note.
 Use the entire current consultation, findings, age, history, prior visits, corrections, tests,
@@ -43,7 +43,9 @@ Never include identifiers, diagnostic conclusions, treatment instructions or ord
 
 
 def redact(text, p):
-    text = re.sub(re.escape(p["name"]), "[name]", text, flags=re.I)
+    text = re.sub(
+        r"(?<!\w)" + re.escape(p["name"]) + r"(?!\w)", "[name]", text, flags=re.I
+    )
     if p.get("dob"):
         text = text.replace(p["dob"], "[date]")
     text = re.sub(r"[\w.+-]+@[\w.-]+", "[email]", text)
@@ -108,6 +110,11 @@ def context(tx, p, data, now):
         dob = date.fromisoformat(p["dob"])
         age = now.year - dob.year - ((now.month, now.day) < (dob.month, dob.day))
         require(age >= 0, "Verify the date of birth.")
+    recorded_age = None
+    if age is None and p.get("age") is not None and p.get("ageAt"):
+        recorded_age = dict(
+            years=p["age"], daysAgo=(now.date() - date.fromisoformat(p["ageAt"])).days
+        )
     raw = data.get("draft")
     require(isinstance(raw, dict), "Missing consultation.")
     current = note(clinical_draft(tx, p, raw))
@@ -143,6 +150,7 @@ def context(tx, p, data, now):
     case = clean(
         dict(
             age=age,
+            previouslyReportedAge=recorded_age,
             current=current,
             profile={
                 k: p["profile"].get(k, "") for k in ("history", "current", "allergies")
