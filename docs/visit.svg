@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="352" viewBox="0 0 1120 352" role="img" aria-labelledby="title desc">
+  <title id="title">AsyncEHR · Dental care from check-in to follow-up</title>
+  <desc id="desc">Illustration of a fictional five-visit restoration plan. Two visits are complete. The remaining plan estimate and the amount currently invoiced are tracked separately.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2=".65">
+      <stop stop-color="#102a38"/><stop offset="1" stop-color="#075953"/>
+    </linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="1.3" fill="#91eed4" opacity=".23"/>
+    </pattern>
+    <clipPath id="edge"><rect width="1120" height="352" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#edge)" font-family="Arial, Helvetica, sans-serif">
+    <rect width="1120" height="352" fill="url(#bg)"/>
+    <path fill="url(#dots)" d="M430 0H1120V352H430Z"/>
+    <g fill="none" stroke="#6ee7c9" opacity=".17">
+      <circle cx="774" cy="196" r="226"/><circle cx="774" cy="196" r="268"/><circle cx="774" cy="196" r="310"/>
+    </g>
+    <g transform="translate(54 55)">
+      <rect width="52" height="52" rx="14" fill="#007b68"/>
+      <path d="M26 13v26M13 26h26" stroke="white" stroke-width="9" stroke-linecap="round"/>
+      <circle cx="40" cy="12" r="5" fill="#82f4c6"/>
+      <text x="70" y="33" fill="#93f1d4" font-size="17" font-weight="bold" letter-spacing="3">DENTAL CARE</text>
+      <text x="-3" y="137" fill="#fff" font-size="84" font-weight="bold" letter-spacing="-4">AsyncEHR</text>
+      <text y="192" fill="#daefef" font-size="29">From the first walk-in</text>
+      <text y="230" fill="#daefef" font-size="29">to the final follow-up.</text>
+    </g>
+    <g transform="translate(543 36)">
+      <rect y="8" width="538" height="280" rx="20" fill="#031f2a" opacity=".23"/>
+      <rect width="538" height="280" rx="20" fill="#fff"/>
+      <text x="31" y="42" font-size="16" letter-spacing="2" font-weight="bold" fill="#007b68">TREATMENT PLAN</text>
+      <text x="506" y="42" font-size="16" text-anchor="end" fill="#526977">Demo patient</text>
+      <text x="30" y="85" fill="#172c36" font-size="31" font-weight="bold">Restoration</text>
+      <text x="506" y="84" font-size="19" text-anchor="end" fill="#007b68" font-weight="bold">2 of 5 complete</text>
+      <path d="M47 123H491" stroke="#deeaed" stroke-width="5"/>
+      <path d="M47 123H158" stroke="#007b68" stroke-width="5"/>
+      <g fill="#007b68"><circle cx="47" cy="123" r="14"/><circle cx="158" cy="123" r="14"/></g>
+      <path d="M41 123l4 4 8-9m99 5 4 4 8-9" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <g fill="white" stroke-width="4"><circle cx="269" cy="123" r="12" stroke="#007b68"/><circle cx="380" cy="123" r="11" stroke="#deeaed"/><circle cx="491" cy="123" r="11" stroke="#deeaed"/></g>
+      <circle cx="269" cy="123" r="5" fill="#007b68"/>
+      <text x="31" y="171" fill="#425e68" font-size="20">Next visit · Interim review</text>
+      <path d="M31 193h476" stroke="#deeaed"/>
+      <g fill="#526977" font-size="17"><text x="31" y="223">Paid</text><text x="180" y="223">Plan balance</text><text x="371" y="223">Invoice due</text></g>
+      <g font-size="25" font-weight="bold" fill="#172c36"><text x="31" y="255">₹1,500</text><text x="180" y="255">₹3,500</text><text x="371" y="255" fill="#007b68">₹500</text></g>
+    </g>
+  </g>
+</svg>

@@ -1,24 +1,67 @@
 # AsyncEHR
 
-AsyncClinic · AsyncBros Sol.
+**A mobile-first dental clinic platform built with React, FastAPI and Cloud Firestore.** AsyncEHR connects the clinic’s electronic health record (EHR) with a patient-controlled personal health record (PHR). Reception, dentists and patients see different parts of the same course of treatment.
 
-See [Organisation administration](ORGANISATION.md) for clinic onboarding, subscriptions and staff invitations.
+[Try the local demo](#run-the-demo) · [Explore the architecture](#architecture) · [Inspect the tests](#verification) · [Read the design notes](system%20design/README.md)
 
-Read the [pilot operations and recovery guide](OPERATIONS.md). Review the [phone launch and rollback guide](PHONE-ACCESS.md), [voice setup](VOICE.md) and [medicine review set](catalogue/README.md). Public access and external speech processing require separate operator actions.
+![AsyncEHR illustrated demo. Two of five sittings are complete. The patient has paid ₹1,500, with ₹3,500 remaining on the plan and ₹500 currently due.](docs/visit.svg)
 
-A React 19 and FastAPI pilot for one dentist, one chair, Indian mobile numbers and Asia/Kolkata visit times. The mobile desk, clinical workspace and personal health record share one API origin. Use the [clinical walkthrough](WORKFLOWS.md), [private deployment guide](DEPLOYMENT.md) and [design and roadmap](system%20design/README.md).
+## One patient, two balances
 
-## Run on this computer
+Mira has finished two visits in a five-visit restoration plan. The clinic estimated **₹5,000**, invoiced **₹2,000** for the first two visits and received **₹1,500**. What should the receptionist collect?
 
-From PowerShell in the project root, run `.\Start-Demo.ps1` and open [the demo](http://127.0.0.1:8766). Use only fictional information. The demo stays on loopback in `data/demo.sqlite3`. Sign in as `9000000000` or open [My care](http://127.0.0.1:8766/portal) as `demo-patient`. Both use `demo-visit-only`. Staff can look up Mira Example using `9000000119`.
+**₹500 is due on issued invoices.** The remaining **₹3,500** on the plan includes work the clinic has yet to invoice. Keeping those numbers separate lets the patient plan ahead without mistaking future treatment costs for an overdue bill.
 
-`.\Start-Clinic.ps1` on port 8767 connects to the real default Firestore database in `asyncclinicehr` using local Application Default Credentials. Treat everything saved there as live. Keep demo and live accounts separate. To open the deployed private service follow [the proxy steps](DEPLOYMENT.md).
+This example comes from the [fictional demo](backend/demo.py). Follow the calculation from the [billing ledger](backend/billing/ledger.py) through the [treatment progress service](backend/clinical/progress.py) to the [shared React view](frontend/src/treatment/Progress.jsx).
 
-## Clean development setup
+## Inside a clinic day
 
-Use Python 3.13, Node.js 24 and npm. Install the Google Cloud CLI only for live administration. Rebuild after changing React, CSS, worker or manifest files. FastAPI serves the compiled output.
+| Role | What they can do |
+| --- | --- |
+| **Reception** | Register a walk-in with a name and mobile number, resolve ambiguous chart matches, prioritise the queue and reschedule appointments. |
+| **Dentist** | Open the chart with **Start visit**, review history, mark findings on a 32-tooth chart, adapt a treatment template and sign a printable prescription. |
+| **Patient** | Book a published slot, follow shared treatment progress, view released records and upload a report against an open request. Private notes stay separate from the clinic chart. |
+| **Organisation owner** | Create clinic workspaces, manage subscription status, invite dentists and receptionists, and revoke staff access. |
+
+The pilot supports **one dentist and one chair per clinic**. Scheduling uses India Standard Time, contact numbers use Indian mobile formats, and the ledger stores money in integer paise. Subscription controls manage access. Payment collection for software subscriptions is outside the pilot.
+
+## Architecture
+
+React 19 and FastAPI share one HTTPS origin. FastAPI serves the compiled web app, authenticates each request and scopes database operations to the selected clinic. The browser has no direct Firestore connection.
+
+```mermaid
+flowchart LR
+    A["Clinic desk"] --> API
+    B["Dentist workspace"] --> API
+    C["Patient portal"] --> API
+    D["Owner console"] --> API
+    API["FastAPI on Cloud Run"] --> DB[("Firestore")]
+    API -->|Local demo| SQL[("SQLite")]
+    API -.->|Optional dictation| AI["Groq"]
+    S["Private reminder service"] --> DB
+    S --> F["Firebase Cloud Messaging"]
+```
+
+### Engineering decisions
+
+| Problem | Implementation | Evidence |
+| --- | --- | --- |
+| Two staff members act on the same queue | Transactions check the current revision. Request IDs distinguish retries from a different command reusing the same ID. | [Queue](backend/scheduling/queue.py) · [Concurrency tests](tests/test_clinic.py) |
+| Typing a medicine name could trigger repeated reads | The browser indexes active catalogue entries in memory. A version check avoids resending an unchanged catalogue. | [Search](frontend/src/clinical/search.js) · [Catalogue API](backend/clinical/service.py) |
+| A patient needs different instructions from the clinic default | The dentist edits a copy of the preset. Signing captures the selected medicines, directions, investigations and follow-up details in a document. | [Prescription editor](frontend/src/clinical/Prescription.jsx) · [Document generation](backend/clinical/records.py) |
+| Several clinics share one deployment | Each clinic has a separate record namespace and session cookies. Owner credentials are kept separate from clinical accounts. | [Tenant routing](backend/infrastructure/tenants.py) · [Isolation tests](tests/test_organisation.py) |
+| Opening a dashboard could incur unused reads | Staff select a report and date range before fetching. A timestamp makes the age of previously fetched results visible. | [KPI dashboard](frontend/src/analytics/Dashboard.jsx) |
+| A phone may temporarily lose connectivity | The service worker caches the application shell. Clinical work requires a connection, and API responses use `no-store`. | [Service worker](frontend/public/sw.js) · [HTTP controls](backend/main.py) |
+
+**Performance check.** The [search benchmark](frontend/tests/search.test.js) runs **1,000 lookups across 10,000 synthetic medicine variants** and fails if a lookup calls `fetch`. One local run recorded **1.39 ms p95** and **zero network calls**. This measures in-memory lookup time on a development machine. Initial catalogue loading and page rendering are outside the measurement.
+
+## Run the demo
+
+Use **Python 3.13**, **Node.js 24** and **npm**. These PowerShell commands start the app on loopback with seeded SQLite data. The core walkthrough needs no Google Cloud account or AI key.
 
 ```powershell
+git clone https://github.com/Deviprasadsinghsamant/AsyncEHR.git
+cd AsyncEHR
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 npm.cmd --prefix frontend ci
@@ -26,37 +69,47 @@ npm.cmd --prefix frontend run build
 .\Start-Demo.ps1
 ```
 
-## Where to change things
+**Local demo accounts only** · Use fictional information. Leave the authenticator field empty for these seeded accounts.
 
-| Area | Source |
-|---|---|
-| App composition, headers and static files | [backend/main.py](backend/main.py) |
-| FastAPI routes for staff, scheduling, charts and integrations | [backend/api](backend/api) |
-| Passwords, sessions, invitations, operator tools | [auth](backend/auth), [admin](backend/admin) |
-| Chair, queue, appointments and version checks | [scheduling](backend/scheduling) |
-| Charts, clinician actions, tasks, medicine catalogue | [clinical](backend/clinical) |
-| Estimates and money in integer paise | [billing](backend/billing) |
-| Report requests, storage and rendering | [documents](backend/documents) |
-| Outbox, appointment reminders and FCM delivery | [notifications](backend/notifications) |
-| SQLite and Firestore transactions | [infrastructure](backend/infrastructure) |
-| React entry and sign-in | [frontend/src/main.jsx](frontend/src/main.jsx) |
-| Workspace features | [desk](frontend/src/desk), [clinical](frontend/src/clinical), [billing](frontend/src/billing), [portal](frontend/src/portal) |
-| API client, buttons, dialogs, theme and push controls | [shared](frontend/src/shared) |
-| Static assets, safe shell caching and push events | [frontend/public](frontend/public) |
-| Build and release | [frontend/build.mjs](frontend/build.mjs), [deploy](deploy) |
+| Workspace | Login | Demo password |
+| --- | --- | --- |
+| [Clinic desk](http://127.0.0.1:8766/) and [dentist workspace](http://127.0.0.1:8766/care) | `9000000000` | `demo-visit-only` |
+| [Patient portal](http://127.0.0.1:8766/portal) | `demo-patient` | `demo-visit-only` |
+| [Organisation console](http://127.0.0.1:8766/admin) | `9000000099` | `demo-owner-only` |
 
-`frontend/dist` is generated. Avoid editing it directly. The React code handles screen state. FastAPI checks permissions and invariants on every command. The browser never connects directly to Firestore. Clinical writes include a chart revision and a request UUID. Check the current record before retrying an operation with an unknown outcome. Scrub patient data from examples, screenshots and logs.
+### Three-minute walkthrough
 
-## Quality checks
+1. **Start with the patient.** Open **Progress** in the patient portal. Compare the next appointment, plan balance and current invoice balance.
+2. **Switch to the dentist.** Search for `9000000119` and open **Mira Example**. Compare **Progress** with the patient view, then open **Consultation** and select a tooth.
+3. **Visit reception.** Open **Queue** and resume the active visit. Return the patient to the queue to free the chair, then choose **Start visit** on another fictional patient.
+
+Demo changes persist in `data/demo.sqlite3`. Stop the server with `Ctrl+C`. The separate `Start-Clinic.ps1` launcher connects to live Firestore and is for authorised operators only.
+
+## Verification
+
+Run from the repository root after setup.
 
 ```powershell
-npm.cmd --prefix frontend run build
 npm.cmd --prefix frontend test
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -m tests.emulator_tests
-.\.venv\Scripts\python.exe -m ruff check backend tests deploy --select F
+.\.venv\Scripts\python.exe -m ruff check backend tests deploy --select F,I
 ```
 
-The emulator command needs Java and a locally installed Firebase Firestore emulator JAR. It uses a disposable local process and a demo project ID. The API suite tests transactions, scope, replay handling, report submission and notification delivery with mocked FCM. The frontend benchmark fails on network access during search. Format with `npm.cmd --prefix frontend run format` and `.\.venv\Scripts\python.exe -m ruff format backend tests deploy`.
+The [API suites](tests) cover conflicting bookings, duplicate requests, clinic boundaries, report permissions, billing corrections, signed documents and session revocation. To run the same workflows against disposable Firestore storage, install Java and the Firebase Firestore emulator JAR, then run `.\.venv\Scripts\python.exe -m tests.emulator_tests`.
 
-See [release gates](DEPLOYMENT.md#before-real-patient-use) before handling real patient data. The wider system design includes work outside this single-clinic pilot.
+## Project guide
+
+| Area | Start here |
+| --- | --- |
+| Product and decisions | [System design](system%20design/README.md) · [Clinical walkthrough](WORKFLOWS.md) · [Clinic onboarding](ORGANISATION.md) |
+| Web application | [React entry](frontend/src/main.jsx) · [Desk](frontend/src/desk) · [Clinical workspace](frontend/src/clinical) · [Patient portal](frontend/src/portal) · [Shared components](frontend/src/shared) |
+| Backend | [FastAPI routes](backend/api) · [Authentication](backend/auth) · [Storage](backend/infrastructure/storage.py) · [Report requests](backend/documents) · [Reminders](backend/notifications) |
+| Deployment | [Cloud Run](DEPLOYMENT.md) · [Phone access](PHONE-ACCESS.md) · [Recovery](OPERATIONS.md) · [Release scripts](deploy) |
+
+Rebuild with `npm.cmd --prefix frontend run build` after changing React, CSS or PWA assets. The generated `frontend/dist` directory stays out of version control.
+
+### Clinical and privacy boundaries
+
+This repository documents a pilot. Review the [release checklist](DEPLOYMENT.md#before-real-patient-use) before handling real patient data. Keep credentials, patient records and production screenshots out of Git and issue reports.
+
+[Voice assistance](VOICE.md) is optional. When configured and authorised, it can fill blank draft fields for review. The dentist decides which suggestions to add and signs the final record. The [medicine reference set](catalogue/README.md) requires local review before activation.
