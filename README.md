@@ -2,7 +2,7 @@
 
 **A mobile-first dental clinic platform built with React, FastAPI and Cloud Firestore.** AsyncEHR connects the clinic’s electronic health record (EHR) with a patient-controlled personal health record (PHR). Reception, dentists and patients see different parts of the same course of treatment.
 
-[Try the local demo](#run-the-demo) · [Explore the architecture](#architecture) · [Inspect the tests](#verification) · [Read the design notes](system%20design/README.md)
+[Try the local demo](#run-the-demo) · [See Groq in action](#groq-voice-and-chart-review) · [Explore the architecture](#architecture) · [Inspect the tests](#verification) · [Read the design notes](system%20design/README.md)
 
 ![AsyncEHR illustrated demo. Two of five sittings are complete. The patient has paid ₹1,500, with ₹3,500 remaining on the plan and ₹500 currently due.](docs/visit.svg)
 
@@ -25,6 +25,27 @@ This example comes from the [fictional demo](backend/demo.py). Follow the calcul
 
 The pilot supports **one dentist and one chair per clinic**. Scheduling uses India Standard Time, contact numbers use Indian mobile formats, and the ledger stores money in integer paise. Subscription controls manage access. Payment collection for software subscriptions is outside the pilot.
 
+## Groq voice and chart review
+
+During a consultation, the dentist can dictate a note, check the resulting draft and review suggestions alongside the patient's history. The dentist decides what goes into the signed record.
+
+> **Fictional dictation**
+>
+> “Chief complaint, tooth pain for two days. Examination, sensitivity to cold. Follow up in one week.”
+
+If the dentist has already entered the chief complaint, AsyncEHR keeps it. The draft can fill **Examination** with “sensitivity to cold” and **Follow-up** with “Follow up in one week.” The dentist can compare the draft with the transcript or undo the entire change.
+
+| Step | What happens |
+| --- | --- |
+| **1 · Capture** | Tap **Voice & AI** to record with a waveform and timer. **Stop** sends the recording to Groq Whisper. **Cancel** discards it. The dentist can also submit a typed note. |
+| **2 · Auto-fill** | The server requests structured fields from GPT-OSS 20B, checks proposed text against the transcript and flags omissions. Only blank fields are filled. |
+| **3 · Review the chart** | With chart review enabled, the app automatically considers the current draft, tooth findings, allergies, medications, prior visits, prescriptions, corrections and written report notes. |
+| **4 · Choose orders** | Medicine, laboratory and imaging suggestions appear with reasons and source labels. Each requires **+ Add**. The dentist selects the product, edits directions and signs the final prescription. A category can be empty. |
+
+**Try it locally.** Follow the [demo setup](#run-the-demo) and [voice configuration guide](VOICE.md#groq-chart-review-in-the-local-demo), then open Mira Example’s consultation. For a walkthrough without an API key or microphone, use the [simulated recording workflow](VOICE.md#recording-and-suggestions).
+
+**Explore the implementation** · [Recording and review](frontend/src/clinical/VoiceNote.jsx) · [Transcript checks](backend/clinical/dictation.py) · [Chart context and suggestions](backend/clinical/chart_review.py) · [Consent and access tests](tests/test_continuity.py)
+
 ## Architecture
 
 React 19 and FastAPI share one HTTPS origin. FastAPI serves the compiled web app, authenticates each request and scopes database operations to the selected clinic. The browser has no direct Firestore connection.
@@ -37,7 +58,8 @@ flowchart LR
     D["Owner console"] --> API
     API["FastAPI on Cloud Run"] --> DB[("Firestore")]
     API -->|Local demo| SQL[("SQLite")]
-    API -.->|Optional dictation| AI["Groq"]
+    API -.->|Audio| STT["Groq Whisper"]
+    API -.->|Draft extraction and chart review| AI["Groq GPT-OSS 20B"]
     S["Private reminder service"] --> DB
     S --> F["Firebase Cloud Messaging"]
 ```
@@ -46,6 +68,7 @@ flowchart LR
 
 | Problem | Implementation | Evidence |
 | --- | --- | --- |
+| A chart changes while Groq is processing it | FastAPI checks the dentist session and patient permission before sending and again before returning the result. A changed chart revision invalidates the review. | [Voice API](backend/api/voice.py) · [Draft state](frontend/src/clinical/ChartAssistant.jsx) |
 | Two staff members act on the same queue | Transactions check the current revision. Request IDs distinguish retries from a different command reusing the same ID. | [Queue](backend/scheduling/queue.py) · [Concurrency tests](tests/test_clinic.py) |
 | Typing a medicine name could trigger repeated reads | The browser indexes active catalogue entries in memory. A version check avoids resending an unchanged catalogue. | [Search](frontend/src/clinical/search.js) · [Catalogue API](backend/clinical/service.py) |
 | A patient needs different instructions from the clinic default | The dentist edits a copy of the preset. Signing captures the selected medicines, directions, investigations and follow-up details in a document. | [Prescription editor](frontend/src/clinical/Prescription.jsx) · [Document generation](backend/clinical/records.py) |
@@ -112,4 +135,6 @@ Rebuild with `npm.cmd --prefix frontend run build` after changing React, CSS or 
 
 This repository documents a pilot. Review the [release checklist](DEPLOYMENT.md#before-real-patient-use) before handling real patient data. Keep credentials, patient records and production screenshots out of Git and issue reports.
 
-[Voice assistance](VOICE.md) is optional. When configured and authorised, it can fill blank draft fields for review. The dentist decides which suggestions to add and signs the final record. The [medicine reference set](catalogue/README.md) requires local review before activation.
+Groq processing requires a dentist session and recorded patient permission for the selected scope. The server attempts to mask identifiers in text, but recordings and free text can still identify a person. Chart review excludes billing data, private portal notes, images and PDF contents. If the history exceeds 60 clinical documents or the review payload exceeds 40,000 bytes, the app asks for manual review.
+
+Production keeps the API key in Google Secret Manager. See [deployment and key rotation](VOICE.md#live-setup) and [usage limits](VOICE.md#usage-and-limits). The [medicine reference set](catalogue/README.md) requires local review before activation.
