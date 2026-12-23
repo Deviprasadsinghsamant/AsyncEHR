@@ -1,0 +1,237 @@
+"""Small-clinic outbox. No external side effects in retryable Firestore transactions."""
+
+from datetime import datetime, timedelta
+from uuid import uuid4
+
+from backend.auth.staff import digest
+from backend.clinical.records import Batch, check, require, string
+from backend.notifications import delivery
+from backend.scheduling.queue import day_key
+
+DEVICES = "push-devices"
+BOX = "push-outbox"
+
+
+def bind(tx, actor, cookie, data, now):
+    doctor = actor["role"] == "Dentist"
+    check(doctor or actor.get("scope") == "Patient", "Notifications unavailable.", 403)
+    device = digest(string(data.get("device"), 64))
+    devices = tx.get(DEVICES, {})
+    # A browser belongs to only one signed-in identity at a time.
+    if data.get("enabled") is True:
+        check(delivery.config(), "Web push is not configured.", 503)
+        token = string(data.get("token"), 4096)
+        require(len(token) >= 30, "Invalid registration.")
+        devices = {
+            k: v
+            for k, v in devices.items()
+            if v["token"] != token and v["until"] > now.timestamp()
+        }
+        check(device in devices or len(devices) < 150, "Device limit reached.")
+        account, _, session = cookie.partition(".")
+        devices[device] = dict(
+            token=token,
+            owner=actor["id"],
+            target="doctor" if doctor else actor["patient"],
+            auth=account if doctor else "portal-" + digest(account),
+            session=digest(session),
+            quiet=not doctor and data.get("quiet") is True,
+            until=int(now.timestamp()) + 30 * 86400,
+        )
+    elif devices.get(device, {}).get("owner") == actor["id"]:
+        devices.pop(device, None)
+    tx.put(DEVICES, devices)
+
+
+def enqueue(box, devices, target, kind, now, event, deadline):
+    for key, item in devices.items():
+        if item["target"] != target or item["until"] <= now:
+            continue
+        identity = digest(event + key + item["owner"])
+        if identity not in box and len(box) < 1800:
+            box[identity] = dict(
+                device=key,
+                owner=item["owner"],
+                kind=kind,
+                due=now,
+                deadline=deadline,
+                attempt=0,
+                scheduled=event.startswith("slot-"),
+            )
+        yield identity
+
+
+def notify(tx, target, kind, instant):
+    if not delivery.config():
+        return
+    now = int(instant.timestamp())
+    devices = tx.get(DEVICES, {})
+    if devices:
+        box = tx.get(BOX, {})
+        if list(enqueue(box, devices, target, kind, now, uuid4().hex, now + 86400)):
+            tx.put(BOX, box)
+
+
+def collect(tx, instant, box, devices):
+    now = int(instant.timestamp())
+    current = set()
+    for day in (instant.date(), instant.date() + timedelta(days=1)):
+        appointments = tx.get(day_key(day), {}).get("appointments", [])
+        for a in appointments:
+            if a["status"] != "Scheduled":
+                continue
+            start = int(
+                datetime.fromisoformat(f"{day}T{a['time']}")
+                .replace(tzinfo=instant.tzinfo)
+                .timestamp()
+            )
+            for target, lead in (("doctor", 900), (a.get("patient"), 86400)):
+                if target and 0 < start - now <= lead:
+                    event = f"slot-{a['id']}-{start}"
+                    current.update(
+                        enqueue(box, devices, target, "reminder", now, event, start)
+                    )
+    if instant.hour >= 8:
+        for item in tx.get("inbox", {}).get("items", []):
+            if (
+                item["kind"] == "Recall"
+                and item["state"] == "Open"
+                and item["due"] == str(instant.date())
+            ):
+                current.update(
+                    enqueue(
+                        box,
+                        devices,
+                        "doctor",
+                        "reminder",
+                        now,
+                        "slot-" + item["id"],
+                        int(instant.replace(hour=23, minute=59, second=59).timestamp()),
+                    )
+                )
+    for key in list(box):
+        if box[key]["scheduled"] and key not in current:
+            del box[key]
+
+
+def authorized(tx, d, now):
+    account = tx.get(d["auth"], {})
+    if not account.get("enabled") or account["id"] != d["owner"] or now >= d["until"]:
+        return False
+    if d["target"] == "doctor":
+        return (
+            account["role"] == "Dentist"
+            and account["sessions"].get(d["session"], 0) > now
+        )
+    return (
+        account["scope"] == "Patient"
+        and account["patient"] == d["target"]
+        and account["session"] == d["session"]
+        and min(account["expires"], account.get("expiry", 0)) > now
+    )
+
+
+def dispatch(store, instant):
+    now = int(instant.timestamp())
+
+    def claim(get, put):
+        tx = Batch(get)
+        devices = tx.get(DEVICES, {})
+        if not devices:
+            return []
+        previous = tx.get(BOX, {})
+        box = {k: v.copy() for k, v in previous.items() if v["deadline"] > now}
+        collect(tx, instant, box, devices)
+        jobs = []
+        for key, item in list(box.items()):
+            d = devices.get(item["device"])
+            if not d or d["owner"] != item["owner"]:
+                del box[key]
+                continue
+            if item["due"] > now or item["attempt"] >= 5 or len(jobs) >= 8:
+                continue
+            if d.get("quiet") and (instant.hour >= 21 or instant.hour < 8):
+                resume = instant.replace(hour=8, minute=0, second=0, microsecond=0)
+                if instant.hour >= 21:
+                    resume += timedelta(days=1)
+                item["due"] = int(resume.timestamp())
+                continue
+            if not authorized(tx, d, now):
+                del box[key]
+                continue
+            item.update(
+                due=now + max(180, 60 * 2 ** item["attempt"]),
+                attempt=item["attempt"] + 1,
+            )
+            jobs.append((key, item.copy(), d))
+        if previous != box:
+            put(BOX, box)
+        return jobs
+
+    jobs = store.run(claim)
+
+    # Check the current device and grant again after the transaction has committed.
+    def verify(get, put):
+        tx = Batch(get)
+        current = tx.get(DEVICES, {})
+        return [
+            job
+            for job in jobs
+            if current.get(job[1]["device"]) == job[2] and authorized(tx, job[2], now)
+        ]
+
+    if jobs:
+        jobs = store.run(verify)
+    results = [
+        (
+            key,
+            item,
+            d,
+            delivery.send(
+                d["token"],
+                "care" if d["target"] == "doctor" else "portal",
+                item["kind"],
+            ),
+        )
+        for key, item, d in jobs
+    ]
+
+    def settle(get, put):
+        devices = get(DEVICES) or {}
+        box = get(BOX) or {}
+        changed = False
+        issues = []
+        for key, item, d, status in results:
+            if box.get(key) != item:
+                continue
+            if status == "invalid" and devices.get(item["device"]) == d:
+                del devices[item["device"]]
+                changed = True
+            if status == "invalid" or (
+                status == "retry"
+                and (item["attempt"] >= 5 or item["due"] >= item["deadline"])
+            ):
+                issues.append(
+                    dict(
+                        id=uuid4().hex,
+                        target=d["target"],
+                        kind=item["kind"],
+                        at=instant.isoformat(),
+                        reason="Device expired"
+                        if status == "invalid"
+                        else "Delivery failed",
+                    )
+                )
+            if status != "retry":
+                box[key]["due"] = item["deadline"]
+        if issues:
+            inbox = get("inbox") or {"items": []}
+            inbox["deliveryIssues"] = (issues + inbox.get("deliveryIssues", []))[:50]
+            put("inbox", inbox)
+        if changed:
+            put(DEVICES, devices)
+        put(BOX, box)
+
+    if results:
+        store.run(settle)
+    return {"processed": len(results), "retry": sum(r[-1] == "retry" for r in results)}

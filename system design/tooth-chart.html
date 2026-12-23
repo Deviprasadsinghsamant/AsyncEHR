@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
+<title>AsyncClinic • Dental chart study</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f0f5f6;color:#163442;font:16px/1.45 system-ui,sans-serif}
+main{max-width:1110px;margin:auto;padding:24px}
+header,.row,.key{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin-bottom:20px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(24px,4vw,32px);letter-spacing:-1px}
+h2{font-size:23px}
+h3{font-size:17px;margin:24px 0 10px}
+.muted,small{color:#496672;font-size:14px}
+.eyebrow{font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:1.7px;color:#14695f}
+.layout{display:grid;grid-template-columns:minmax(520px,1.5fr) minmax(320px,1fr);gap:18px;align-items:start}
+section,aside{background:white;border:1px solid #d3e1e4;border-radius:18px;padding:22px;min-width:0}
+button,select,textarea{background:white;border:1px solid #b5c9cd;color:inherit;border-radius:9px;font:inherit;padding:10px 13px}
+button,select{cursor:pointer;font-weight:600}
+button:hover{background:#edf7f4}
+:focus-visible{outline:3px solid #384cbd;outline-offset:3px}
+#chart{max-width:540px;margin:12px auto;position:relative;aspect-ratio:540/684;isolation:isolate}
+.diagram{position:absolute;width:100%;height:100%;inset:0;z-index:-1}
+.tooth{width:9.25%;height:7.3%;position:absolute;transform:translate(-50%,-50%);border:2px solid transparent;border-radius:45%;padding:0;background:transparent;display:grid;place-items:center}
+.tooth svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 2px 1.5px #57323040)}
+.tooth[aria-pressed=true]{background:#b4ebe1;border-color:#00685d;z-index:2}
+.tooth:hover{background:#ccece7}
+.tooth b{font-size:clamp(12px,1.6vw,14px);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#314952;line-height:1}
+.tooth.marked:after,.dot{content:"";position:absolute;right:0;top:0;width:12px;height:12px;background:#c66015;border:2px solid white;border-radius:50%}
+.key{justify-content:center;font-size:14px;color:#435d67;gap:20px}
+.dot{position:static;display:inline-block;border:none;margin-right:5px}
+.dot.sel{background:#b4ebe1;border:2px solid #00685d}
+label{display:block;font-weight:600;font-size:14px}
+aside label{margin:16px 0 5px}
+aside select,textarea,.save{width:100%}
+textarea{resize:vertical;min-height:94px}
+.save{background:#09695e;color:white;border-color:#09695e;margin-top:10px}
+.save:hover{background:#064e47}
+#history{max-height:290px;overflow:auto;overflow-wrap:anywhere}
+article{border-top:1px solid #d8e3e4;padding:10px 0}
+article p{white-space:pre-wrap;color:#455f68}
+footer{margin:15px 0}
+#status{font-size:14px;color:#07665d}
+@media(max-width:920px){.layout{grid-template-columns:1fr}main{max-width:650px;padding:12px}section,aside{padding:14px}}
+@media(max-width:510px){.tooth{border-width:1px}.tooth b{font-size:11px}.tooth.marked:after{width:9px;height:9px;border-width:1px}#chart{margin:15px auto}section{padding:10px}}
+</style>
+<main>
+<header><div><p class="eyebrow">AsyncClinic &nbsp; / &nbsp; Interaction study</p><h1>Dental chart</h1><p class="muted">Fictional case &nbsp;·&nbsp; Permanent teeth &nbsp;·&nbsp; Schematic view</p></div><button id="reset">Reset example</button></header>
+<div class="layout">
+<section aria-label="Tooth map">
+<div class="row"><label for="mode">Numbering system</label><select id="mode"><option value="fdi">FDI</option><option value="us">Universal</option></select></div>
+<div id="chart">
+<svg class="diagram" viewBox="0 0 540 684" aria-hidden="true">
+<defs>
+<linearGradient id="enamel" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset=".55" stop-color="#fffdf3"/><stop offset="1" stop-color="#d6c6ab"/></linearGradient>
+<radialGradient id="pit"><stop stop-color="#ede3ce"/><stop offset=".72" stop-color="#fffef6"/><stop offset="1" stop-color="#e7dcc7"/></radialGradient>
+<path id="gum" d="M46 302 C46 110 88 36 270 36 C452 36 494 110 494 302" fill="none" stroke="#f5d4cc" stroke-width="69" stroke-linecap="round"/>
+</defs>
+<use href="#gum"/><use href="#gum" transform="translate(0 684) scale(1 -1)"/>
+<g transform="translate(0 48)" text-anchor="middle" font-family="system-ui" font-weight="650" fill="#496672" font-size="16">
+<text x="270" y="164">UPPER</text><text x="270" y="435">LOWER</text>
+<path d="M30 294H510 M270 187V401" stroke="#acbec4" stroke-dasharray="4 6"/>
+<text x="93" y="300" stroke="white" stroke-width="9" paint-order="stroke">Patient’s right</text>
+<text x="447" y="300" stroke="white" stroke-width="9" paint-order="stroke">Patient’s left</text>
+</g>
+</svg>
+</div>
+<div class="key"><span><i class="dot sel"></i> Selected</span><span><i class="dot"></i> Has findings</span><span id="count"></span></div>
+</section>
+<aside>
+<p class="eyebrow" id="side"></p>
+<h2 id="name"></h2>
+<p id="codes" class="muted"></p>
+<form id="entry">
+<label for="finding">Finding</label>
+<select id="finding"><option>Caries</option><option>Fracture</option><option>Existing restoration</option><option>Missing</option><option>Unerupted</option><option>Other</option></select>
+<label for="note">Comment</label>
+<textarea id="note" maxlength="500" placeholder="Use fictional information only"></textarea>
+<button class="save" type="submit" id="save">Add finding</button>
+<p id="status" role="status"></p>
+</form>
+<h3>Findings on this tooth</h3>
+<div id="history"></div>
+</aside>
+</div>
+<footer class="muted">Select a tooth to view or add a finding. Drafts stay with the selected tooth. Refresh to discard changes. This example keeps everything in memory and makes no network requests. Use fictional data only.</footer>
+</main>
+<script>
+"use strict";
+const el=id=>document.getElementById(id);
+const positions=[[28,38,6],[82,46,15],[134,68,32],[176,104,54],[202,152,68],[216,202,79],[222,254,86],[224,306,89]];
+const types=["Central incisor","Lateral incisor","Canine","First premolar","Second premolar","First molar","Second molar","Third molar"];
+const teeth=[],drafts=new Map();
+let selected=16, findings;
+function crown(i,angle){
+ const outline=i<2?"M5 17 Q6 11 25 12 Q44 11 45 17 Q43 35 25 39 Q7 35 5 17Z":i===2?"M7 20 Q10 12 25 6 Q40 12 43 20 Q41 39 25 44 Q9 39 7 20Z":i<5?"M9 12 Q25 1 41 12 C49 23 41 44 25 45 C9 44 1 23 9 12Z":"M4 19 Q3 3 20 5 Q25 7 30 5 Q48 4 46 21 Q49 45 32 45 Q25 42 18 45 Q0 44 4 19Z";
+ const ridge=i<3?"M10 18 Q25 13 40 18 M13 23 Q25 37 37 23":i<5?"M14 16 Q25 26 36 16 M14 33 Q25 23 36 33 M25 20V30":"M12 14 Q18 20 15 25 L34 25 Q31 19 38 14 M15 25 L11 34 M34 25 L39 34 M24 25 L26 13 M24 25 L22 37";
+ return `<svg aria-hidden="true" viewBox="0 0 50 50"><g transform="rotate(${angle} 25 25)"><path d="${outline}" fill="url(#enamel)" stroke="#b69a86" stroke-width="1.2"/><path d="${outline}" transform="translate(5 5) scale(.8)" fill="url(#pit)"/><path d="${ridge}" fill="none" stroke="#c9b99f" stroke-width="1.5" stroke-linecap="round"/></g></svg>`;
+}
+for(let q=1;q<=4;q++) positions.forEach(([dx,y,a],i)=>{
+ const upper=q<3,right=q===1||q===4, id=q*10+i+1;
+ const us=[0,8-i,9+i,24-i,25+i][q];
+ const side=(upper?"Upper":"Lower")+(right?" right":" left");
+ const b=document.createElement("button");
+ b.className="tooth";
+ b.style.left=(270+(right?-dx:dx))/5.4+"%";
+ b.style.top=(upper?y:684-y)/6.84+"%";
+ b.innerHTML=crown(i,(right?-a:a)*(upper?1:-1)+(upper?0:180))+"<b></b>";
+ b.onclick=()=>{if(selected===id)return;drafts.set(selected,[el("finding").value,el("note").value]);selected=id;restoreDraft();render()};
+ el("chart").append(b);
+ teeth.push({id,us,side,type:types[i],b});
+});
+function restoreDraft(){
+ const [f,n]=drafts.get(selected)||["Caries",""];
+ el("finding").value=f;el("note").value=n;el("status").textContent="";
+}
+function render(){
+ const label=t=>el("mode").value==="us"?"#"+t.us:String(t.id);
+ for(const t of teeth){
+  const n=(findings.get(t.id)||[]).length;
+  t.b.querySelector("b").textContent=label(t);
+  t.b.setAttribute("aria-pressed",String(t.id===selected));
+  t.b.classList.toggle("marked",n>0);
+  t.b.title=t.side+" "+t.type.toLowerCase()+" · FDI "+t.id+" · #"+t.us+" · "+n+" findings";
+  t.b.setAttribute("aria-label",t.b.title);
+ }
+ const t=teeth.find(t=>t.id===selected);
+ el("side").textContent=t.side;
+ el("name").textContent=t.type;
+ el("codes").textContent="FDI "+t.id+"   /   Universal #"+t.us;
+ el("save").textContent="Add finding to "+label(t);
+ el("count").textContent=findings.size+" of 32 marked";
+ const list=el("history");list.replaceChildren();
+ for(const [f,n] of findings.get(selected)||[]){
+  const row=document.createElement("article"),title=document.createElement("strong"),note=document.createElement("p");
+  title.textContent=f;note.textContent=n;row.append(title,note);list.append(row);
+ }
+ if(!list.children.length)list.textContent="No findings recorded.";
+}
+function reset(){
+ selected=16;drafts.clear();el("mode").value="fdi";
+ findings=new Map([[16,[["Existing restoration","Example from a previous visit."]]],[26,[["Other","Sample observation for discussion."]]]]);
+ restoreDraft();render();
+}
+el("mode").onchange=render;el("reset").onclick=reset;
+el("entry").onsubmit=e=>{
+ e.preventDefault();
+ const f=el("finding").value,n=el("note").value.trim();
+ if(f==="Other"&&!n){el("status").textContent="Enter a comment for Other.";el("note").focus();return}
+ findings.set(selected,[[f,n],...(findings.get(selected)||[])]);
+ drafts.delete(selected);restoreDraft();render();el("status").textContent="Added to FDI "+selected+" for this session.";
+};
+reset();
+</script>
+</html>

@@ -1,0 +1,10 @@
+**
+!Dockerfile
+!.dockerignore
+!backend/
+!backend/**
+backend/**/__pycache__/
+backend/**/*.pyc
+!frontend/
+!frontend/dist/
+!frontend/dist/**

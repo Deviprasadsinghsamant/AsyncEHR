@@ -1,0 +1,142 @@
+import { Templates } from "../treatment/Templates";
+import { Protocols } from "./Protocols";
+import { useMemo, useState } from "react";
+import { Button, Empty, Field, Tabs } from "../shared/UI";
+import { money } from "../shared/api";
+import { medicineIndex, searchMedicines } from "./search";
+import { variant } from "./medicineFields";
+import { NewItem } from "./NewItem";
+export function Catalogue({ catalog, write, safe, refreshCatalog }) {
+  const [kind, select] = useState("medicines"),
+    [q, set] = useState("");
+  const index = useMemo(
+    () => medicineIndex(catalog?.medicines || []),
+    [catalog],
+  );
+  if (!catalog) return <Empty>Opening catalogue…</Empty>;
+  if (kind === "Treatment plans")
+    return (
+      <Templates
+        {...{ catalog, write, safe }}
+        back={() => select("medicines")}
+      />
+    );
+  if (kind === "Rules")
+    return (
+      <Protocols
+        {...{ catalog, write, safe }}
+        back={() => select("medicines")}
+      />
+    );
+  const med = kind === "medicines";
+  const pending = catalog.medicines.filter((x) => x.pending);
+  if (kind === "Review")
+    return (
+      <section className="card stack">
+        <header>
+          <h2>Review imports · {pending.length}</h2>
+          <Button onClick={() => select("medicines")}>Back to catalogue</Button>
+        </header>
+        <p>
+          Data Warehouse, NHSBSA Copyright 2026 · FOI-03775, England. These
+          presentations are inactive. Check local approval, strength,
+          availability and safety before activating one.
+        </p>
+        <Field
+          name="search"
+          type="search"
+          label="Find a presentation"
+          value={q}
+          onChange={(e) => set(e.target.value)}
+          optional
+        />
+        {pending
+          .filter((x) => x.name.toLowerCase().includes(q.toLowerCase()))
+          .map((x) => (
+            <article className="line" key={x.id}>
+              <div className="grow">
+                <strong>{x.name}</strong>
+                <small>
+                  Rank {x.rank} · {x.items.toLocaleString("en-IN")} estimated
+                  items
+                </small>
+              </div>
+              <Button
+                onClick={safe(
+                  () =>
+                    confirm(
+                      "I verified the local product, strength and safety for " +
+                        x.name +
+                        ". Activate it?",
+                    ) &&
+                    write("catalogue-change", {
+                      kind: "medicines",
+                      revision: catalog.version,
+                      activate: x.id,
+                      verified: true,
+                    }),
+                )}
+              >
+                Review & activate
+              </Button>
+            </article>
+          ))}
+      </section>
+    );
+  const items = med
+    ? searchMedicines(index, q, 50)
+    : catalog.procedures
+        .filter(
+          (i) => i.active && i.name.toLowerCase().includes(q.toLowerCase()),
+        )
+        .slice(0, 50);
+  return (
+    <div className="grid">
+      <section className="card stack">
+        <Tabs
+          choices={[
+            "medicines",
+            "procedures",
+            "Treatment plans",
+            pending.length > 0 && "Review",
+            "Rules",
+          ]}
+          value={kind}
+          change={select}
+        />
+        <Field
+          name="search"
+          type="search"
+          value={q}
+          onChange={(e) => set(e.target.value)}
+          optional
+        />
+        {items.map((m) => (
+          <article className="line" key={m.id}>
+            <strong className="grow">
+              {med ? variant(m) : m.name + " · " + money(m.price)}
+            </strong>
+            <Button
+              onClick={safe(
+                () =>
+                  confirm("Retire this item from future use?") &&
+                  write("catalogue-change", {
+                    kind,
+                    revision: catalog.version,
+                    retire: m.id,
+                  }),
+              )}
+            >
+              Retire
+            </Button>
+          </article>
+        ))}
+        <Button onClick={safe(refreshCatalog)}>Refresh catalogue</Button>
+      </section>
+      <section className="card stack">
+        <h2>{med ? "New medicine" : "New procedure"}</h2>
+        <NewItem key={kind} {...{ catalog, write, kind }} />
+      </section>
+    </div>
+  );
+}

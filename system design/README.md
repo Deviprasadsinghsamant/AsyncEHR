@@ -1,0 +1,36 @@
+# AsyncClinic EHR & PHR | System design
+
+**Recommendation** • Build a subscription service for independent clinics and hospital groups. Start with the full outpatient dental visit at one branch, then validate across two unrelated subscribers before expansion. Use one transactional backend, a responsive clinic workspace and a separate patient portal. Keep frequent lookups on the device and commit consequential actions centrally.
+
+The first product test is whether a receptionist, dentist, cashier and patient can complete this story without entering the same information twice.
+
+> A walk-in gives a name and phone. Reception finds two family members and issues token A17 without guessing. After identity confirmation the dentist starts the visit, marks two teeth, proposes a phased plan and issues a prescription using saved medicines. The patient accepts one phase, pays part of the invoice and gets a receipt. Staff move the follow-up. The doctor sees the new time, the patient sees only released records and the manager sees exactly what was collected today.
+
+## Start here
+
+| Decision or question | Document |
+|---|---|
+| What do major systems offer and what belongs in the first release? | [Product comparison and scope](01-product.md) |
+| Who controls the organization, branches, subscriptions and family access? | [Ownership, access and PHR](02-access-phr.md) |
+| Who goes next, who is in the chair and who needs a reminder? | [Clinic day](03-clinic-day.md) |
+| How does a tooth become a plan, and how does a prescription become final? | [Clinical design](04-clinical.md) and [interactive tooth selection study](tooth-chart.html) |
+| How do prices, estimates, payments and daily totals reconcile? | [Billing and documents](05-billing.md) |
+| Where do calls, storage and background jobs go? | [Architecture and performance](06-architecture.md) |
+| Which records, constraints, transactions and API responses are needed? | [Data model](07-data.md) and [API contracts](08-api.md) |
+| What has to be safe before real patients use it? | [Safety, privacy and operations](09-operations.md) |
+| How do we prove the design and decide what ships? | [Delivery plan and tests](10-delivery.md) |
+| What should a developer or future assistant preserve? | [Engineering reference](REFERENCE.md) |
+
+## Key choices
+
+- **Your organization** provisions subscribers, plans and software. Each subscriber controls its staff, clinical data and releases. One tenant is one authorized record-sharing boundary. A hospital group may need several.
+- **The EHR** is the care team's source for documented visits, medications, dental history and financial records. **The PHR** is the person's own view of released information plus their own entries, sharing controls and requests. Both use the same authorized source for published documents.
+- **The clinic screen** opens on Today. Doctor and front desk share a live operational view. Dentist tools sit inside the encounter. A patient can visit without an account, a smartphone or a scheduled slot.
+- **The performance rule** is zero remote searches per medicine keystroke. Reuse a versioned catalogue and static assets. Check current identity, permissions, conflicts, medication status and amounts when committing changes.
+- **The financial headline** is net collections today. Show invoiced value, outstanding balances, subscription revenue and profit separately. The first release does not calculate profit.
+
+## Working assumptions
+
+Outpatient, permanent dentition, online shared writes, self-pay, one settlement currency per tenant, one timezone per branch, web/tablet first. These are design defaults. Country, prescribing authority, required signatures, tax rules, consent, age thresholds, storage region, retention, expected traffic and operating budget are open. See [release decisions](10-delivery.md#decisions-before-a-real-pilot). A printed prescription, an electronic order sent to a pharmacy and a legally recognized signature have different acceptance criteria.
+
+This folder contains design specifications and a local interaction study using synthetic data. No hosted service, licensed medicine dataset, clinical validation or production benchmark is implied.

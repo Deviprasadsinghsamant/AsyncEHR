@@ -1,0 +1,209 @@
+.shell {
+  display: grid;
+  grid-template-columns: 222px minmax(0, 1fr);
+  min-height: 100dvh;
+}
+aside {
+  background: white;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding: 28px 16px;
+  gap: 30px;
+  border-right: 1px solid var(--line);
+  overflow: auto;
+}
+aside .brand {
+  padding-inline: 8px;
+}
+aside nav,
+.profile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.profile {
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  padding: 18px 8px 0;
+}
+.clinic,
+aside nav a,
+aside nav button {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 12px;
+  color: #5e6680;
+  padding: 13px 14px;
+  font-weight: 600;
+  font-size: 0.96rem;
+  border-radius: 10px;
+}
+.clinic {
+  background: #f7f8fc;
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+aside nav button[aria-current="page"],
+aside nav a:hover {
+  color: var(--violet);
+  background: var(--soft);
+}
+.desk {
+  width: min(100%, 1460px);
+  margin-inline: auto;
+  padding: clamp(20px, 3vw, 48px);
+  gap: 24px;
+}
+.desk h1 {
+  margin-top: 5px;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.metrics article {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 19px 16px;
+}
+.metrics strong {
+  display: block;
+  font-size: 1.6rem;
+  letter-spacing: -0.045em;
+}
+.metrics span,
+.token {
+  display: grid;
+  place-items: center;
+  color: var(--violet);
+  background: var(--soft);
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  flex: none;
+}
+.metrics article:nth-child(2) span {
+  color: #ad5e1d;
+  background: #fff0df;
+}
+.metrics article:nth-child(3) span {
+  color: #008262;
+  background: #def8ef;
+}
+.metrics article:nth-child(4) span {
+  color: #3361cc;
+  background: #e7efff;
+}
+.chair {
+  background: linear-gradient(110deg, #4232a9, #6553de);
+  padding: 24px;
+  border-radius: 18px;
+  color: white;
+  display: grid;
+  gap: 7px;
+}
+.chair small,
+.chair p {
+  color: #efecff;
+}
+.chair h2 {
+  font-size: 1.45rem;
+}
+.chair .row {
+  margin-top: 10px;
+}
+.chair .primary {
+  background: #2c207d;
+}
+@media (max-width: 1150px) {
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 850px) {
+  .shell {
+    display: block;
+  }
+  aside {
+    height: auto;
+    position: static;
+    padding: 14px 16px;
+    gap: 14px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  aside .brand {
+    padding: 0;
+    font-size: 1.13rem;
+  }
+  .profile {
+    padding: 0;
+    border: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: end;
+  }
+  .profile strong,
+  .profile small,
+  .clinic {
+    display: none;
+  }
+  aside nav {
+    grid-area: 2/1/3/-1;
+    flex-direction: row;
+    overflow: auto;
+    gap: 2px;
+    justify-content: space-between;
+  }
+  aside nav button,
+  aside nav a {
+    padding: 8px 6px;
+    font-size: 0.78rem;
+    gap: 5px;
+    flex: none;
+    flex-direction: column;
+  }
+  .desk {
+    padding: 18px 14px;
+    gap: 16px;
+  }
+}
+@media (max-width: 560px) {
+  .metrics {
+    gap: 9px;
+  }
+  .metrics article {
+    gap: 9px;
+    padding: 12px;
+  }
+  .metrics span {
+    width: 32px;
+    height: 34px;
+    border-radius: 10px;
+  }
+  .metrics strong {
+    font-size: 1.3rem;
+  }
+  .metrics small {
+    font-size: 0.78rem;
+  }
+  .desk > header .row {
+    width: 100%;
+  }
+  .desk > header .btn {
+    flex: auto;
+  }
+  .chair {
+    padding: 18px;
+  }
+  .profile {
+    max-width: 145px;
+  }
+}

@@ -1,0 +1,247 @@
+.kpi {
+  font-variant-numeric: tabular-nums;
+}
+.kpiPicker {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: end;
+}
+.kpiPicker label {
+  flex: 0 1 192px;
+}
+.kpiPicker small {
+  padding-bottom: 12px;
+}
+.kpiCards,
+.kpiGrid,
+.kpiDetails {
+  display: grid;
+  gap: 14px;
+}
+.kpiCards {
+  grid-template-columns: repeat(4, 1fr);
+}
+.kpiGrid {
+  grid-template-columns: 1.85fr 1fr;
+}
+.kpiDetails {
+  grid-template-columns: repeat(3, 1fr);
+}
+.kpiMetric {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  justify-content: space-between;
+  padding: 18px;
+}
+.kpiMetric header {
+  font-size: 0.91rem;
+  font-weight: 600;
+  color: #545878;
+}
+.kpiMetric .icon {
+  color: var(--violet);
+}
+.kpiMetric strong {
+  font-size: clamp(1.45rem, 3vw, 2rem);
+  letter-spacing: -0.05em;
+}
+.kpiMetric:first-child {
+  background: linear-gradient(120deg, #4733b2, #6853dc);
+  color: white;
+  border-color: transparent;
+}
+.kpiMetric:first-child :is(header, small, .icon) {
+  color: #f4f2ff;
+}
+.kpiStats h2,
+.kpiFlow h2 {
+  margin-bottom: 14px;
+}
+.kpiStats div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 0.92rem;
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.kpiStats small {
+  margin-top: 12px;
+}
+.kpiStats div strong {
+  text-align: right;
+}
+.kpiTrend label {
+  display: flex;
+  align-items: center;
+}
+.kpiTrend select {
+  width: auto;
+  min-height: 36px;
+  font-size: 0.9rem;
+  padding: 6px;
+}
+.kpiTrend > svg {
+  display: block;
+  width: 100%;
+  height: 155px;
+  cursor: crosshair;
+}
+.kpiTrend > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.kpiTrend input[type="range"] {
+  padding: 0;
+  accent-color: var(--violet);
+  width: 100%;
+  min-height: 32px;
+}
+.kpiFlow progress {
+  display: block;
+  width: 100%;
+  height: 12px;
+  accent-color: #5141c6;
+  margin-top: 6px;
+}
+.kpiFlow div:nth-child(4) progress {
+  accent-color: #087668;
+}
+.kpiFlow div {
+  margin-top: 18px;
+}
+.kpi details p {
+  padding-top: 12px;
+}
+@media (max-width: 900px) {
+  .kpiCards,
+  .kpiDetails {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kpiGrid {
+    grid-template-columns: 1.5fr 1fr;
+  }
+  .kpiDetails > :last-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 660px) {
+  .kpiGrid,
+  .kpiDetails {
+    grid-template-columns: 1fr;
+  }
+  .kpiCards {
+    gap: 9px;
+  }
+  .kpi .kpiMetric {
+    padding: 13px;
+    gap: 8px;
+  }
+  .kpiMetric header {
+    font-size: 0.85rem;
+  }
+  .kpiMetric header svg {
+    display: none;
+  }
+  .kpiMetric small {
+    font-size: 0.79rem;
+  }
+  .kpiPicker label {
+    flex: 1 1 135px;
+  }
+  .kpiPicker label:first-child {
+    flex-basis: 100%;
+  }
+  .kpiPicker .btn {
+    width: 100%;
+  }
+  .kpiTrend > svg {
+    height: 125px;
+  }
+  .kpiTrend label {
+    font-size: 0;
+  }
+  .kpiTrend select {
+    max-width: 148px;
+  }
+  .kpiTrend header {
+    gap: 5px;
+  }
+}
+
+.kpiPicker label {
+  flex: 1 1 158px;
+}
+.kpiPicker label:first-child {
+  flex-basis: 205px;
+}
+.kpiPicker .btn {
+  min-height: 44px;
+}
+.kpiPicker .btn:disabled {
+  background: #e6e7f1;
+  border-color: transparent;
+  color: #555970;
+  cursor: default;
+}
+.kpiStamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #ddf7ee;
+  color: #146553;
+  padding: 6px 11px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  border-radius: 20px;
+}
+.kpiStamp .icon {
+  width: 16px;
+  height: 16px;
+}
+.kpiBlank {
+  text-align: center;
+  padding: clamp(30px, 8vw, 90px) 18px;
+}
+.kpiBlank > .icon {
+  width: 50px;
+  height: 50px;
+  color: var(--violet);
+  padding: 12px;
+  background: var(--soft);
+  border-radius: 14px;
+  margin-bottom: 14px;
+}
+.kpiBlank p {
+  max-width: 445px;
+  margin: 8px auto;
+}
+.kpiRecent summary {
+  padding: 5px;
+  color: var(--violet);
+}
+.kpiRecent .row {
+  margin-top: 12px;
+}
+.kpiGrid > .kpiDetails {
+  grid-column: 1/-1;
+}
+.kpiSingle:empty {
+  display: none;
+}
+@media (max-width: 660px) {
+  .kpiPicker label:nth-child(-n + 2) {
+    flex-basis: 100%;
+  }
+  .kpiPicker label {
+    flex-basis: 144px;
+  }
+  .kpiStamp {
+    font-size: 0.78rem;
+  }
+}

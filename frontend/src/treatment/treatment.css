@@ -1,0 +1,73 @@
+.planEdit h3 {
+  font-size: 1.04rem;
+  margin: 0;
+}
+.planEdit .sitting {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+.planEdit .sitting > b {
+  min-width: 21px;
+  padding-bottom: 13px;
+}
+.planEdit .sitting > label:first-of-type {
+  flex: 1;
+}
+.planEdit .sitting > label:nth-of-type(2) {
+  width: 95px;
+}
+.planEdit .sitting .btn {
+  padding: 10px;
+}
+.planLine {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  align-items: center;
+}
+.planLine small,
+.planLine .row,
+.planLine p {
+  grid-column: 1/-1;
+}
+.planLine .check {
+  font-size: 1rem;
+  font-weight: 650;
+}
+.planTotal {
+  background: var(--soft);
+  color: var(--violet);
+  padding: 15px;
+  border-radius: 12px;
+  font-weight: 700;
+}
+.planTotal strong {
+  font-size: 1.28rem;
+}
+.planPreview {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #eef9f6;
+  color: #165847;
+}
+.planPreview p,
+.planPreview small {
+  color: inherit;
+}
+.planPreview strong {
+  display: block;
+}
+@media (max-width: 430px) {
+  .planEdit .sitting > b {
+    display: none;
+  }
+  .planEdit .sitting > label:nth-of-type(2) {
+    width: 82px;
+  }
+  .planLine .btn {
+    padding: 8px 10px;
+  }
+}

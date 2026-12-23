@@ -1,0 +1,137 @@
+.records {
+  width: min(1100px, 100%);
+  padding: 24px;
+  margin: auto;
+  gap: 22px;
+}
+.recordHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-block: 10px;
+}
+.recordHead h1 {
+  margin: 6px 0;
+}
+.records canvas {
+  width: 100%;
+  max-width: 480px;
+  cursor: pointer;
+}
+.report {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 10px;
+}
+.toolbar {
+  position: sticky;
+  bottom: 8px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+  justify-content: end;
+  box-shadow: 0 5px 30px #20243f10;
+}
+.toolbar small {
+  margin-right: auto;
+}
+.results {
+  display: grid;
+  max-height: 240px;
+  overflow: auto;
+  gap: 4px;
+}
+.results button {
+  justify-content: flex-start;
+  text-align: left;
+}
+dl > div {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 12px;
+  padding: 5px 0;
+}
+dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+dd {
+  white-space: pre-wrap;
+}
+dl > div:has(dl) {
+  display: block;
+}
+dd .report {
+  padding: 12px;
+  margin: 5px 0;
+  background: #f6f7fb;
+}
+.paper img {
+  width: 100%;
+}
+.paper {
+  margin-bottom: 20px;
+}
+@media (max-width: 700px) {
+  .records {
+    padding: 16px;
+    gap: 16px;
+  }
+  .records > header > .row {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .toolbar {
+    gap: 6px;
+  }
+  .toolbar small {
+    width: 100%;
+  }
+}
+@media print {
+  body,
+  html {
+    height: auto !important;
+    overflow: visible !important;
+    background: white;
+  }
+  body * {
+    visibility: hidden;
+  }
+  dialog[open],
+  dialog[open] * {
+    visibility: visible;
+  }
+  #root,
+  main.records {
+    display: block;
+    padding: 0;
+    margin: 0;
+  }
+  main.records > *:not(:has(dialog)),
+  .noPrint,
+  dialog header button {
+    display: none !important;
+  }
+  dialog[open] {
+    display: block;
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    max-height: none;
+    border: 0;
+    box-shadow: none;
+  }
+  dialog::backdrop {
+    background: white;
+  }
+  .paper img,
+  .report {
+    break-inside: avoid;
+  }
+}

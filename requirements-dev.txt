@@ -1,0 +1,4 @@
+-r backend/requirements.txt
+httpx==0.29.0
+ruff==0.17.8
+cryptography==51.0.1

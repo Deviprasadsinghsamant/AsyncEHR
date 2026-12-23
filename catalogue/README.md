@@ -1,0 +1,9 @@
+# Dental medicine review set
+
+Data Warehouse, NHSBSA Copyright 2026. Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+
+Source [NHSBSA FOI-03775](https://opendata.nhsbsa.net/dataset/foi-03775), May 2022 to February 2026, restricted to prescriptions by dentists prescribed and dispensed in England within the reporting boundaries. Download the [aggregate CSV](https://opendata.nhsbsa.net/dataset/f52ddd49-e973-47a2-89c8-05877f35a539/resource/52b4c825-ab95-41e4-9c5e-4ef51f7ab5a3/download/foi03775.csv) and run `python catalogue/prepare.py path-to-csv` to regenerate [review.csv](review.csv).
+
+The script estimates item counts from quantity times items divided by prescribed quantity. Only positive integral ratios and usable names up to 100 characters are included. It groups by presentation name across the period and sorts by descending count with alphabetical ties. The first 200 include different strengths, brands and dosage forms. Some were infrequent. The list describes this English dataset only. It does not establish Indian market availability, indications, safety, suitability, local prescribing patterns or 200 distinct active ingredients.
+
+Review local availability, formulation, strength, restrictions, patient safety and clinical policy before activating an entry. No dosing regimen or route is inferred from the text. Imports are inactive, excluded from search and AI suggestions and blocked by server-side draft and signing checks. Retiring an activated medicine does not put it back in the review queue. The operator import skips existing names and stable IDs. Run `python -m backend.admin.import_catalogue` for counts only. The explicit `--commit` flag targets the live default database of asyncclinicehr.

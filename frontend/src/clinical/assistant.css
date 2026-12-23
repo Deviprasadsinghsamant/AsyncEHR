@@ -1,0 +1,105 @@
+.micMeter {
+  background: linear-gradient(115deg, #211d40, #38305b);
+  color: white;
+  padding: 16px 18px;
+  border-radius: 16px;
+  display: grid;
+  gap: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.micMeter div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.9rem;
+  color: #edeafb;
+}
+.micMeter strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: white;
+  font-size: 1rem;
+}
+.micMeter strong:before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff7377;
+  box-shadow: 0 0 0 5px #ff73772b;
+}
+.micMeter canvas {
+  width: 100%;
+  height: 64px;
+  display: block;
+}
+.micMeter progress {
+  width: 100%;
+  height: 5px;
+  accent-color: #92efdd;
+}
+.assistBox {
+  background: #f7f6ff;
+  border-radius: 14px;
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+  border: 1px solid #e6e2fb;
+}
+.assistBox h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: #46349e;
+}
+.assistBox article {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid #e2dff3;
+  padding-top: 12px;
+}
+.assistBox article > div {
+  flex: 1 1 200px;
+}
+.assistBox article small {
+  margin-top: 3px;
+}
+.assistBox a {
+  color: var(--violet);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.assistBox .btn {
+  background: white;
+  color: var(--violet);
+}
+.assistDisclaimer {
+  font-size: 0.9rem;
+}
+.assistJump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.assistJump .btn {
+  flex: 1 1 155px;
+}
+#investigations,
+#prescription {
+  scroll-margin-top: 80px;
+}
+@media (max-width: 480px) {
+  .assistBox article > .btn {
+    width: 100%;
+  }
+  .micMeter {
+    padding: 12px;
+  }
+  .micMeter canvas {
+    height: 42px;
+  }
+}

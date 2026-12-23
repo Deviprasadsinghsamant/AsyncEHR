@@ -1,0 +1,94 @@
+"""Owner-only provisioning for isolated, single-chair clinic workspaces."""
+
+import argparse
+import os
+from datetime import date, timedelta
+from uuid import uuid4
+
+from backend.infrastructure.storage import CloudStore
+from backend.scheduling.queue import check, empty_live, today
+
+PLANS = ("trial", "active", "past_due", "grace", "restricted", "closed")
+
+
+def policy(live, day):
+    settings = live.get("subscription")
+    if not settings:
+        return {"state": "pilot", "name": os.getenv("CLINIC_NAME", "AsyncBros Sol.")}
+    effective = dict(settings)
+    if effective["state"] in ("trial", "active", "past_due", "grace"):
+        until = date.fromisoformat(settings["through"])
+        if day > until + timedelta(days=settings["grace"]):
+            effective["state"] = "restricted"
+        elif day > until:
+            effective["state"] = "grace"
+    return effective
+
+
+def check_intake(live, day):
+    check(
+        policy(live, day)["state"] not in ("restricted", "closed"),
+        "Intake restricted. Contact the owner. Existing care and records access remain available.",
+        403,
+    )
+
+
+def configure(store, name, state, through, grace, reference):
+    if (
+        not name.strip()
+        or state not in PLANS
+        or not 0 <= grace <= 90
+        or not reference.strip()
+    ):
+        raise ValueError(
+            "Provide a clinic name, lifecycle state, grace period and change reference."
+        )
+
+    def change(get, put):
+        live = get("live") or empty_live()
+        previous = live.get("subscription", {})
+        settings = dict(
+            name=name.strip(),
+            state=state,
+            through=str(through),
+            grace=grace,
+            revision=previous.get("revision", 0) + 1,
+        )
+        live.update(subscription=settings, version=live["version"] + 1)
+        put("live", live)
+        put(
+            "subscription-" + uuid4().hex,
+            dict(
+                before=previous,
+                after=settings,
+                reference=reference,
+                at=today().isoformat(),
+            ),
+        )
+        return settings
+
+    return store.run(change)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description="Configure a clinic subscription. Does not charge a payment method."
+    )
+    parser.add_argument("--project", required=True)
+    parser.add_argument("--clinic", required=True)
+    parser.add_argument("--name", required=True)
+    parser.add_argument("--state", choices=PLANS, required=True)
+    parser.add_argument("--through", type=date.fromisoformat, required=True)
+    parser.add_argument("--grace", type=int, default=7)
+    parser.add_argument("--reference", required=True)
+    args = parser.parse_args()
+    print(
+        configure(
+            CloudStore(args.project, args.clinic),
+            args.name,
+            args.state,
+            args.through,
+            args.grace,
+            args.reference,
+        )
+    )

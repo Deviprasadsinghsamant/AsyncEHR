@@ -1,0 +1,61 @@
+# Voice notes and reviewed clinical suggestions
+
+## Groq chart review in the local demo
+
+From [doctor workspace](http://127.0.0.1:8766/care), search for `9000000119`, open the fictional chart and choose **Consultation**. The isolated demo reads `groq_api_key` from the project-root `.env` on startup. The key stays on the server. Use fictional data only. Revoke any previously exposed key.
+
+1. Use **Record permission for this patient** once. The dentist records permission for this specific patient and processing scope. The setting is audited on the chart and applies across visits and devices. **Withdraw permission** stops subsequent requests. A change of scope requires fresh permission. Permission cannot recall data already sent.
+2. Use **Stop & analyse** or **Analyse text**. After extraction, the demo asks Groq for independent medicine, lab and imaging candidates using the resulting draft. For manually entered data or after editing, choose **Get Groq suggestions** or **Refresh Groq suggestions**. No call is made on each keystroke. No patient record changes until the dentist adds and saves an item.
+3. Groq receives age, current draft text, tooth observations, proposed tests and medication details, clinical profile, previous written visits and prescriptions with status, corrections, prior findings and written report labels and replies. No billing, private portal notes, contact fields, images or PDF contents are sent for review. Some identifiers in text are masked but free text and audio may still identify people. This is not guaranteed anonymisation. Records exceeding 60 clinical documents or 40,000 bytes are rejected without truncation.
+4. **Groq** labels identify model-generated candidates. A category can be empty. Check the reason, chart and evidence independently. Local clinic rules and names explicitly dictated have separate labels. The local reference options are available when there is no model result or a dentist selects a specific context. Changing context does not call Groq.
+5. Review the [provider agreement](https://console.groq.com/docs/legal/services-agreement), especially sections 4.3 and 6.3. Groq advises against medical advice and restricts processing PHI. Do not send protected records without the required agreements, permissions and clinical governance. The local demo is for fictional cases only.
+
+## Clinic chart review
+
+The same chart review flow works with Firestore and Cloud Run. Set GROQ_CHART_REVIEW=yes alongside GROQ_APPROVED=yes and a server-side GROQ_API_KEY, or add --chart-review to the enable command below after data review. Omitting the flag on enable selects dictation only. Enabling history changes the patient permission scope. The prompt and output filters cannot reliably detect every contraindication. Verify every candidate independently, including age suitability. No recommendation is automatically added or signed.
+
+## Recording and suggestions
+
+The recording panel shows elapsed time, remaining time and a live waveform calculated on the device. During silence it shows a low-input warning after three seconds. That warning does not stop the recording. Browsers without a usable Web Audio analyser still show the timer. Discard stops capture without sending the note. Check microphone permission on the actual phone before the first visit.
+
+For a fictional adult, try this without naming a medicine or investigation.
+
+> Chief complaint, pain in the lower right molar for three days. Please suggest some medicines and tests.
+
+The review section provides counts and links to **Prescription** and **Investigations**. Each section contains its own Add buttons. Choosing a pending imported medicine opens a review dialog. Activating a presentation updates the shared clinic catalogue separately and opens the prescription form. Each field supports **Add custom**. Selecting an active presentation opens prescription directions. A test appears only in the visit draft. Nothing is submitted to a laboratory or pharmacy. Undo analysis restores the prior draft. It cannot undo a separately confirmed catalogue activation.
+
+For local reference options, the **Suggestion context** selector sets the same context for both panels. Use it for an ambiguous assessment or when the note contains a request alone. It changes the references displayed without changing the narrative, diagnosing the patient or saving an order. Select **Match the consultation** to return to automatic matching. Clinic rules and dictated names remain separately labelled.
+
+### Sources and limits
+
+- Adult reference cards for temporary toothache relief and post-extraction pain use the [ADA acute dental pain guideline](https://www.ada.org/resources/research/science/evidence-based-dental-research/living-guideline-program/adult-adolescent-pain-management-toothache). The oral ulcer reference is from [SDCEP local analgesics](https://sdcepdentalprescribing.nhs.scot/guidance/ulceration-inflammation/local-analgesics/).
+- Chairside and imaging references use [AAE endodontic diagnosis](https://www.aae.org/specialty/wp-content/uploads/sites/2/2017/07/endodonticdiagnosisfall2013.pdf) and [ADA imaging guidance](https://adanews.ada.org/ada-news/2026/january/new-ada-recommendations-confirm-dental-imaging-most-effectively-used-in-moderation). Review examination findings and existing images before considering a new exposure.
+- The INR reference is specific to [SDCEP warfarin guidance](https://companion.sdcep.org.uk/management-of-dental-patients-taking-anticoagulants-or-antiplatelet-drugs/treatment-recommendations/warfarin-or-another-vitamin-k-antagonist/). No broad screening panel or antibiotic is suggested by default.
+
+The built-in reference cards are for adults, based on the recorded date of birth. The limited text matching runs in the browser. It can miss spelling variations, negation, other languages, brand names, contraindications and interactions. Some risk terms suppress a standard option. Dictated names and custom rules remain visible independently. The clinician must verify the case, medical history, allergies and current medicines. Review these international references for applicability in India before clinical rollout. The local reference lookup makes no external calls.
+
+Developers can run `node frontend/tests/meter.mjs` for a three-minute loopback fixture at `http://127.0.0.1:8789/`. It uses a silent stream and a generated test tone without recording the computer microphone.
+
+## Live setup
+
+1. Revoke the previously shared key in [Groq API keys](https://console.groq.com/keys). Create a separate replacement for the clinic only. Never place a key in React, chat, a tracked configuration file or a command-line argument.
+2. Review [Groq data handling](https://console.groq.com/docs/your-data), the [services agreement](https://console.groq.com/docs/legal/services-agreement), the clinic's consent and data processing obligations, and [provider quotas](https://console.groq.com/docs/rate-limits). Confirm the appropriate permissions and retention settings before using real information. Keep voice off when external processing is unsuitable. A consent checkbox is not a provider agreement.
+3. After approval, run the first command from a private PowerShell terminal and type the replacement key at the hidden prompt. It enables the Secret Manager API, creates or versions `asyncclinic-groq` and grants the clinic runtime identity access to that secret. Check [Secret Manager pricing](https://cloud.google.com/secret-manager/pricing). Review old versions after rotations. Use the resulting version number instead of `1` in the second command. This deploys a new revision to the named service with a pinned secret reference.
+
+```powershell
+.\.venv\Scripts\python.exe deploy\voice_secret.py store
+.\.venv\Scripts\python.exe deploy\voice_secret.py enable --service asyncclinic-phones --version 1 --data-review-complete
+```
+
+Use `--service asyncclinic` for the private staff site. To stop processing on the phone site, run `.\.venv\Scripts\python.exe deploy\voice_secret.py disable --service asyncclinic-phones`. Revoke compromised keys directly with Groq. Public availability is controlled separately in [phone access](PHONE-ACCESS.md).
+
+## Usage and limits
+
+- A signed-in dentist opens a chart and starts a consultation. Confirm permission. Dictate only the necessary clinical information without names or identifying details. Never record a room or an unrelated conversation. Stop and analyse, or discard before sending.
+- The recording stops at 90 seconds. The server accepts a maximum of 4 MiB and reserves at most 30 attempts per clinic per IST day. Audio uses two provider calls per successful note. Typed input uses one. Enabling chart review adds one model request per chart review, with a separate limit of 30 reviews per clinic per IST day. Typing never triggers a call by itself. These limits do not guarantee free use. Rates and account quotas vary. Check billing before activation.
+- The server sends audio to [Groq Whisper](https://console.groq.com/docs/speech-to-text) and the transcript to a [structured extraction model](https://console.groq.com/docs/structured-outputs). Existing chart details and the patient's identity are not added to the provider requests. Spoken identifying details would still reach the provider. The clinic app does not persist raw recordings or the transcript. It counts attempts and records a consent event. Accepted draft fields can be stored in the chart.
+- A draft fills only empty fields. Compare every field with the transcript, including negation, laterality, names and tooth numbers. Correct the draft before enabling saving. Voice errors leave manual entry available. The recording must never serve as the sole record.
+- The provider extracts proposed names mentioned in dictation. Custom clinic suggestions use **Catalogue → Rules**. A dentist enters an exact assessment phrase, an active medicine and/or investigation, a clinical reference and confirmation. Rules are clinic-wide. Matching is local and exact after case, spacing and final-period normalisation. No API requests occur while typing. There are no custom clinic rules until a dentist approves them. The demo also has two fictional examples.
+- Each suggestion needs an explicit Add action. Confirm the active medicine and complete the prescription directions, or manually add an investigation to the note. Nothing submits a lab order or sends a prescription to a pharmacy. Retired items and pending imports are unavailable for prescription. Test suggestions appear in the signed visit and can appear in its shared summary. The dentist remains responsible for indications, contraindications, allergies, interactions, quantities and patient-specific review. There is no automated clinical validation.
+
+The automated tests simulate provider responses. A separate live check used a synthetic recording and fictional text in the demo. A replacement for any exposed key, permission review and a real microphone check on each supported device are required before routine use.

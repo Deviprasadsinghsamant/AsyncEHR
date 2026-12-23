@@ -1,0 +1,163 @@
+import { useEffect, useState, useRef } from "react";
+import { Icon } from "./Icon";
+export function Button({ icon, children, primary, href, ...props }) {
+  const Tag = href ? "a" : "button";
+  return (
+    <Tag
+      className={primary ? "btn primary" : "btn"}
+      {...(href ? { href } : { type: "button" })}
+      {...props}
+    >
+      {icon && <Icon name={icon} />}
+      {children}
+    </Tag>
+  );
+}
+export function Form({
+  submit,
+  children,
+  label = "Save",
+  className = "stack",
+  ...props
+}) {
+  const [busy, set] = useState(false),
+    [error, fail] = useState("");
+  async function send(e) {
+    e.preventDefault();
+    if (busy) return;
+    const target = e.currentTarget,
+      form = new FormData(target);
+    set(true);
+    fail("");
+    try {
+      await submit(Object.fromEntries(form), form, target);
+    } catch (err) {
+      fail(err.message);
+    } finally {
+      set(false);
+    }
+  }
+  return (
+    <form className={className} onSubmit={send} {...props}>
+      {children}
+      {error && (
+        <div className="error" role="alert">
+          {error}
+        </div>
+      )}
+      {label && (
+        <Button type="submit" primary disabled={busy}>
+          {busy ? "Saving…" : label}
+        </Button>
+      )}
+    </form>
+  );
+}
+export function Field({ label, name, options, multi, optional, ...props }) {
+  const Tag = options ? "select" : multi ? "textarea" : "input";
+  return (
+    <label>
+      {label ?? name}
+      <Tag name={name} required={!optional} {...props}>
+        {options?.map((o) => (
+          <option value={o.value ?? o} key={o.value ?? o}>
+            {o.label ?? o}
+          </option>
+        ))}
+      </Tag>
+    </label>
+  );
+}
+export function Check({ name, children, ...props }) {
+  return (
+    <label className="check">
+      <input type="checkbox" name={name} required {...props} />
+      {children}
+    </label>
+  );
+}
+export function Modal({ title, close, children }) {
+  const ref = useRef();
+  useEffect(() => {
+    const d = ref.current;
+    d.showModal();
+    return () => d.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      aria-label={title}
+    >
+      <header>
+        <h2>{title}</h2>
+        <Button aria-label="Close" icon="close" onClick={close} />
+      </header>
+      {children}
+    </dialog>
+  );
+}
+export function Slot({ day, today, item, visit }) {
+  return (
+    <div className="grid">
+      <Field
+        name="day"
+        label="Visit date"
+        type="date"
+        min={today}
+        defaultValue={day}
+      />
+      <Field
+        name="time"
+        label="Start time · IST"
+        type="time"
+        step="900"
+        defaultValue={item?.time}
+      />
+      <Field
+        name="duration"
+        label="Duration (minutes)"
+        options={[15, 30, 45, 60, 90]}
+        defaultValue={item?.duration || 30}
+      />
+      {!item && (
+        <Field
+          name="visit"
+          label="Visit type"
+          defaultValue={visit || "Consultation"}
+          maxLength={60}
+        />
+      )}
+    </div>
+  );
+}
+export function Brand() {
+  return (
+    <span className="brand">
+      <img src="/static/icon.svg" alt="" width="34" height="34" />
+      AsyncClinic
+    </span>
+  );
+}
+export function Tabs({ choices, value, change }) {
+  return (
+    <nav className="tabs">
+      {choices.filter(Boolean).map((x) => (
+        <button
+          type="button"
+          key={x}
+          aria-pressed={value === x}
+          onClick={() => change(x)}
+        >
+          {x}
+        </button>
+      ))}
+    </nav>
+  );
+}
+export function Empty({ children }) {
+  return <div className="empty">{children}</div>;
+}
