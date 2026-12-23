@@ -31,6 +31,7 @@ const fields = {
 };
 export function Visit({
   p,
+  staff,
   entry,
   write,
   read,
@@ -226,6 +227,15 @@ export function Visit({
         </header>
         <RecordHistory p={p} doctor read={read} />
       </section>
+      {panel === "voiceInfo" && (
+        <Modal title="Voice & AI is off" close={() => setPanel("")}>
+          <p>
+            Groq dictation is not configured on this server. Continue with
+            manual notes or contact the clinic administrator. No audio or chart
+            has been sent.
+          </p>
+        </Modal>
+      )}
       {voice && voiceBusy && (
         <VoiceNote
           {...{ demo, p, assistant }}
@@ -437,17 +447,13 @@ export function Visit({
       {review && (
         <Modal title={"Review · " + p.name} close={() => show(null)}>
           <Form
-            label={
-              draft.rx.length
-                ? "Confirm review & sign prescription"
-                : "Confirm review & sign visit"
-            }
+            label={draft.rx.length ? "Sign prescription" : "Sign visit"}
             submit={async (d) => {
               await write("sign", {
                 draft: review,
                 reviewed: true,
                 manual: draft.rx.length > 0,
-                confirmation: d.confirmation,
+                registration: d.registration,
               });
             }}
           >
@@ -457,13 +463,26 @@ export function Visit({
                 ? "By signing, I confirm the chart and have checked indications, allergies, interactions, contraindications, doses and directions."
                 : "By signing, I confirm that I have reviewed this chart."}
             </p>
-            {!demo && (
-              <Field
-                name="confirmation"
-                label="Confirm staff password"
-                type="password"
-              />
-            )}
+            {!demo &&
+              draft.rx.length > 0 &&
+              (staff.registration ? (
+                <small>
+                  {staff.name} · Registration {staff.registration}
+                </small>
+              ) : (
+                <>
+                  <Field
+                    name="registration"
+                    label="Dental council registration number"
+                    maxLength={80}
+                    placeholder="As shown on your registration certificate"
+                  />
+                  <small>
+                    Saved once to your dentist profile and printed on
+                    prescriptions.
+                  </small>
+                </>
+              ))}
           </Form>
         </Modal>
       )}

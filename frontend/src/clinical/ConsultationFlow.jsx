@@ -147,6 +147,11 @@ export function ConsultationTools({
         >
           History ({historyCount})
         </Button>
+        {!voice && (
+          <Button icon="mic" onClick={() => onPanel("voiceInfo")}>
+            Voice &amp; AI · Off
+          </Button>
+        )}
         {voice && (
           <div className="voiceLaunch">
             <Button

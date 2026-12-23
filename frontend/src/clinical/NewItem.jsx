@@ -1,9 +1,13 @@
+import { useState } from "react";
 import { Field, Form } from "../shared/UI";
 import { paise } from "../shared/api";
+import { PrescriptionFields } from "./PrescriptionFields";
 import { forms, routes } from "./medicineFields";
 export function NewItem({ catalog, kind, write, done, initial = "" }) {
+  const [generation, reset] = useState(0);
   return (
     <Form
+      key={generation}
       className="stack"
       label={
         kind === "medicines"
@@ -13,6 +17,19 @@ export function NewItem({ catalog, kind, write, done, initial = "" }) {
             : "Save procedure"
       }
       submit={async (d, f, t) => {
+        if (kind === "medicines") {
+          const { dose, timing, quantity, duration, directions, ...item } = d;
+          d = item;
+          if ([dose, timing, quantity, duration, directions].some(Boolean))
+            d.preset = {
+              dose,
+              route: item.route,
+              timing,
+              quantity,
+              duration,
+              directions,
+            };
+        }
         await write("catalogue-change", {
           ...d,
           kind,
@@ -20,6 +37,7 @@ export function NewItem({ catalog, kind, write, done, initial = "" }) {
           price: d.price ? paise(d.price) : undefined,
         });
         t.reset();
+        reset((v) => v + 1);
         done?.();
       }}
     >
@@ -30,16 +48,28 @@ export function NewItem({ catalog, kind, write, done, initial = "" }) {
         maxLength={kind === "tests" ? 120 : 100}
       />
       {kind === "medicines" ? (
-        ["ingredient", "strength", "form", "route", "alias"].map((k) => (
-          <Field
-            key={k}
-            name={k}
-            label={k[0].toUpperCase() + k.slice(1)}
-            maxLength={100}
-            optional
-            options={k === "form" ? forms : k === "route" ? routes : undefined}
-          />
-        ))
+        <>
+          {["ingredient", "strength", "form", "route", "alias"].map((k) => (
+            <Field
+              key={k}
+              name={k}
+              label={k[0].toUpperCase() + k.slice(1)}
+              maxLength={100}
+              optional
+              options={
+                k === "form" ? forms : k === "route" ? routes : undefined
+              }
+            />
+          ))}
+          <details>
+            <summary>Prescription preset · optional</summary>
+            <p>
+              Use the route above and these defaults for future prescriptions.
+              You can edit each patient’s copy.
+            </p>
+            <PrescriptionFields medicine={{}} omitRoute />
+          </details>
+        </>
       ) : kind === "tests" ? (
         <>
           <Field

@@ -22,7 +22,7 @@ The [local demo](http://127.0.0.1:8766/admin) uses mobile `9000000099` and passp
 1. **New clinic** needs a display name. The default is a 30-day trial. Choose a different subscription state or end date as needed. When restricted or closed, intake stops and existing records remain available. Subscription changes do not collect payments.
 2. Select a clinic and choose **Invite staff**. Enter a name, Indian mobile and role. Share the activation link and the 24-hour single-use code privately. Confirm the clinic and recipient. Share the code separately from the link.
 3. The recipient sets a personal password, enters the setup key into a time-based authenticator and confirms the current six-digit code. Wait for a fresh code to sign in.
-4. For each authorised dentist, use **Prescribing** only after independently verifying credentials and the clinic's approval. Clear the registration number to revoke this permission. The older deployment-wide prescriber setting remains a fallback for legacy accounts.
+4. Verify credentials before assigning the Dentist role. Dentists can save their dental council registration number when signing their first prescription. **Registration** lets the administrator correct the number. Disable the account to end access.
 5. **Disable** revokes staff sessions and pending invitations. **Reinvite** provisions a new code for a disabled account. Existing staff accounts created before the roster feature may need administrative migration. Keep old operator tools for those accounts.
 6. Share the clinic's patient portal link with patients alongside their individual chart invitations. Patients need their own access grant.
 

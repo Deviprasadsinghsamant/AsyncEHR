@@ -302,6 +302,16 @@ def store_catalogue(tx, catalog):
     tx.put("catalogue", {"pages": len(pages), "version": catalog["version"]})
 
 
+def save_preset(catalog, medicine, data):
+    require(isinstance(data, dict), "Invalid medicine preset.")
+    defaults = fields(data, "dose route timing duration quantity directions", 300, True)
+    presets = catalog.setdefault("presets", {})
+    if any(defaults.values()):
+        presets[medicine] = defaults
+    else:
+        presets.pop(medicine, None)
+
+
 def change_catalogue(tx, data, actor):
     catalog = catalogue(tx)
     check_revision(catalog, data.get("revision"))
@@ -358,7 +368,11 @@ def change_catalogue(tx, data, actor):
         catalog["version"] += 1
         store_catalogue(tx, catalog)
         return
-    if data.get("activate"):
+    if kind == "medicines" and "presetFor" in data:
+        target = find(catalog[kind], ref(data["presetFor"]))
+        check(target["active"], "Choose an active medicine.")
+        save_preset(catalog, target["id"], data.get("preset"))
+    elif data.get("activate"):
         require(
             kind == "medicines" and data.get("verified") is True,
             "Confirm local clinical review.",
@@ -411,7 +425,10 @@ def change_catalogue(tx, data, actor):
             ),
             "Already in the catalogue.",
         )
-        catalog[kind].append(dict(**item, id=uid(), active=True, author=actor["id"]))
+        item_id = uid()
+        catalog[kind].append(dict(**item, id=item_id, active=True, author=actor["id"]))
+        if kind == "medicines" and "preset" in data:
+            save_preset(catalog, item_id, data["preset"])
     catalog["version"] += 1
     store_catalogue(tx, catalog)
 
@@ -539,8 +556,8 @@ def sign(tx, p, d, actor, now, demo):
         )
         check(
             demo or registration,
-            "Prescription issue disabled until local clinical approval and prescriber setup.",
-            403,
+            "Enter your dental council registration number once to print it on prescriptions.",
+            422,
         )
         for line in rx:
             variant = find(catalogue(tx)["medicines"], line["medicine"]["id"])

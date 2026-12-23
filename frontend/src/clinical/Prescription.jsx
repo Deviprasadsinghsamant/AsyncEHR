@@ -18,8 +18,12 @@ export function Prescription({
     [medicine, choose] = useState(),
     [add, show] = useState(false);
   const section = useRef();
+  const preset = catalog.presets?.[medicine?.id];
+  const [presetMessage, inform] = useState("");
+  const [savingPreset, saving] = useState(false);
   const [editing, edit] = useState(null);
   function closeMedicine() {
+    inform("");
     choose(null);
     edit(null);
   }
@@ -129,16 +133,60 @@ export function Prescription({
             }}
           >
             <strong>{variant(medicine)}</strong>
+            {editing === null && preset && (
+              <small>
+                Clinic preset applied · Edits here affect this order only.
+              </small>
+            )}
             <PrescriptionFields
               medicine={medicine}
-              values={editing === null ? null : items[editing]}
+              values={editing === null ? preset : items[editing]}
             />
+            {!template && !preset && editing === null && (
+              <div className="stack">
+                <Button
+                  disabled={savingPreset}
+                  onClick={async (event) => {
+                    const form = event.currentTarget.form;
+                    if (!form.reportValidity()) return;
+                    const values = Object.fromEntries(new FormData(form));
+                    if (!Object.values(values).some((x) => x.trim())) {
+                      inform("Enter directions to save a preset.");
+                      return;
+                    }
+                    saving(true);
+                    try {
+                      await write("catalogue-change", {
+                        kind: "medicines",
+                        revision: catalog.version,
+                        presetFor: medicine.id,
+                        preset: values,
+                      });
+                      inform("Saved for future orders in this clinic.");
+                    } catch (err) {
+                      inform(err.message);
+                    } finally {
+                      saving(false);
+                    }
+                  }}
+                >
+                  {savingPreset
+                    ? "Saving…"
+                    : "Save directions as clinic preset"}
+                </Button>
+                <small>
+                  Exclude patient-specific details from shared presets.
+                </small>
+              </div>
+            )}
+            {presetMessage && <small role="status">{presetMessage}</small>}
           </Form>
         </Modal>
       )}
       {add && (
         <Modal title="New medicine" close={() => show(false)}>
           <NewItem
+            initial={q}
             catalog={catalog}
             write={write}
             kind="medicines"

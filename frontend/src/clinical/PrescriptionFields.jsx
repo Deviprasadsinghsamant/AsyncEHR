@@ -86,7 +86,7 @@ const choices = {
 
 function Choice({ name, route, initial }) {
   const [selected, set] = useState(
-    initial || (name === "route" ? route || "" : ""),
+    initial ?? (name === "route" ? route || "" : ""),
   );
   const custom = selected === "__custom";
   const list = [...choices[name]];
@@ -119,17 +119,19 @@ function Choice({ name, route, initial }) {
     </div>
   );
 }
-export function PrescriptionFields({ medicine, values }) {
+export function PrescriptionFields({ medicine, values, omitRoute = false }) {
   return (
     <div className="grid">
-      {Object.keys(choices).map((name) => (
-        <Choice
-          key={name}
-          name={name}
-          route={medicine.route}
-          initial={values?.[name]}
-        />
-      ))}
+      {Object.keys(choices)
+        .filter((name) => !omitRoute || name !== "route")
+        .map((name) => (
+          <Choice
+            key={name}
+            name={name}
+            route={medicine.route}
+            initial={values?.[name]}
+          />
+        ))}
     </div>
   );
 }

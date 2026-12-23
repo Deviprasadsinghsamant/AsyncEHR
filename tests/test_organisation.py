@@ -276,3 +276,30 @@ class Workflows(unittest.TestCase):
                     ).status_code,
                     200,
                 )
+
+    def test_registration_once_and_frozen_directions(self):
+        c = self.case
+        sign = c.draft()
+        med = c.view()["draft"]["rx"][0]["medicine"]["id"]
+        order = dict(
+            kind="medicines",
+            presetFor=med,
+            preset={"dose": "Sample", "timing": "Custom example"},
+        )
+        c.op("catalogue-change", dict(order, revision=1))
+        self.assertEqual(
+            c.op("catalogue", version=-1)["presets"][med]["dose"], "Sample"
+        )
+        fixtures.main.DEMO = False
+        c.op("sign", dict(sign, registration="EX-123"))
+        self.assertEqual(c.doc("Prescription")["content"]["registration"], "EX-123")
+        self.assertEqual(c.doc("Prescription")["content"]["rx"][0]["dose"], "a")
+        c.view()
+        c.op("save", dict(complaint="Follow-up", rx=[dict(id=med, dose="Visit only")]))
+        c.op("sign", dict(sign, draft=c.view()["draft"]["id"]))
+        self.assertEqual(c.doc("Prescription")["content"]["registration"], "EX-123")
+        self.assertEqual(
+            c.op("catalogue", version=-1)["presets"][med]["dose"], "Sample"
+        )
+        c.op("catalogue-change", dict(order, revision=2, preset={}))
+        self.assertNotIn(med, c.op("catalogue", version=-1)["presets"])

@@ -10,7 +10,7 @@ const title = {
   create: "New clinic",
   update: "Subscription settings",
   invite: "Invite staff",
-  prescriber: "Prescribing access",
+  prescriber: "Dentist registration",
   disable: "Disable account",
   reinvite: "Replace invitation",
 };
@@ -150,7 +150,7 @@ function Administration({ data, refresh, leave, changed }) {
               <div className="row">
                 {m.role === "Dentist" && (
                   <Button onClick={() => open("prescriber", m)}>
-                    Prescribing
+                    Registration
                   </Button>
                 )}
                 {!m.enabled && (
@@ -221,9 +221,7 @@ function Administration({ data, refresh, leave, changed }) {
           <Modal title={title[action]} close={() => setDialog(null)}>
             <Form
               label={
-                action === "prescriber"
-                  ? "Save prescribing access"
-                  : title[action]
+                action === "prescriber" ? "Save registration" : title[action]
               }
               submit={async (values) => {
                 const phone = member?.phone || values.phone;
@@ -309,12 +307,12 @@ function Administration({ data, refresh, leave, changed }) {
               {action === "prescriber" && (
                 <>
                   <p>
-                    Enable only after verifying professional registration and
-                    clinic approval. Clear the number to revoke prescribing.
+                    This number appears on prescriptions. A dentist can enter it
+                    on first use. Disable the account to end access.
                   </p>
                   <Field
                     name="registration"
-                    label="Verified registration number"
+                    label="Dental council registration number"
                     optional
                     maxLength={80}
                     defaultValue={member.registration || ""}

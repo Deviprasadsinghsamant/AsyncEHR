@@ -173,6 +173,11 @@ export function Workspace() {
   async function write(action, data) {
     const result = await read(action, data);
     if (action === "sign") {
+      if (result.registration)
+        setHome((old) => ({
+          ...old,
+          staff: { ...old.staff, registration: result.registration },
+        }));
       change("Timeline");
       try {
         await open(p.id, "Timeline", entry);

@@ -214,7 +214,7 @@ class RecordTests(unittest.TestCase):
         sign = self.draft()
         self.op("sign", {**sign, "manual": False}, 422)
         main.DEMO = False
-        self.op("sign", sign, 403)
+        self.op("sign", sign, 422)
         main.DEMO = True
         self.op("sign", sign)
         self.op("sign", sign, 409)
@@ -327,7 +327,7 @@ class RecordTests(unittest.TestCase):
         self.pid = other
         self.assertNotEqual(self.view(True)["id"], other)
 
-    def test_sign_reauthentication(self):
+    def test_sign_with_current_dentist_session(self):
         self.op(
             "save",
             dict(
@@ -339,8 +339,7 @@ class RecordTests(unittest.TestCase):
         )
         data = {"draft": self.view()["draft"]["id"], "reviewed": True}
         main.DEMO = False
-        self.op("sign", data, 403)
-        self.op("sign", {**data, "confirmation": PASS})
+        self.op("sign", data)
         self.assertEqual(self.doc("Visit")["content"]["assessment"], "Test")
 
     def test_continuity_during_restriction(self):

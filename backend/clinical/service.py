@@ -2,12 +2,11 @@
 
 from uuid import uuid4
 
-from argon2.exceptions import VerifyMismatchError
 from fastapi import HTTPException
 
 from backend.admin.subscription import check_intake, policy
 from backend.auth.portal import grant, portal_actor
-from backend.auth.staff import authenticate, digest, hasher
+from backend.auth.staff import authenticate, digest
 from backend.billing.ledger import bill, close_day, report
 from backend.clinical import dictation, metrics, privacy, progress
 from backend.clinical.records import (
@@ -436,31 +435,15 @@ def write(tx, actor, cmd, now, demo):
 
 def perform(store, cookie, cmd, portal=False, demo=False):
     now = today()
-    verified_hash = None
-    if cmd.action == "sign" and not portal and not demo:
-
-        def credential(get, put):
-            actor = authenticate(get, cookie)
-            check(actor["role"] == DENTIST, "Dentist required.", 403)
-            return get(cookie.partition(".")[0])["password"]
-
-        verified_hash = store.run(credential)
-        try:
-            hasher.verify(verified_hash, cmd.data.pop("confirmation", ""))
-        except (VerifyMismatchError, TypeError):
-            raise HTTPException(403, "Confirm your staff password to sign.")
+    # Clients from the previous release may still send this field. Never fingerprint it.
+    if cmd.action == "sign":
+        cmd.data.pop("confirmation", None)
 
     def run(get, put):
         tx = Batch(get)
         actor = (
             portal_actor(tx, cookie, now) if portal else authenticate(tx.get, cookie)
         )
-        if verified_hash:
-            check(
-                verified_hash == tx.get(cookie.partition(".")[0])["password"],
-                "Sign in again.",
-                403,
-            )
         pid = actor.get("patient", cmd.patient)
         if pid:
             ref(pid)
@@ -498,7 +481,28 @@ def perform(store, cookie, cmd, portal=False, demo=False):
                     "This request was already used.",
                 )
                 return previous["result"]
+            if cmd.action == "sign" and not demo:
+                check(not portal and actor["role"] == DENTIST, "Dentist required.", 403)
+                if cmd.data.get("registration") and not actor.get("registration"):
+                    registration = string(cmd.data["registration"], 80)
+                    require(
+                        any(c.isdigit() for c in registration)
+                        and registration.isprintable(),
+                        "Enter your dental council registration number.",
+                    )
+                    staff_key = cookie.partition(".")[0]
+                    account = tx.get(staff_key)
+                    actor["registration"] = registration
+                    tx.put(staff_key, dict(account, registration=registration))
+                    roster = tx.get("org-staff", {})
+                    for member in roster.values():
+                        if member["id"] == actor["id"]:
+                            member["registration"] = registration
+                            tx.put("org-staff", roster)
+                            break
             result = write(tx, actor, cmd, now, demo)
+            if cmd.action == "sign" and actor.get("registration"):
+                result["registration"] = actor["registration"]
             audit(
                 tx,
                 actor,

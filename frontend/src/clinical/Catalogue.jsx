@@ -1,12 +1,14 @@
 import { Templates } from "../treatment/Templates";
 import { Protocols } from "./Protocols";
 import { useMemo, useState } from "react";
-import { Button, Empty, Field, Tabs } from "../shared/UI";
+import { PrescriptionFields } from "./PrescriptionFields";
+import { Button, Empty, Field, Tabs, Form, Modal } from "../shared/UI";
 import { money } from "../shared/api";
 import { medicineIndex, searchMedicines } from "./search";
 import { variant } from "./medicineFields";
 import { NewItem } from "./NewItem";
 export function Catalogue({ catalog, write, safe, refreshCatalog }) {
+  const [preset, editPreset] = useState(null);
   const [kind, select] = useState("medicines"),
     [q, set] = useState("");
   const index = useMemo(
@@ -119,6 +121,48 @@ export function Catalogue({ catalog, write, safe, refreshCatalog }) {
           );
         }}
       />
+      {preset && (
+        <Modal title="Prescription preset" close={() => editPreset(null)}>
+          <Form
+            label="Save preset"
+            submit={async (values) => {
+              await write("catalogue-change", {
+                kind: "medicines",
+                revision: catalog.version,
+                presetFor: preset.id,
+                preset: values,
+              });
+              editPreset(null);
+            }}
+          >
+            <strong>{variant(preset)}</strong>
+            <small>
+              Future prescriptions in this clinic start with these directions.
+              Leave fields blank to decide at the visit. Never include patient
+              details.
+            </small>
+            <PrescriptionFields
+              medicine={preset}
+              values={catalog.presets?.[preset.id]}
+            />
+            {catalog.presets?.[preset.id] && (
+              <Button
+                onClick={safe(async () => {
+                  await write("catalogue-change", {
+                    kind: "medicines",
+                    revision: catalog.version,
+                    presetFor: preset.id,
+                    preset: {},
+                  });
+                  editPreset(null);
+                })}
+              >
+                Remove preset
+              </Button>
+            )}
+          </Form>
+        </Modal>
+      )}
       <div className="grid cardPair">
         <section className="card stack">
           <h2>
@@ -147,6 +191,11 @@ export function Catalogue({ catalog, write, safe, refreshCatalog }) {
                     ? variant(m)
                     : m.name + " · " + (tests ? m.category : money(m.price))}
                 </strong>
+                {med && (
+                  <Button onClick={() => editPreset(m)}>
+                    {catalog.presets?.[m.id] ? "Edit preset" : "Set preset"}
+                  </Button>
+                )}
                 <Button
                   onClick={safe(
                     () =>
