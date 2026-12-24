@@ -2,7 +2,11 @@
 
 **Mobile-first healthcare software for clinics and hospital outpatient teams, built with React, FastAPI and Cloud Firestore.** AsyncEHR connects the clinic’s electronic health record (EHR) with a patient-controlled personal health record (PHR). The first pilot follows a dental practice from check-in through treatment and follow-up.
 
-[Take the interactive product tour](https://asyncclinic-phones-136071908493.asia-south1.run.app/) · [Try the local demo](#run-the-demo) · [See Groq in action](#groq-voice-and-chart-review) · [Explore the architecture](#architecture) · [Inspect the tests](#verification) · [Read the design notes](system%20design/README.md)
+**[Visit the live AsyncEHR portfolio website ↗](https://asyncclinic-phones-136071908493.asia-south1.run.app/)**
+
+Select **Take a product tour** to follow a fictional patient from booking and check-in through clinical documentation, billing and follow-up. No sign-in is required for the tour.
+
+[Try the local demo](#run-the-demo) · [See Groq in action](#groq-voice-and-chart-review) · [Explore the architecture](#architecture) · [Inspect the tests](#verification) · [Read the design notes](system%20design/README.md)
 
 ![AsyncEHR illustrated demo. Two of five sittings are complete. The patient has paid ₹1,500, with ₹3,500 remaining on the plan and ₹500 currently due.](docs/visit.svg)
 
