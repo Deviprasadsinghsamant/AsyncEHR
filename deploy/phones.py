@@ -243,10 +243,12 @@ def update_public():
                 "services", "update-traffic", PHONE, "--to-revisions=" + latest + "=100"
             )
         ensure(latest != old, "Expected new revision.")
-        for p in ("/", "/care", "/portal", "/admin", "/activate"):
+        for p in ("/", "/desk", "/care", "/portal", "/admin", "/activate"):
             r = requests.get(url + p, timeout=30, allow_redirects=False)
             ensure(
-                r.status_code == 200 and "/static/app.js" in r.text, p + " did not load"
+                r.status_code == 200
+                and ("/static/home.js" if p == "/" else "/static/app.js") in r.text,
+                p + " did not load",
             )
         ensure(
             requests.get(url + "/api/access", timeout=25).json().get("staff_mfa")
@@ -330,7 +332,7 @@ def launch():
     except BaseException:
         access(False)
         raise
-    print("Staff:", url, "Patients:", url + "/portal")
+    print("Homepage:", url, "Staff:", url + "/desk", "Patients:", url + "/portal")
 
 
 if __name__ == "__main__":

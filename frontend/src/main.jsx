@@ -118,7 +118,7 @@ function App() {
   if (page === "/admin") return <Organisation />;
   if (page === "/activate") return <Activate />;
   if (expired) return <Login />;
-  return page === "/" ? <Desk /> : <Workspace />;
+  return page === "/" || page === "/desk" ? <Desk /> : <Workspace />;
 }
 window.addEventListener("pageshow", (e) => {
   if (e.persisted) location.reload();

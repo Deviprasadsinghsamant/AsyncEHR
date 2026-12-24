@@ -134,6 +134,30 @@ class ClinicTest(unittest.TestCase):
         self.run_action("walkin", 422, phone="123", name="X")
         self.assertEqual(phone_number(PATIENT["phone"]), "9000000002")
 
+    def test_public_home_and_staff_shortcuts(self):
+        home = self.client.get("/")
+        self.assertIn("Healthcare software for clinics and hospitals", home.text)
+        self.assertIn("/static/home.js", home.text)
+        self.assertNotIn("/static/app.js", home.text)
+        self.assertNotIn("demo-visit-only", home.text)
+        for page in ("/desk", "/care", "/portal", "/admin", "/activate"):
+            self.assertIn("/static/app.js", self.client.get(page).text)
+        for asset in (
+            "home.js",
+            "home.css",
+            "consultation.webp",
+            "newsreader-normal.woff2",
+            "newsreader-italic.woff2",
+        ):
+            self.assertEqual(self.client.get("/static/" + asset).status_code, 200)
+        for path in ("/manifest.webmanifest", "/static/manifest.webmanifest"):
+            manifest = self.client.get(path).json()
+            self.assertEqual(manifest["start_url"], "/desk")
+            self.assertEqual(manifest["id"], "/")
+        self.assertEqual(
+            self.client.get("/portal.webmanifest").json()["start_url"], "/portal"
+        )
+
     def test_static(self):
         for path in (
             "/",

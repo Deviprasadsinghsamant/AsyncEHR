@@ -1,7 +1,9 @@
 import { build } from "esbuild";
+import { buildSite } from "./build-site.mjs";
 import { cp, writeFile, readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 await cp("public", "dist", { recursive: true });
+await buildSite();
 const font = "node_modules/@fontsource-variable/dm-sans/";
 await cp(font + "files/dm-sans-latin-wght-normal.woff2", "dist/dm-sans.woff2");
 await cp(font + "LICENSE", "dist/dm-sans-license.txt");

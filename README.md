@@ -1,8 +1,8 @@
 # AsyncEHR
 
-**A mobile-first dental clinic platform built with React, FastAPI and Cloud Firestore.** AsyncEHR connects the clinic’s electronic health record (EHR) with a patient-controlled personal health record (PHR). Reception, dentists and patients see different parts of the same course of treatment.
+**Mobile-first healthcare software for clinics and hospital outpatient teams, built with React, FastAPI and Cloud Firestore.** AsyncEHR connects the clinic’s electronic health record (EHR) with a patient-controlled personal health record (PHR). The first pilot follows a dental practice from check-in through treatment and follow-up.
 
-[Try the local demo](#run-the-demo) · [See Groq in action](#groq-voice-and-chart-review) · [Explore the architecture](#architecture) · [Inspect the tests](#verification) · [Read the design notes](system%20design/README.md)
+[Take the interactive product tour](https://asyncclinic-phones-136071908493.asia-south1.run.app/) · [Try the local demo](#run-the-demo) · [See Groq in action](#groq-voice-and-chart-review) · [Explore the architecture](#architecture) · [Inspect the tests](#verification) · [Read the design notes](system%20design/README.md)
 
 ![AsyncEHR illustrated demo. Two of five sittings are complete. The patient has paid ₹1,500, with ₹3,500 remaining on the plan and ₹500 currently due.](docs/visit.svg)
 
@@ -96,7 +96,7 @@ npm.cmd --prefix frontend run build
 
 | Workspace | Login | Demo password |
 | --- | --- | --- |
-| [Clinic desk](http://127.0.0.1:8766/) and [dentist workspace](http://127.0.0.1:8766/care) | `9000000000` | `demo-visit-only` |
+| [Clinic desk](http://127.0.0.1:8766/desk) and [dentist workspace](http://127.0.0.1:8766/care) | `9000000000` | `demo-visit-only` |
 | [Patient portal](http://127.0.0.1:8766/portal) | `demo-patient` | `demo-visit-only` |
 | [Organisation console](http://127.0.0.1:8766/admin) | `9000000099` | `demo-owner-only` |
 

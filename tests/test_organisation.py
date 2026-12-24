@@ -136,6 +136,12 @@ class Workflows(unittest.TestCase):
         code = result["selected"]
         base = "/c/" + code
         self.assertEqual(owner.get(base + "/care").status_code, 200)
+        self.assertIn("/static/app.js", owner.get(base + "/").text)
+        self.assertIn("/static/app.js", owner.get(base + "/desk").text)
+        manifest = owner.get(base + "/manifest.webmanifest").json()
+        self.assertEqual(manifest["start_url"], base + "/")
+        self.assertEqual(manifest["scope"], base + "/")
+        self.assertEqual(manifest["id"], base + "/")
         self.assertEqual(self.client.get(base + "/api/board").status_code, 401)
         self.assertEqual(
             owner.post(base + "/api/admin", json={"action": "list"}).status_code, 404

@@ -108,7 +108,7 @@ import {deskPages,recordsPages,deskRoute,workspaceRoute,destination} from "../sr
 import {waited} from "../src/desk/queueTime.js";
 for(const name of Object.keys(deskPages)){
  const url=new URL(destination(name),"https://example.com");
- assert.equal(url.pathname,"/");
+ assert.equal(url.pathname,"/desk");
  assert.equal(deskRoute(url.hash),name);
 }
 for(const name of Object.keys(recordsPages)){

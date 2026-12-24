@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, dateText } from "../shared/api";
-import { site } from "../shared/paths";
+import { site, deskPath } from "../shared/paths";
 import { Brand, Button, Field, Form, Modal, Empty } from "../shared/UI";
 import { Avatar } from "../shared/ClinicShell";
 import "./organisation.css";
@@ -112,7 +112,11 @@ function Administration({ data, refresh, leave, changed }) {
             ))}
           </div>
           <div className="row">
-            <a href={url + "/"} target="_blank" rel="noreferrer">
+            <a
+              href={(data.origin || location.origin) + deskPath(clinic.path)}
+              target="_blank"
+              rel="noreferrer"
+            >
               Staff sign-in ↗
             </a>
             <a href={url + "/portal"} target="_blank" rel="noreferrer">

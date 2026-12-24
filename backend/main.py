@@ -74,6 +74,7 @@ async def protect(request: Request, call_next):
                 rest
                 in (
                     "",
+                    "desk",
                     "care",
                     "portal",
                     "activate",
@@ -139,7 +140,8 @@ def access():
 
 @app.get("/")
 def index():
-    return FileResponse(WEB / "index.html")
+    # Existing clinic links at /c/{clinic}/ always open the staff desk.
+    return FileResponse(WEB / ("index.html" if clinic.get() else "home.html"))
 
 
 if ADMIN:
@@ -149,6 +151,7 @@ if ADMIN:
         return FileResponse(WEB / "index.html")
 
 
+@app.get("/desk")
 @app.get("/activate")
 @app.get("/care")
 @app.get("/portal")
@@ -165,9 +168,10 @@ def manifest(request: Request):
     manifest = json.loads((WEB / path.lstrip("/")).read_text(encoding="utf8"))
     base = "/c/" + clinic.get() if clinic.get() else ""
     manifest.update(
-        start_url=base + manifest["start_url"],
+        start_url=base
+        + ("/" if base and path == "/manifest.webmanifest" else manifest["start_url"]),
         scope=base + manifest["scope"],
-        id=base + manifest["start_url"],
+        id=base + manifest.get("id", manifest["start_url"]),
     )
     return JSONResponse(manifest, media_type="application/manifest+json")
 

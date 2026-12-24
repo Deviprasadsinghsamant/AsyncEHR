@@ -19,7 +19,7 @@ $files = & $Gcloud meta list-files-for-upload
 if ($LASTEXITCODE -or !$files) { throw 'Could not check upload manifest.' }
 foreach ($file in $files) {
   $path = $file.Replace('\','/')
-  if ($path -notmatch '^(Dockerfile|\.dockerignore|backend/([a-z_]+/)*[a-z_]+\.py|backend/requirements\.txt|frontend/dist/(app\.(js|css)|dm-sans\.woff2|dm-sans-license\.txt|sw\.js|index\.html|portal\.html|icon\.svg|icon-(192|512)\.png|(portal|manifest)\.webmanifest))$') {
+  if ($path -notmatch '^(Dockerfile|\.dockerignore|backend/([a-z_]+/)*[a-z_]+\.py|backend/requirements\.txt|frontend/dist/((app|home)\.(js|css)|home\.html|consultation\.webp|newsreader-(normal|italic)\.woff2|newsreader-license\.txt|dm-sans\.woff2|dm-sans-license\.txt|sw\.js|index\.html|portal\.html|icon\.svg|icon-(192|512)\.png|(portal|manifest)\.webmanifest))$') {
     throw "Unexpected source file $file"
   }
 }

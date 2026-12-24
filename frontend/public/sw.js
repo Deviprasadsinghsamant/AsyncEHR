@@ -8,7 +8,7 @@ const assets = [
   "/static/icon-512.png",
   "/static/manifest.webmanifest",
   "/static/portal.webmanifest",
-  "/",
+  "/desk",
   "/portal",
   "/care",
 ];

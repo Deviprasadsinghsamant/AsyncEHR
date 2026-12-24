@@ -24,7 +24,7 @@ Use PowerShell in the project root on the authorised computer.
 .\deploy\proxy.ps1
 ```
 
-Leave that terminal running. Open [the clinic](http://localhost:8080), [records](http://localhost:8080/care) or [the portal](http://localhost:8080/portal) using localhost. Stop the proxy with Ctrl+C after use. Never forward this port to another device. The [Cloud Run developer access guide](https://cloud.google.com/run/docs/authenticating/developers) covers Google identity and the local proxy. If the CLI is absent on another operator computer, install the Google Cloud CLI and its `cloud-run-proxy` component. Use `gcloud auth login` and `gcloud auth application-default login` with the authorised project account. Do not check credentials into source control.
+Leave that terminal running. Open [the clinic](http://localhost:8080/desk), [records](http://localhost:8080/care) or [the portal](http://localhost:8080/portal) using localhost. Stop the proxy with Ctrl+C after use. Never forward this port to another device. The [Cloud Run developer access guide](https://cloud.google.com/run/docs/authenticating/developers) covers Google identity and the local proxy. If the CLI is absent on another operator computer, install the Google Cloud CLI and its `cloud-run-proxy` component. Use `gcloud auth login` and `gcloud auth application-default login` with the authorised project account. Do not check credentials into source control.
 
 ## 2. Create the first staff login when ready
 
