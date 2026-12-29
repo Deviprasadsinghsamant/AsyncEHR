@@ -1,12 +1,14 @@
 # AsyncEHR
 
-**Mobile-first healthcare software for clinics and hospital outpatient teams, built with React, FastAPI and Cloud Firestore.** AsyncEHR connects the clinic’s electronic health record (EHR) with a patient-controlled personal health record (PHR). The first pilot follows a dental practice from check-in through treatment and follow-up.
+**Mobile-first electronic health records (EHR) and personal health records (PHR) for multispecialty care.** Built with React, FastAPI and Cloud Firestore, AsyncEHR connects the front desk, clinical teams and patients. A patient can book a doctor, follow their queue position and see released results from the same portal.
 
 **[Visit the live AsyncEHR portfolio website ↗](https://asyncclinic-phones-136071908493.asia-south1.run.app/)**
 
 Select **Take a product tour** to follow a fictional patient from booking and check-in through clinical documentation, billing and follow-up. No sign-in is required for the tour.
 
-[Try the local demo](#run-the-demo) · [See Groq in action](#groq-voice-and-chart-review) · [Explore the architecture](#architecture) · [Inspect the tests](#verification) · [Read the design notes](system%20design/README.md)
+[Explore all eight phases](#eight-phases-of-care) · [Run the demo](#run-the-demo) · [See Groq in action](#groq-voice-and-chart-review) · [Architecture](#architecture) · [Verification](#verification)
+
+> **Project status** · All eight phases are available to explore locally. Phases 1–5 cover clinic setup and outpatient care. Phases 6–8 run only in the fictional SQLite clinic. Live hospital use requires partner validation, operational rehearsals and integration testing.
 
 ![AsyncEHR illustrated demo. Two of five sittings are complete. The patient has paid ₹1,500, with ₹3,500 remaining on the plan and ₹500 currently due.](docs/visit.svg)
 
@@ -18,6 +20,38 @@ Mira has finished two visits in a five-visit restoration plan. The clinic estima
 
 This example comes from the [fictional demo](backend/demo.py). Follow the calculation from the [billing ledger](backend/billing/ledger.py) through the [treatment progress service](backend/clinical/progress.py) to the [shared React view](frontend/src/treatment/Progress.jsx).
 
+## Eight phases of care
+
+The walkthroughs use two fictional clinics to show single-chair care, parallel consultations and hospital operations. Select a phase to see its setup, staff roles and recovery steps.
+
+| Phase and walkthrough | What the team can do | Tests |
+| --- | --- | --- |
+| **[1 · Team and services](ORGANISATION.md#phase-1--team-and-services)** | Configure facilities, departments, rooms, specialties and services. Invite doctors, record credentials, delegate setup by site and schedule duties and leave with conflict checks. | [Directory](tests/test_facilities.py) |
+| **[2 · Parallel outpatient care](ORGANISATION.md#phase-2--parallel-outpatient-care)** | Publish availability by doctor and service. Reserve rooms and shared equipment with setup and cleanup time. Run independent queues, transfer tickets and resume unfinished documentation. | [Scheduling](tests/test_outpatient.py) |
+| **[3 · Waiting room and patient queue](ORGANISATION.md#phase-3--waiting-room-and-patient-queue)** | Print and recall tokens. Pair a room-specific TV with English or Hindi display and optional sound. Patients see their own position and people ahead. Screens hide identities and clear stale data. | [API](tests/test_display.py) · [TV](frontend/tests/display.test.js) |
+| **[4 · Specialty encounters and nursing intake](ORGANISATION.md#phase-4--specialty-encounters-and-nursing-intake)** | Publish versioned general medicine and dental forms. Record vitals, flag readings, escalate concerns and reconcile medicines. Sign prescriptions, refer to a colleague, review return reports and release selected summaries. | [Encounters](tests/test_clinical_phase.py) |
+| **[5 · Diagnostics and billing](ORGANISATION.md#phase-5--diagnostics-and-billing)** | Track specimens and recollection, book scanners, verify reports and reopen review after corrections. Apply versioned tariffs, post charges for performed services, issue invoices, allocate deposits, refund payments and reconcile tills. | [Operations](tests/test_operations.py) |
+| **[6 · Inpatient foundation](ORGANISATION.md#phase-6--inpatient-foundation)** | Manage admission requests, ward census, timed bed holds, accepted transfers, shift handovers and cleaning. Inspect occupancy, rate changes and the cost of each stay. | [Wards](tests/test_wards.py) |
+| **[7 · Inpatient continuity](ORGANISATION.md#phase-7--inpatient-continuity)** | Chart rounds, fluid balance and nursing tasks. Track pharmacy batches, dispensing, dose outcomes, returns and waste. Sign and release discharge summaries, settle charges at departure and assign follow-up for pending results. | [Continuity](tests/test_inpatient_continuity.py) |
+| **[8 · Partner modules](ORGANISATION.md#phase-8--partner-modules)** | Rehearse ten services with separate role grants, activity histories and intake controls. Managers can pause new work in one service while staff finish open cases. | [Integration scenarios](tests/test_expansion.py) |
+
+### Inside the hospital simulation
+
+| Service | What to try with fictional records |
+| --- | --- |
+| **Emergency** | Start with a temporary ID outside the outpatient queue. Record triage, reassessment, handover and disposition, then reconcile an admission or document an unidentified departure. |
+| **Specialty consults** | Select paediatrics, obstetrics and gynaecology, orthopaedics, ophthalmology, ENT, dermatology, cardiology or mental health. Keep private findings separate from the signed patient summary. |
+| **Referral network** | Record permission, route a request to a liaison, accept or redirect it, then review the returned report. |
+| **Operating theatre** | Reserve staff and a room, record preparation and time-out, complete the operation, hand over from recovery and confirm cleaning. |
+| **Intensive care** | Allocate a station, record a monitoring plan and review deadline, then complete a step-down handover. |
+| **Maternity** | Track an episode through delivery and postnatal review. Link each newborn entry to a unique band identifier. |
+| **Blood bank** | Trace a unit from quarantine through independent checks, reservation, issue, bedside receipt and final outcome. |
+| **Insurance** | Reserve the payer share of an invoice, record a denial or appeal and reconcile remittances against an open till. |
+| **Device readings** | Stage a simulated monitor message, verify the stay and chart, then file or reject the reading. Duplicate messages are rejected. |
+| **Record exchange** | Record permission, review an incoming summary or prepare an outgoing one, then match its acknowledgement or revoke the exchange. |
+
+Partner responses and payments are recorded locally. The device and exchange adapters use versioned JSON examples. [Review service boundaries and recovery exercises](system%20design/19-partner-modules.md).
+
 ## Inside a clinic day
 
 | Role | What they can do |
@@ -25,9 +59,9 @@ This example comes from the [fictional demo](backend/demo.py). Follow the calcul
 | **Reception** | Register a walk-in with a name and mobile number, resolve ambiguous chart matches, prioritise the queue and reschedule appointments. |
 | **Dentist** | Open the chart with **Start visit**, review history, mark findings on a 32-tooth chart, adapt a treatment template and sign a printable prescription. |
 | **Patient** | Book a published slot, follow shared treatment progress, view released records and upload a report against an open request. Private notes stay separate from the clinic chart. |
-| **Organisation owner** | Create clinic workspaces, manage subscription status, invite dentists and receptionists, and revoke staff access. |
+| **Organisation owner** | Create clinic workspaces, manage subscription status, invite clinical and operational staff, and revoke access. |
 
-The pilot defaults to one chair. [Parallel outpatient care](ORGANISATION.md#phase-2--parallel-outpatient-care) adds provider calendars, room and equipment reservations, independent queues and private encounter drafts. [Phase 4](ORGANISATION.md#phase-4--specialty-encounters-and-nursing-intake) adds scoped nursing intake, versioned general medicine and dental forms, signed prescriptions, clinician referrals and selective patient summaries. [Phase 5](ORGANISATION.md#phase-5--diagnostics-and-billing) connects diagnostic worklists and verified results to performance-based charges, deposits and shift reconciliation. [Phase 6](ORGANISATION.md#phase-6--inpatient-foundation) adds a local inpatient simulation with a mobile ward census, timed bed holds, accepted transfers, shift handovers and occupancy estimates. [Phase 7](ORGANISATION.md#phase-7--inpatient-continuity) connects bedside tasks, rounds, medication administration, stock movements, patient-only discharge documents, result follow-up and settlement in the local simulation. Scheduling uses India Standard Time, contact numbers use Indian mobile formats, and the ledger stores money in integer paise. Subscription controls manage access. Payment collection for software subscriptions is outside the pilot.
+The default clinic uses one chair. The second demo clinic has a dentist and general doctor working in parallel. Scheduling uses India Standard Time, contact numbers use Indian mobile formats, and the ledger stores money in integer paise. Subscription controls manage access. Payment collection for software subscriptions is outside the pilot.
 
 ## Groq voice and chart review
 
@@ -57,10 +91,13 @@ React 19 and FastAPI share one HTTPS origin. FastAPI serves the compiled web app
 ```mermaid
 flowchart LR
     A["Clinic desk"] --> API
-    B["Dentist workspace"] --> API
+    B["Doctor and nursing workspaces"] --> API
     C["Patient portal"] --> API
     D["Owner console"] --> API
-    API["FastAPI on Cloud Run"] --> DB[("Firestore")]
+    E["Queue display"] --> API
+    G["Diagnostics and billing"] --> API
+    API["FastAPI"] -->|Cloud Run deployment| DB[("Firestore")]
+    H["Wards, pharmacy and partner modules"] -->|Local demo only| API
     API -->|Local demo| SQL[("SQLite")]
     API -.->|Audio| STT["Groq Whisper"]
     API -.->|Draft extraction and chart review| AI["Groq GPT-OSS 20B"]
@@ -72,6 +109,9 @@ flowchart LR
 
 | Problem | Implementation | Evidence |
 | --- | --- | --- |
+| Two visits need the same scanner or room | The calendar reserves the patient, practitioner, room and equipment over the required time interval. | [Resource reservations](backend/scheduling/calendar.py) |
+| A waiting-room TV is visible to everyone | A paired device receives a limited queue view. The display clears expired data and supports revocation. | [Display API](backend/api/displays.py) · [Queue visibility](backend/scheduling/visibility.py) |
+| A hospital worklist grows over time | The simulation loads summaries on demand in pages of up to 32 entries. Filtering runs on the current page, and details load when opened. | [Paged indexes](backend/operations/common.py) · [Hospital workspace](frontend/src/expansion/Hospital.jsx) |
 | A chart changes while Groq is processing it | FastAPI checks the dentist session and patient permission before sending and again before returning the result. A changed chart revision invalidates the review. | [Voice API](backend/api/voice.py) · [Draft state](frontend/src/clinical/ChartAssistant.jsx) |
 | Two staff members act on the same queue | Transactions check the current revision. Request IDs distinguish retries from a different command reusing the same ID. | [Queue](backend/scheduling/queue.py) · [Concurrency tests](tests/test_clinic.py) |
 | Typing a medicine name could trigger repeated reads | The browser indexes active catalogue entries in memory. A version check avoids resending an unchanged catalogue. | [Search](frontend/src/clinical/search.js) · [Catalogue API](backend/clinical/service.py) |
@@ -115,11 +155,20 @@ npm.cmd --prefix frontend run build
 | [Patient portal](http://127.0.0.1:8766/portal) | `demo-patient` | `demo-visit-only` |
 | [Organisation console](http://127.0.0.1:8766/admin) | `9000000099` | `demo-owner-only` |
 
-### Three-minute walkthrough
+### Three-minute walkthrough · Dental clinic
 
 1. **Start with the patient.** Open **Progress** in the patient portal. Compare the next appointment, plan balance and current invoice balance.
 2. **Switch to the dentist.** Search for `9000000119` and open **Mira Example**. Compare **Progress** with the patient view, then open **Consultation** and select a tooth.
 3. **Visit reception.** Open **Queue** and resume the active visit. Return the patient to the queue to free the chair, then choose **Start visit** on another fictional patient.
+
+### Follow one patient across teams · Two-room clinic
+
+Use separate browser profiles for reception, the doctor and the patient. Use the **two-room** links in the account table above.
+
+1. **Check in.** At reception, add Mira Example (`9000000119`) to **General consultation** and print the token. Open **My queue** in the patient portal. Optionally [pair a TV](ORGANISATION.md#pair-a-tv) to compare the public and personal views.
+2. **Start the visit.** Sign in as the general doctor, choose **Start visit**, then order a fictional lab test or scan under **Tests → Facility services**. Review and sign the visit.
+3. **Follow the order.** Use the [diagnostics walkthrough](ORGANISATION.md#phase-5--diagnostics-and-billing) to move the order through performance, verification and clinician review. Release the report, then check the portal and the pending charge in Billing.
+4. **Explore hospital care.** Try [a ward admission](ORGANISATION.md#phase-6--inpatient-foundation) or open **Hospital services → Emergency → Rapid intake**. Check that the emergency arrival stays off the routine queue.
 
 Demo changes persist in `data/demo.sqlite3`. Stop the server with `Ctrl+C`. The separate `Start-Clinic.ps1` launcher connects to live Firestore and is for authorised operators only.
 
@@ -133,7 +182,9 @@ npm.cmd --prefix frontend test
 .\.venv\Scripts\python.exe -m ruff check backend tests deploy --select F,I
 ```
 
-The [API suites](tests) cover conflicting bookings, duplicate requests, clinic boundaries, report permissions, billing corrections, signed documents and session revocation. To run the same workflows against disposable Firestore storage, install Java and the Firebase Firestore emulator JAR, then run `.\.venv\Scripts\python.exe -m tests.emulator_tests`.
+The [API suites](tests) cover conflicting bookings, duplicate requests, clinic boundaries, report permissions, billing corrections, signed documents and session revocation. Each [phase](#eight-phases-of-care) links to its focused tests. For example, run `.\.venv\Scripts\python.exe -m unittest -q tests.test_expansion` for the four Phase 8 integration scenarios.
+
+For the [selected Firestore emulator suites](tests/emulator_tests.py), install Java and the Firebase Firestore emulator JAR, then run `.\.venv\Scripts\python.exe -m tests.emulator_tests`. The local hospital simulations use SQLite. Their results do not establish Firestore performance or concurrency under hospital workloads.
 
 ## Project guide
 
@@ -141,6 +192,8 @@ The [API suites](tests) cover conflicting bookings, duplicate requests, clinic b
 | --- | --- |
 | Product and decisions | [System design](system%20design/README.md) · [Clinical walkthrough](WORKFLOWS.md) · [Clinic onboarding](ORGANISATION.md) |
 | Multispecialty pilot | [Multispecialty and hospital review](system%20design/13-hospital-review.md) · [Implementation roadmap](system%20design/18-implementation-plan.md) |
+| Care workflows | [Scheduling](backend/scheduling) · [Diagnostics](backend/operations) · [Billing](backend/billing) · [Inpatient care](backend/wards) · [Partner services](backend/expansion) |
+| Staff interfaces | [Waiting-room display](frontend/src/display) · [Diagnostics and finance](frontend/src/operations) · [Wards and pharmacy](frontend/src/wards) · [Hospital services](frontend/src/expansion) |
 | Web application | [React entry](frontend/src/main.jsx) · [Desk](frontend/src/desk) · [Clinical workspace](frontend/src/clinical) · [Patient portal](frontend/src/portal) · [Shared components](frontend/src/shared) |
 | Backend | [FastAPI routes](backend/api) · [Authentication](backend/auth) · [Storage](backend/infrastructure/storage.py) · [Report requests](backend/documents) · [Reminders](backend/notifications) |
 | Deployment | [Cloud Run](DEPLOYMENT.md) · [Phone access](PHONE-ACCESS.md) · [Recovery](OPERATIONS.md) · [Release scripts](deploy) |
