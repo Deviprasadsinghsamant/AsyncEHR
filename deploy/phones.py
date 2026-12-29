@@ -243,11 +243,23 @@ def update_public():
                 "services", "update-traffic", PHONE, "--to-revisions=" + latest + "=100"
             )
         ensure(latest != old, "Expected new revision.")
-        for p in ("/", "/desk", "/care", "/portal", "/admin", "/activate"):
+        for p in (
+            "/",
+            "/desk",
+            "/desk/settings",
+            "/care",
+            "/portal",
+            "/display",
+            "/nursing",
+            "/diagnostics",
+            "/billing",
+            "/admin",
+            "/activate",
+        ):
             r = requests.get(url + p, timeout=30, allow_redirects=False)
             ensure(
                 r.status_code == 200
-                and ("/static/home.js" if p == "/" else "/static/app.js") in r.text,
+                and ("/static/home.js" if p == "/" else "/static/display.js" if p=="/display" else "/static/app.js") in r.text,
                 p + " did not load",
             )
         ensure(

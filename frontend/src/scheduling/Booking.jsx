@@ -1,13 +1,17 @@
 import { useEffect, useState, useRef } from "react";
+import { Duty, SlotFilters } from "./Duty";
 import { act, dateText, portal, clock } from "../shared/api";
 import { Button, Field, Form, Empty } from "../shared/UI";
 
 export function Booking({ today, staff, write }) {
-  const [day, date] = useState(today),
+  const [filters, filter] = useState({}),
+    [day, date] = useState(today),
     [schedule, set] = useState(),
     [error, fail] = useState(""),
     [busy, lock] = useState(false),
     [message, note] = useState("");
+  const matches = (x) =>
+    Object.entries(filters).every(([k, v]) => !v || x[k] === v);
   const seq = useRef(0);
   async function load() {
     const stamp = ++seq.current;
@@ -34,7 +38,12 @@ export function Booking({ today, staff, write }) {
     note("");
     try {
       if (portal) {
-        await write("reserve", { day, ...data });
+        await write("reserve", {
+          day,
+          ...data,
+          revision: schedule.revision,
+          directoryRevision: schedule.directoryRevision,
+        });
         note(
           "Booked with " +
             data.dentist +
@@ -45,7 +54,12 @@ export function Booking({ today, staff, write }) {
             " IST.",
         );
       } else {
-        await act("publish", { ...data, day, revision: schedule.revision });
+        await act("publish", {
+          ...data,
+          day,
+          directoryRevision: schedule.directoryRevision,
+          revision: schedule.revision,
+        });
         note(
           data.withdraw
             ? "Time withdrawn. Any existing booking is unchanged."
@@ -81,7 +95,10 @@ export function Booking({ today, staff, write }) {
         min={today}
         disabled={busy}
         value={day}
-        onChange={(e) => date(e.target.value)}
+        onChange={(e) => {
+          filter({});
+          date(e.target.value);
+        }}
       />
       {message && (
         <p className="notice" role="status">
@@ -100,22 +117,31 @@ export function Booking({ today, staff, write }) {
               label="Publish times"
               submit={(d) => save({ ...d, duration: +d.duration })}
             >
-              <Field
-                name="dentist"
-                label="Dentist name shown to patients"
-                defaultValue={staff.role === "Dentist" ? staff.name : ""}
-                maxLength={80}
-              />
+              {schedule.multi ? (
+                <Duty
+                  lanes={schedule.lanes}
+                  revision={schedule.directoryRevision}
+                />
+              ) : (
+                <Field
+                  name="dentist"
+                  label="Dentist name shown to patients"
+                  defaultValue={staff.role === "Dentist" ? staff.name : ""}
+                  maxLength={80}
+                />
+              )}
               <div className="grid">
                 <Field name="time" label="First slot" type="time" step="900" />
                 <Field name="end" label="Block ends" type="time" step="900" />
               </div>
-              <Field
-                name="duration"
-                label="Visit length (minutes)"
-                options={[15, 30, 45, 60, 90]}
-                defaultValue={30}
-              />
+              {!schedule.multi && (
+                <Field
+                  name="duration"
+                  label="Visit length (minutes)"
+                  options={[15, 30, 45, 60, 90]}
+                  defaultValue={30}
+                />
+              )}
               <small>
                 Publish each working block separately. Only open times can be
                 booked online. Moving or cancelling a visit may reopen its
@@ -123,41 +149,65 @@ export function Booking({ today, staff, write }) {
               </small>
             </Form>
           )}
-          {(portal ? schedule.slots : schedule.published).map((x) => (
-            <article className="line" key={x.time}>
-              <div className="grow">
-                <strong>{x.dentist}</strong>
-                <small>
-                  {clock(x.time)} · {x.duration} min{" "}
-                  {!portal &&
-                    !schedule.slots.some((s) => s.time === x.time) &&
-                    " · Occupied or past"}
-                </small>
-              </div>
-              <Button
-                primary={portal}
-                disabled={busy}
-                onClick={() => {
-                  if (portal) {
-                    if (
-                      confirm(
-                        "Book " +
-                          x.dentist +
-                          " on " +
-                          dateText(day) +
-                          " at " +
-                          clock(x.time) +
-                          " IST?",
-                      )
-                    )
-                      save(x);
-                  } else save({ withdraw: x.time });
-                }}
-              >
-                {portal ? "Book" : "Withdraw"}
+          {portal && schedule.multi && schedule.slots.length > 0 && (
+            <SlotFilters
+              slots={schedule.slots}
+              filters={filters}
+              change={filter}
+            />
+          )}
+          {portal &&
+            schedule.slots.length > 0 &&
+            !schedule.slots.some(matches) && (
+              <Button onClick={() => filter({})}>
+                No matching appointments · Reset filters
               </Button>
-            </article>
-          ))}
+            )}
+          {(portal ? schedule.slots.filter(matches) : schedule.published).map(
+            (x) => (
+              <article className="line" key={x.id || x.time}>
+                <div className="grow">
+                  <strong>{x.dentist}</strong>
+                  {schedule.multi && (
+                    <small>
+                      {x.serviceName} · {x.facilityName} · {x.roomName}
+                      {x.invalid && " · Changed duty, withdraw this slot"}
+                    </small>
+                  )}
+                  <small>
+                    {clock(x.time)} · {x.duration} min{" "}
+                    {!portal &&
+                      !schedule.slots.some((s) =>
+                        schedule.multi ? s.id === x.id : s.time === x.time,
+                      ) &&
+                      " · Occupied or past"}
+                  </small>
+                </div>
+                <Button
+                  primary={portal}
+                  disabled={busy}
+                  onClick={() => {
+                    if (portal) {
+                      if (
+                        confirm(
+                          "Book " +
+                            x.dentist +
+                            " on " +
+                            dateText(day) +
+                            " at " +
+                            clock(x.time) +
+                            " IST?",
+                        )
+                      )
+                        save(x);
+                    } else save({ withdraw: x.id || x.time });
+                  }}
+                >
+                  {portal ? "Book" : "Withdraw"}
+                </Button>
+              </article>
+            ),
+          )}
           {!(portal ? schedule.slots : schedule.published).length && (
             <Empty>
               {portal

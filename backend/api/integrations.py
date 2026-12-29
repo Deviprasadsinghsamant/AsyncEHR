@@ -54,7 +54,7 @@ def integrations(store, staff_cookie, patient_cookie):
             actor = (
                 portal_actor(tx, cookie, now)
                 if portal
-                else authenticate(tx.get, cookie)
+                else authenticate(tx.get, cookie, directory=True)
             )
             reminders.bind(tx, actor, cookie, data, now)
             tx.flush(put)

@@ -4,6 +4,26 @@ import { cp, writeFile, readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 await cp("public", "dist", { recursive: true });
 await buildSite();
+await build({
+  entryPoints: ["src/display/main.jsx"],
+  bundle: true,
+  external: ["/static/*"],
+  minify: true,
+  jsx: "automatic",
+  target: "es2022",
+  outfile: "dist/display.js",
+  define: { "process.env.NODE_ENV": '"production"' },
+});
+const tv = createHash("sha256")
+  .update(await readFile("dist/display.js"))
+  .update(await readFile("dist/display.css"))
+  .digest("hex")
+  .slice(0, 14);
+await writeFile(
+  "dist/display.html",
+  `<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Waiting room · AsyncClinic</title><link rel="icon" href="/static/icon.svg"><link rel="stylesheet" href="/static/display.css?v=${tv}"></head><body><div id="root"></div><script type="module" src="/static/display.js?v=${tv}"></script></body></html>`,
+);
 const font = "node_modules/@fontsource-variable/dm-sans/";
 await cp(font + "files/dm-sans-latin-wght-normal.woff2", "dist/dm-sans.woff2");
 await cp(font + "LICENSE", "dist/dm-sans-license.txt");

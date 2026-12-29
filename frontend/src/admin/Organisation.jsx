@@ -1,3 +1,10 @@
+const operationalRoles = [
+  "Lab operator",
+  "Imaging operator",
+  "Result verifier",
+  "Cashier",
+  "Finance supervisor",
+];
 import { useEffect, useState } from "react";
 import { api, dateText } from "../shared/api";
 import { site, deskPath } from "../shared/paths";
@@ -10,13 +17,17 @@ const title = {
   create: "New clinic",
   update: "Subscription settings",
   invite: "Invite staff",
-  prescriber: "Dentist registration",
+  prescriber: "Clinician registration",
   disable: "Disable account",
   reinvite: "Replace invitation",
+  "directory-access": "Team & services access",
+  "pause-directory": "Pause directory",
+  "resume-directory": "Resume directory",
 };
 
 function Administration({ data, refresh, leave, changed }) {
   const [dialog, setDialog] = useState(null),
+    [role, setRole] = useState("Doctor"),
     [query, search] = useState(""),
     [error, fail] = useState("");
   const { team, clinics, selected } = data;
@@ -24,7 +35,14 @@ function Administration({ data, refresh, leave, changed }) {
   const url = (data.origin || location.origin) + clinic.path;
   const action = dialog?.action;
   const member = dialog?.member;
-  const open = (action, member) => setDialog({ action, member });
+  const open = (action, member) => {
+    setRole("Doctor");
+    setDialog({ action, member });
+  };
+  const scopes = [
+    { value: "*", label: "All facilities in this clinic" },
+    ...(data.facilities || []).map((f) => ({ value: f.id, label: f.name })),
+  ];
   const selectedSettings = action === "update";
   async function choose(id) {
     fail("");
@@ -119,9 +137,25 @@ function Administration({ data, refresh, leave, changed }) {
             >
               Staff sign-in ↗
             </a>
+            <a href={url + "/desk/settings"} target="_blank" rel="noreferrer">
+              Team &amp; services ↗
+            </a>
             <a href={url + "/portal"} target="_blank" rel="noreferrer">
               Patient portal ↗
             </a>
+            {data.directoryRevision > 0 && (
+              <Button
+                onClick={() =>
+                  open(
+                    data.directoryPaused
+                      ? "resume-directory"
+                      : "pause-directory",
+                  )
+                }
+              >
+                {data.directoryPaused ? "Resume directory" : "Pause directory"}
+              </Button>
+            )}
           </div>
           <header className="row">
             <h2>Clinic team</h2>
@@ -130,7 +164,10 @@ function Administration({ data, refresh, leave, changed }) {
             </Button>
           </header>
           {!team.length && (
-            <Empty>Invite a dentist or receptionist to get started.</Empty>
+            <Empty>
+              Invite your team, including a facility administrator, to get
+              started.
+            </Empty>
           )}
           {team.map((m) => (
             <article key={m.id} className="orgMember">
@@ -141,6 +178,13 @@ function Administration({ data, refresh, leave, changed }) {
                   {m.role} · +91 {m.phone}
                 </small>
                 {m.registration && <small>Registration {m.registration}</small>}
+                {m.directoryScope && (
+                  <small>
+                    Manages ·{" "}
+                    {scopes.find((s) => s.value === m.directoryScope)?.label ||
+                      "Inactive facility"}
+                  </small>
+                )}
               </div>
               <b>
                 {m.enabled
@@ -152,7 +196,12 @@ function Administration({ data, refresh, leave, changed }) {
                       : "Disabled"}
               </b>
               <div className="row">
-                {m.role === "Dentist" && (
+                {m.role !== "Nurse" && !operationalRoles.includes(m.role) && (
+                  <Button onClick={() => open("directory-access", m)}>
+                    Setup access
+                  </Button>
+                )}
+                {["Doctor", "Dentist"].includes(m.role) && (
                   <Button onClick={() => open("prescriber", m)}>
                     Registration
                   </Button>
@@ -235,6 +284,8 @@ function Administration({ data, refresh, leave, changed }) {
                   id: member?.id,
                   action,
                   clinic: selected,
+                  previous: member?.directoryScope || "",
+                  directoryRevision: data.directoryRevision,
                   revision: selectedSettings ? clinic.revision : 0,
                 });
                 setDialog(
@@ -245,6 +296,14 @@ function Administration({ data, refresh, leave, changed }) {
                 search("");
               }}
             >
+              {(action === "pause-directory" ||
+                action === "resume-directory") && (
+                <p>
+                  {title[action]} for {clinic.name}? This affects Team &amp;
+                  services access only. Saved settings, patient records and live
+                  clinical operations stay unchanged.
+                </p>
+              )}
               {(action === "create" || selectedSettings) && (
                 <>
                   <Field
@@ -290,8 +349,56 @@ function Administration({ data, refresh, leave, changed }) {
                   <Field
                     label="Role"
                     name="role"
-                    options={["Dentist", "Reception"]}
+                    options={[
+                      "Doctor",
+                      "Nurse",
+                      ...operationalRoles,
+                      "Facility admin",
+                      "Dentist",
+                      "Reception",
+                    ]}
+                    value={role}
+                    onChange={(e) => setRole(e.target.value)}
                   />
+                  <small>
+                    {operationalRoles.includes(role)
+                      ? "Assign a facility and coverage end date in Team & services after activation."
+                      : role === "Nurse"
+                        ? "Assigned intake and observations only. Set duty coverage in Team & services."
+                        : role === "Doctor"
+                          ? "Assigned outpatient care. Medical registration is required for general medicine signing."
+                          : role === "Facility admin"
+                            ? "Manages setup only, without patient chart access."
+                            : role === "Dentist"
+                              ? "Existing dental workspace with clinical access."
+                              : "Existing reception desk access."}
+                  </small>
+                </>
+              )}
+              {(action === "directory-access" ||
+                (action === "invite" && role === "Facility admin")) && (
+                <>
+                  <Field
+                    label="Manage team and services"
+                    name="directoryScope"
+                    options={
+                      action === "invite"
+                        ? scopes
+                        : [
+                            { value: "", label: "No setup permissions" },
+                            ...scopes,
+                          ]
+                    }
+                    defaultValue={
+                      member?.directoryScope || (action === "invite" ? "*" : "")
+                    }
+                    optional
+                  />
+                  <small>
+                    All facilities allows initial setup, adding sites, inviting
+                    doctors and editing specialties. This does not grant chart
+                    access.
+                  </small>
                 </>
               )}
               {member && (
@@ -311,12 +418,16 @@ function Administration({ data, refresh, leave, changed }) {
               {action === "prescriber" && (
                 <>
                   <p>
-                    This number appears on prescriptions. A dentist can enter it
-                    on first use. Disable the account to end access.
+                    This number appears on prescriptions. Doctors need it before
+                    signing. Dentists can enter it on first use.
                   </p>
                   <Field
                     name="registration"
-                    label="Dental council registration number"
+                    label={
+                      member.role === "Dentist"
+                        ? "Dental council registration number"
+                        : "Medical registration number"
+                    }
                     optional
                     maxLength={80}
                     defaultValue={member.registration || ""}

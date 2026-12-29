@@ -12,6 +12,7 @@ from fastapi import APIRouter, Request, Response
 from backend.admin.enrollment import owner_mobile, rotate
 from backend.admin.subscription import PLANS, policy
 from backend.auth.guard import external
+from backend.auth.permissions import STAFF_ROLES, workspace
 from backend.auth.staff import (
     authenticate,
     digest,
@@ -21,6 +22,7 @@ from backend.auth.staff import (
     staff_key,
 )
 from backend.clinical.records import Batch, as_date, require, string
+from backend.facilities.directory import DIRECTORY_KEY
 from backend.infrastructure.tenants import DIRECTORY, OWNERS, default_id, key, scope
 from backend.scheduling.queue import check, empty_live, phone_number, today
 
@@ -31,9 +33,41 @@ ROSTER = "org-staff"
 def summary(user):
     return {
         k: user[k]
-        for k in ("id", "name", "role", "enabled", "registration", "expires")
+        for k in (
+            "id",
+            "name",
+            "role",
+            "enabled",
+            "registration",
+            "expires",
+            "directoryScope",
+        )
         if k in user
     }
+
+
+def stage_invitation(user):
+    token = secrets.token_urlsafe(24)
+    user.update(
+        enabled=False,
+        sessions={},
+        mfa_sessions=[],
+        invite=digest(token),
+        expires=int(time.time()) + 86400,
+        seed=pyotp.random_base32(),
+    )
+    return token
+
+
+def staff_account(name, role):
+    require(role in STAFF_ROLES, "Choose a staff role.")
+    return dict(
+        id=uuid4().hex,
+        name=string(name, 80),
+        role=role,
+        password=placeholder,
+        failures=[],
+    )
 
 
 def dashboard(tx, code):
@@ -47,7 +81,15 @@ def dashboard(tx, code):
             dict(details, id=item, path="" if item == default_id() else "/c/" + item)
         )
     roster = tx.get(key(code, ROSTER), {})
+    directory = tx.get(key(code, DIRECTORY_KEY), {})
     return dict(
+        directoryRevision=directory.get("revision", 0),
+        directoryPaused=directory.get("paused", False),
+        facilities=[
+            dict(id=r["id"], name=r["name"])
+            for r in directory.get("items", {}).values()
+            if r["kind"] == "facility" and r["active"]
+        ],
         origin=os.getenv(
             "CLINIC_PUBLIC_URL",
             "https://asyncclinic-phones-136071908493.asia-south1.run.app"
@@ -110,42 +152,56 @@ def manage(tx, actor, data):
                 at=now.isoformat(),
             ),
         )
-    elif action in ("invite", "disable", "reinvite", "prescriber"):
+    elif action in ("pause-directory", "resume-directory"):
+        plan = tx.get(key(code, DIRECTORY_KEY))
+        check(
+            plan and plan["revision"] == data.get("directoryRevision"),
+            "Refresh this clinic before changing directory access.",
+        )
+        plan.update(paused=action == "pause-directory", revision=plan["revision"] + 1)
+        tx.put(key(code, DIRECTORY_KEY), plan)
+    elif action in ("invite", "disable", "reinvite", "prescriber", "directory-access"):
         mobile = phone_number(string(data.get("phone"), 24))
         roster = tx.get(key(code, ROSTER), {})
         user_key = key(code, staff_key(mobile))
         user = tx.get(user_key)
         if action == "invite":
             check(not user, "Staff account already exists.")
-            role = data.get("role")
-            require(
-                role in ("Dentist", "Reception"), "Choose a clinical or reception role."
-            )
-            user = dict(
-                id=uuid4().hex,
-                name=string(data.get("name"), 80),
-                role=role,
-                password=placeholder,
-                failures=[],
-            )
+            user = staff_account(data.get("name"), data.get("role"))
         else:
             check(user and user["id"] == data.get("id"), "Refresh this staff member.")
         target = user["id"]
+        if action == "directory-access" or (
+            action == "invite" and user["role"] == "Facility admin"
+        ):
+            check(
+                not workspace(user["role"]),
+                "Assign workspace coverage from Team & services.",
+                403,
+            )
+            grant = data.get("directoryScope", "*" if action == "invite" else "")
+            if grant not in ("", "*"):
+                require(isinstance(grant, str), "Choose a facility.")
+                site = tx.get(key(code, DIRECTORY_KEY), {}).get("items", {}).get(grant)
+                check(
+                    site and site["kind"] == "facility" and site["active"],
+                    "Choose an active facility.",
+                )
+            if action == "directory-access":
+                check(
+                    user.get("directoryScope", "") == data.get("previous", ""),
+                    "Access changed. Refresh the team.",
+                )
+            user["directoryScope"] = grant
         if action == "prescriber":
-            require(user["role"] == "Dentist", "Select a dentist.")
+            require(user["role"] in ("Doctor", "Dentist"), "Select a clinician.")
             user["registration"] = string(data.get("registration", ""), 80, True)
-        else:
+        elif action != "directory-access":
             user.update(enabled=False, sessions={}, mfa_sessions=[])
             for field in ("invite", "expires", "seed", "totp", "last_totp"):
                 user.pop(field, None)
             if action != "disable":
-                token = secrets.token_urlsafe(24)
-                user.update(
-                    invite=digest(token),
-                    expires=int(time.time()) + 86400,
-                    seed=pyotp.random_base32(),
-                )
-                result["invite"] = token
+                result["invite"] = stage_invitation(user)
         roster[mobile] = summary(user)
         tx.put(user_key, user)
         tx.put(key(code, ROSTER), roster)
@@ -158,6 +214,7 @@ def manage(tx, actor, data):
             action=action,
             clinic=code,
             target=target,
+            scope=user.get("directoryScope", "") if target else "",
             at=now.isoformat(),
         ),
     )
@@ -276,6 +333,7 @@ def routes(root, store, admin_enabled, cloud):
                 lambda k: tx.get(key(OWNERS, k)),
                 request.cookies.get(COOKIE, ""),
                 (lambda k, v: tx.put(key(OWNERS, k), v)) if logout else None,
+                owner=True,
             )
             check(actor["role"] == "Owner", "Administrator required.", 403)
             if logout:

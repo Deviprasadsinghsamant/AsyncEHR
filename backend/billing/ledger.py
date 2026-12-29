@@ -39,6 +39,14 @@ def close_day(tx, d, actor, now):
         not daily.get("close") and d.get("count") == len(daily["entries"]),
         "Ledger changed or already closed. Refresh totals first.",
     )
+    check(
+        not daily.get("openShifts"),
+        "Close all open shifts and approve variances first.",
+    )
+    check(
+        d.get("shiftRevision", 0) == daily.get("shiftRevision", 0),
+        "Refresh shift totals before closing.",
+    )
     opening = integer(d.get("opening"), minimum=0)
     counted = integer(d.get("counted"), minimum=0)
     expected = opening + daily.get("cash", 0)
@@ -101,6 +109,11 @@ def bill(tx, p, action, d, actor, now):
         q.update(accepted=[], billed=[])
         return
     doc = document(tx, p, d.get("id"))
+    check(
+        not doc.get("accountSite"),
+        "Manage this invoice at the assigned billing desk.",
+        403,
+    )
     meta = find(p["timeline"], doc["id"])
     if action in ("accept", "invoice"):
         require(

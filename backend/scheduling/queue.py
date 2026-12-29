@@ -28,8 +28,15 @@ class Command(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     request_id: UUID
     version: int = Field(ge=0)
+    assignment: str = Field(default="", max_length=32)
+    destination: str = Field(default="", max_length=32)
+    directoryRevision: int = Field(default=0, ge=0)
+    bookingRevision: int = Field(default=0, ge=0)
+    reason: str = Field(default="", max_length=200)
     action: Literal[
         "walkin",
+        "transfer",
+        "recall",
         "book",
         "move",
         "cancel",
@@ -178,7 +185,11 @@ TRANSITIONS = {
 def transition(cmd, live, current, origin, now, actor):
     item = find(live["active"], cmd.id)
     if item["status"] == "In consultation" and cmd.action in ("return", "leave"):
-        check(actor["role"] == "Dentist", "Only a dentist can release the chair.", 403)
+        check(
+            actor["role"] in ("Doctor", "Dentist"),
+            "Only a clinician can release a visit.",
+            403,
+        )
     if cmd.action == "escalate":
         check(
             not item.get("urgent") and item["status"] != "In consultation",
@@ -189,14 +200,18 @@ def transition(cmd, live, current, origin, now, actor):
         return item
     if item.get("urgent"):
         if cmd.action in ("acknowledge", "start") and not item.get("acknowledged"):
-            check(actor["role"] == "Dentist", "Only a dentist can acknowledge.", 403)
+            check(
+                actor["role"] in ("Doctor", "Dentist"),
+                "Only a clinician can acknowledge.",
+                403,
+            )
             item.update(acknowledged=now.isoformat(), acknowledgedBy=actor["name"])
             if cmd.action == "acknowledge":
                 return item
         if cmd.action in ("priority", "defer", "leave"):
             check(
-                actor["role"] == "Dentist" and item.get("acknowledged"),
-                "Dentist acknowledgement and review required.",
+                actor["role"] in ("Doctor", "Dentist") and item.get("acknowledged"),
+                "Clinical acknowledgement and review required.",
                 403,
             )
             if cmd.action == "priority" and not cmd.priority:
@@ -231,6 +246,12 @@ def transition(cmd, live, current, origin, now, actor):
 
 def execute(get, put, cmd, actor, now, patient=None):
     live = get("live") or empty_live()
+    check(
+        not live.get("outpatientV2")
+        and cmd.action not in ("transfer", "recall")
+        and not cmd.assignment,
+        "Refresh the outpatient desk.",
+    )
     key = str(cmd.request_id)
     fingerprint = hashlib.sha256(cmd.model_dump_json().encode()).hexdigest()
     previous = get("event-" + key)

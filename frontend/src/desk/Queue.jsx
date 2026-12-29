@@ -1,11 +1,31 @@
 import { useState } from "react";
+import { TokenSlip } from "./TokenSlip";
 import { Avatar } from "../shared/ClinicShell";
 import { DentalArt } from "../shared/DentalArt";
 import { Icon } from "../shared/Icon";
 import { Button, Empty, Modal } from "../shared/UI";
 import { waited } from "./queueTime";
 import { clock, dateText } from "../shared/api";
-export function Queue({ waiting, visit, doctor, command, busy, data }) {
+export function Queue({
+  waiting,
+  visit,
+  doctor,
+  command,
+  busy,
+  data,
+  resume,
+  duty,
+}) {
+  const destinations =
+    data.staff.role === "Reception"
+      ? data.lanes?.filter(
+          (l) =>
+            l.id !== data.lane &&
+            l.state === "Active" &&
+            l.facility === duty?.facility,
+        )
+      : [];
+  busy = busy || data.paused;
   const [selected, select] = useState("");
   const [query, search] = useState("");
   const next = waiting.find((x) => x.status === "Waiting");
@@ -26,7 +46,7 @@ export function Queue({ waiting, visit, doctor, command, busy, data }) {
             Acknowledged by {x.acknowledgedBy} at {clock(x.acknowledged)}.
           </>
         ) : (
-          "Awaiting acknowledgement. Alert the dentist in person now."
+          "Awaiting acknowledgement. Alert the clinician in person now."
         )}
       </div>
     );
@@ -50,23 +70,36 @@ export function Queue({ waiting, visit, doctor, command, busy, data }) {
       </Button>
     );
     const restricted = x.urgent && (!doctor || !x.acknowledged);
+    if (x.status === "Intake")
+      return (
+        <>
+          <TokenSlip ticket={x} />
+          <strong>Awaiting nursing intake</strong>
+          {doctor && <Button href="/nursing">Review vitals</Button>}
+          {doctor && !visit && doIt("start", "Start & bypass intake")}
+          {!x.urgent && doIt("escalate", "Mark urgent")}
+          {!restricted && doIt("leave", "Mark left")}
+        </>
+      );
     if (x.status === "In consultation")
       return doctor ? (
         <>
           {x.patient ? (
-            <Button href={"/care#entry-" + x.id}>Resume visit</Button>
+            <Button onClick={() => resume(x)}>Resume visit</Button>
           ) : (
             doIt("start", "Resume visit")
           )}
+          {data.multi && doIt("recall", "Recall token")}
           {doIt("return", "Return to queue")}
           {doIt("leave", "Mark left")}
           {doIt("finish", "Finish visit", true)}
         </>
       ) : (
-        <small>With dentist</small>
+        <small>With clinician</small>
       );
     return (
       <>
+        {data.multi && <TokenSlip ticket={x} />}
         {!x.urgent && doIt("escalate", "Mark urgent")}
         {x.urgent &&
           !x.acknowledged &&
@@ -95,11 +128,16 @@ export function Queue({ waiting, visit, doctor, command, busy, data }) {
   return (
     <div className="stack queueColumn">
       <section className="chair">
-        <DentalArt />
+        {(!data.multi || duty?.dental) && <DentalArt />}
         <div className="chairInfo">
           <div className="chairStatus">
             <i />
-            {visit?.status || "Chair available"}
+            {visit?.status ||
+              (data.multi
+                ? duty?.state === "Active"
+                  ? "Room available"
+                  : duty?.state || "No session"
+                : "Chair available")}
           </div>
           {visit ? (
             <>
@@ -163,6 +201,8 @@ export function Queue({ waiting, visit, doctor, command, busy, data }) {
               <div>
                 <strong>{x.name}</strong>
                 <small>
+                  {x.day !== data.today && dateText(x.day) + " · "}
+                  {x.position && "Position " + x.position + " · "}
                   {x.visit}
                   {x.status === "Deferred" && x.priority ? " · Deferred" : ""}
                 </small>
@@ -229,6 +269,32 @@ export function Queue({ waiting, visit, doctor, command, busy, data }) {
             </p>
             {escalation(patient)}
             {controls(patient)}
+            {!patient.encounter &&
+              !patient.referralFrom &&
+              !patient.urgent &&
+              destinations?.length > 0 && (
+                <label>
+                  Transfer to another queue
+                  <select
+                    disabled={busy}
+                    value=""
+                    onChange={(e) => {
+                      select("");
+                      command("transfer", {
+                        id: patient.id,
+                        destination: e.target.value,
+                      });
+                    }}
+                  >
+                    <option value="">Select destination</option>
+                    {destinations.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.prefix} · {l.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
           </div>
         </Modal>
       )}

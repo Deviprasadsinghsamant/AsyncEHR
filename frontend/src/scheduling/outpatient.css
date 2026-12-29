@@ -1,0 +1,72 @@
+.dutyField {
+  grid-column: 1/-1;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.lanePicker.card {
+  display: grid;
+  grid-template-columns: 48px minmax(180px, 1fr) minmax(150px, 0.72fr);
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+}
+.lanePicker label,
+.slotFilters label,
+.dutyField label {
+  min-width: 0;
+}
+.lanePicker select,
+.dutyField select,
+.slotFilters select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.laneCode {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  border-radius: 14px;
+  background: #e0f5ef;
+  color: #076b5e;
+  font-weight: 750;
+  font-size: 20px;
+}
+.laneDetails,
+.dutyField small,
+.slotRow small {
+  overflow-wrap: anywhere;
+}
+.laneDetails {
+  display: grid;
+  gap: 5px;
+}
+.lanePicker [role="alert"] {
+  grid-column: 1/-1;
+  color: #a43a18;
+}
+.slotFilters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 12px;
+}
+@media (max-width: 720px) {
+  .lanePicker.card {
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 10px;
+    padding: 14px;
+  }
+  .laneDetails {
+    grid-column: 1/-1;
+    gap: 3px;
+    font-size: 14px;
+  }
+  .laneCode {
+    min-height: 42px;
+    font-size: 17px;
+  }
+  .slotFilters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

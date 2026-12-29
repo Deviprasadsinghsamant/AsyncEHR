@@ -7,21 +7,38 @@ import { deskRoute, destination } from "../shared/navigation";
 import { ClinicShell } from "../shared/ClinicShell";
 import { StatStrip } from "./StatStrip";
 import { Schedule } from "./Schedule";
+import { DutyForDate, LanePicker } from "../scheduling/Duty";
+import { Referrals } from "./Referrals";
+import { EncounterNote } from "./EncounterNote";
+import { TokenSlip } from "./TokenSlip";
 import { Queue } from "./Queue";
 
 export function Desk() {
   const [data, set] = useState(null),
+    [issued, slip] = useState(""),
+    [recalled, announce] = useState(""),
+    [lane, choose] = useState(""),
+    [note, openNote] = useState(""),
     [day, select] = useState(""),
     [tab, show] = useState(deskRoute),
     [form, edit] = useState(null),
     [error, fail] = useState(""),
     [busy, lock] = useState(false);
-  const seq = useRef(0);
+  const catalogue = useRef(null);
+  const seq = useRef(0),
+    pending = useRef(null);
+  function resume(item) {
+    if (data.multi && !item.dental) openNote(item.id);
+    else location.assign(site("/care#entry-" + item.id));
+  }
   async function load(date = "", version = -1) {
     const id = ++seq.current;
     try {
       const result = await api(
-        "board?version=" + version + (date ? "&day=" + date : ""),
+        "board?version=" +
+          version +
+          (date ? "&day=" + date : "") +
+          (lane ? "&lane=" + lane : ""),
       );
       if (id !== seq.current) return;
       if (result.unchanged && result.today !== data?.today) return load(date);
@@ -35,12 +52,12 @@ export function Desk() {
     return () => {
       seq.current++;
     };
-  }, [day]);
+  }, [day, lane]);
   useEffect(() => {
     const poll = () => {
-      if (!document.hidden && !busy && !form) load(day, data?.version);
+      if (!document.hidden && !busy && !form && !note) load(day, data?.version);
     };
-    const timer = setInterval(poll, 30000);
+    const timer = setInterval(poll, data?.multi ? 60000 : 30000);
     const disconnected = () =>
       fail(
         "Offline. The queue may be out of date. Check with the clinic team before calling the next patient.",
@@ -54,21 +71,68 @@ export function Desk() {
       window.removeEventListener("online", poll);
       document.removeEventListener("visibilitychange", poll);
     };
-  }, [day, data, busy, form]);
+  }, [day, data, busy, form, note, lane]);
   async function command(action, values = {}, fromForm = false) {
     if (busy) return;
     lock(true);
     fail("");
     try {
-      const receipt = await api("command", {
-        request_id: uuid(),
+      if (
+        data.multi &&
+        action === "start" &&
+        data.active.some((t) => t.id === values.id && t.status === "Intake")
+      ) {
+        values.reason = prompt(
+          "Reason for bypassing routine nursing intake (up to 200 characters)",
+        )?.trim();
+        if (!values.reason) return;
+      }
+      if (data.multi && ["return", "defer", "transfer"].includes(action)) {
+        const reason = prompt(
+          "Reason for " + action + " (up to 200 characters)",
+        )?.trim();
+        if (!reason) return;
+        values.reason = reason;
+      }
+      const body = {
+        ...(data.multi
+          ? {
+              assignment: data.lane,
+              directoryRevision: data.directoryRevision,
+              bookingRevision:
+                data.appointments.find((a) => a.id === values.id)?.revision ||
+                0,
+            }
+          : {}),
         version: data.version,
         day: data.day,
         action,
         ...values,
+      };
+      if (body.directoryRevision)
+        body.directoryRevision = +body.directoryRevision;
+      if (action === "walkin" && data.multi && body.assignment !== data.lane) {
+        body.version = (
+          await api("v2/duties/" + body.assignment + "/revision")
+        ).version;
+      }
+      const signature = JSON.stringify(body);
+      if (pending.current?.signature !== signature)
+        pending.current = { signature, id: uuid() };
+      const receipt = await api("command", {
+        ...body,
+        request_id: pending.current.id,
       });
+      pending.current = null;
+      slip(
+        ["walkin", "arrive"].includes(action) && data.multi
+          ? receipt.record
+          : "",
+      );
+      announce(action === "recall" ? receipt.token : "");
       if (action === "start") {
-        location.assign(site("/care#entry-" + receipt.record));
+        if (data.multi && !receipt.dental) await load(day);
+        resume({ id: receipt.record, dental: receipt.dental });
         return;
       }
       edit(null);
@@ -76,8 +140,10 @@ export function Desk() {
         action === "walkin" ? "" : values.target || values.day || day;
       if (action === "walkin") navigate("Queue");
       if (action === "book" || action === "move") navigate("Appointments");
+      const changed = values.assignment && values.assignment !== lane;
+      if (changed) choose(values.assignment);
       if (next !== day) select(next);
-      else await load(day);
+      else if (!changed) await load(day);
     } catch (e) {
       if (e.status === 409) await load(day);
       if (fromForm) throw e;
@@ -95,19 +161,23 @@ export function Desk() {
     );
   const { active, closed, appointments, staff, today, clinic, reminders } =
     data;
-  const doctor = staff.role === "Dentist",
+  const duty = data.lanes?.find((l) => l.id === data.lane);
+  const doctor = data.multi
+      ? Boolean(duty && staff.role !== "Reception")
+      : staff.role === "Dentist",
     current = data.day === today;
   const visit = active.find((x) =>
     ["Called", "In consultation"].includes(x.status),
   );
   const waiting = active
     .filter((x) => x !== visit)
-    .sort(
-      (a, b) =>
-        Number(!!b.urgent) - Number(!!a.urgent) ||
-        Number(a.status === "Deferred") - Number(b.status === "Deferred") ||
-        Number(b.priority) - Number(a.priority) ||
-        a.arrived.localeCompare(b.arrived),
+    .sort((a, b) =>
+      data.multi
+        ? 0
+        : Number(!!b.urgent) - Number(!!a.urgent) ||
+          Number(a.status === "Deferred") - Number(b.status === "Deferred") ||
+          Number(b.priority) - Number(a.priority) ||
+          a.arrived.localeCompare(b.arrived),
     );
   const count = appointments.filter((x) => x.status === "Scheduled").length;
   const due = reminders.filter((x) => x <= today).length;
@@ -128,6 +198,17 @@ export function Desk() {
   };
   const walk = form?.type === "walkin",
     move = form?.type === "move";
+  if (note)
+    return (
+      <EncounterNote
+        cache={catalogue}
+        uid={note}
+        close={() => {
+          openNote("");
+          load(day);
+        }}
+      />
+    );
   return (
     <ClinicShell
       staff={staff}
@@ -161,19 +242,89 @@ export function Desk() {
               </span>
             </small>
           </div>
+          {!data.paused && staff.role !== "Doctor" && (
+            <div className="row">
+              <Button icon="calendar" onClick={() => book()}>
+                Book appointment
+              </Button>
+              <Button
+                primary
+                icon="plus"
+                onClick={() => edit({ type: "walkin" })}
+              >
+                Add walk-in
+              </Button>
+            </div>
+          )}
+        </header>
+        {data.multi && (
+          <LanePicker
+            data={data}
+            select={(id) => {
+              fail("");
+              choose(id);
+            }}
+            busy={busy}
+          />
+        )}
+        {data.wards && (
           <div className="row">
-            <Button icon="calendar" onClick={() => book()}>
-              Book appointment
-            </Button>
-            <Button
-              primary
-              icon="plus"
-              onClick={() => edit({ type: "walkin" })}
-            >
-              Add walk-in
+            <Button href="/hospital">Hospital services</Button>
+            <Button href="/wards" icon="clinic">
+              Ward census & admissions
             </Button>
           </div>
-        </header>
+        )}
+        {data.multi && doctor && (
+          <>
+            <div className="row">
+              <Button href="/nursing">Nursing intake</Button>
+              <Button href="/diagnostics">Orders & results</Button>
+            </div>
+            <Referrals staff={staff} refresh={() => load(day)} />
+          </>
+        )}
+        {active
+          .filter(
+            (x) => x.id === issued && ["Waiting", "Intake"].includes(x.status),
+          )
+          .map((x) => (
+            <div key={x.id} className="notice row" role="status">
+              <strong className="grow">
+                Token {x.token} · {x.roomName}
+              </strong>
+              <TokenSlip ticket={x} />
+              <Button onClick={() => slip("")}>Done</Button>
+            </div>
+          ))}
+        {recalled && visit?.token === recalled && (
+          <div className="notice" role="status">
+            Recall requested for {recalled}. Paired screens update on the next
+            refresh.
+          </div>
+        )}
+        {data.unfinished?.length > 0 && tab === "Overview" && (
+          <details className="card">
+            <summary>
+              Unfinished documentation · {data.unfinished.length}
+            </summary>
+            {data.unfinished.map((x) => (
+              <article key={x.id} className="line">
+                <div className="grow">
+                  <strong>{x.name}</strong>
+                  <small>
+                    {x.day} · {x.serviceName}
+                  </small>
+                </div>
+                {x.dental ? (
+                  <Button href={"/care#draft-" + x.id}>Continue</Button>
+                ) : (
+                  <Button onClick={() => resume(x)}>Continue</Button>
+                )}
+              </article>
+            ))}
+          </details>
+        )}
         {error && (
           <div role="alert" className="error">
             {error}{" "}
@@ -201,7 +352,9 @@ export function Desk() {
           </div>
         )}
         {tab === "Overview" && current && (
-          <StatStrip {...{ waiting, closed, count, net: data.net }} />
+          <StatStrip
+            {...{ waiting, closed, count, net: data.net, multi: data.multi }}
+          />
         )}
         {due > 0 && tab === "Overview" && (
           <a className="notice" href={site("/care#inbox")}>
@@ -210,12 +363,17 @@ export function Desk() {
         )}
         <div className={tab === "Overview" ? "deskColumns" : "stack"}>
           {["Overview", "Queue"].includes(tab) && current && (
-            <Queue {...{ waiting, visit, doctor, command, busy, data }} />
+            <Queue
+              key={data.lane}
+              {...{ waiting, visit, doctor, command, busy, data, resume, duty }}
+            />
           )}
           {["Overview", "Appointments"].includes(tab) && (
             <Schedule
               {...{ appointments, day: data.day, today, book, busy, command }}
               compact={tab === "Overview"}
+              multi={data.multi}
+              readOnly={staff.role === "Doctor" || data.paused}
               pick={(d) => {
                 switchTo("Appointments");
                 select(d === today ? "" : d);
@@ -231,7 +389,18 @@ export function Desk() {
                   <b>{x.token}</b>
                   <del className="grow">{x.name}</del>
                   {x.status} · {clock(x.ended)}
-                  {x.patient && (
+                  {data.wards &&
+                    x.encounter &&
+                    (staff.role === "Reception" ||
+                      x.providerId === staff.id) && (
+                      <Button href={"/wards#visit-" + x.encounter}>
+                        Request admission
+                      </Button>
+                    )}
+                  {x.encounter && x.providerId === staff.id && !x.dental && (
+                    <Button onClick={() => resume(x)}>Visit record</Button>
+                  )}
+                  {x.patient && staff.role !== "Doctor" && (
                     <Button href={"/care#record-" + x.patient}>Chart</Button>
                   )}
                 </article>
@@ -240,12 +409,14 @@ export function Desk() {
           )}
         </div>
         <footer>
-          Single chair · India Standard Time{" "}
+          {data.multi ? "Outpatient care" : "Single chair"} · India Standard
+          Time{" "}
           <Button onClick={() => load(day)} icon="refresh">
             Refresh
           </Button>
         </footer>
       </main>
+
       {form && (
         <Modal
           title={
@@ -275,6 +446,13 @@ export function Desk() {
                   : move
                     ? {
                         id: form.item.id,
+                        ...(data.multi
+                          ? {
+                              assignment: d.assignment,
+                              directoryRevision: +d.directoryRevision,
+                              bookingRevision: form.item.revision || 0,
+                            }
+                          : {}),
                         target: d.day,
                         time: d.time,
                         duration: +d.duration,
@@ -291,8 +469,11 @@ export function Desk() {
             {move ? <strong>{form.item.name}</strong> : <Intake />}
             {walk ? (
               <>
+                {data.multi && (
+                  <DutyForDate day={today} preferred={data.lane} walk />
+                )}
                 <Check name="urgent" required={false}>
-                  Urgent case - alert dentist directly
+                  Urgent case · alert clinician directly
                 </Check>
                 <Check name="priority" required={false}>
                   Priority case
@@ -303,6 +484,8 @@ export function Desk() {
                 day={data.day < today ? today : data.day}
                 today={today}
                 item={form.item}
+                multi={data.multi}
+                preferred={data.lane}
               />
             )}
           </Form>

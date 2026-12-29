@@ -27,7 +27,7 @@ This example comes from the [fictional demo](backend/demo.py). Follow the calcul
 | **Patient** | Book a published slot, follow shared treatment progress, view released records and upload a report against an open request. Private notes stay separate from the clinic chart. |
 | **Organisation owner** | Create clinic workspaces, manage subscription status, invite dentists and receptionists, and revoke staff access. |
 
-The pilot supports **one dentist and one chair per clinic**. Scheduling uses India Standard Time, contact numbers use Indian mobile formats, and the ledger stores money in integer paise. Subscription controls manage access. Payment collection for software subscriptions is outside the pilot.
+The pilot defaults to one chair. [Parallel outpatient care](ORGANISATION.md#phase-2--parallel-outpatient-care) adds provider calendars, room and equipment reservations, independent queues and private encounter drafts. [Phase 4](ORGANISATION.md#phase-4--specialty-encounters-and-nursing-intake) adds scoped nursing intake, versioned general medicine and dental forms, signed prescriptions, clinician referrals and selective patient summaries. [Phase 5](ORGANISATION.md#phase-5--diagnostics-and-billing) connects diagnostic worklists and verified results to performance-based charges, deposits and shift reconciliation. [Phase 6](ORGANISATION.md#phase-6--inpatient-foundation) adds a local inpatient simulation with a mobile ward census, timed bed holds, accepted transfers, shift handovers and occupancy estimates. [Phase 7](ORGANISATION.md#phase-7--inpatient-continuity) connects bedside tasks, rounds, medication administration, stock movements, patient-only discharge documents, result follow-up and settlement in the local simulation. Scheduling uses India Standard Time, contact numbers use Indian mobile formats, and the ledger stores money in integer paise. Subscription controls manage access. Payment collection for software subscriptions is outside the pilot.
 
 ## Groq voice and chart review
 
@@ -101,6 +101,17 @@ npm.cmd --prefix frontend run build
 | Workspace | Login | Demo password |
 | --- | --- | --- |
 | [Clinic desk](http://127.0.0.1:8766/desk) and [dentist workspace](http://127.0.0.1:8766/care) | `9000000000` | `demo-visit-only` |
+| [Waiting-room TV](http://127.0.0.1:8766/c/org-000000000002/display) · [Phase 3 walkthrough](ORGANISATION.md#phase-3--waiting-room-and-patient-queue) | Approve the code in [Team & services](http://127.0.0.1:8766/c/org-000000000002/desk/settings) as `9000000000` | `demo-visit-only` on the administrator's device |
+| [Two-room outpatient desk](http://127.0.0.1:8766/c/org-000000000002/desk) · Reception, dentist, general doctor | `9000000001`, `9000000000`, `9000000088` | `demo-visit-only` |
+| [Nursing intake](http://127.0.0.1:8766/c/org-000000000002/nursing) · [Phase 4 walkthrough](ORGANISATION.md#phase-4--specialty-encounters-and-nursing-intake) | `9000000077` | `demo-visit-only` |
+| [Diagnostics](http://127.0.0.1:8766/c/org-000000000002/diagnostics) · Lab, imaging, verification | `9000000061`, `9000000062`, `9000000063` | `demo-visit-only` |
+| [Billing](http://127.0.0.1:8766/c/org-000000000002/billing) · Cashier, supervisor · [Phase 5 walkthrough](ORGANISATION.md#phase-5--diagnostics-and-billing) | `9000000064`, `9000000065` | `demo-visit-only` |
+| [Pharmacy](http://127.0.0.1:8766/c/org-000000000002/pharmacy) · Pharmacist · [Inpatient walkthrough](ORGANISATION.md#phase-7--inpatient-continuity) | `9000000066` | `demo-visit-only` |
+| [Hospital services](http://127.0.0.1:8766/c/org-000000000002/hospital) · Doctor, nurse, manager · [Phase 8 simulation](system%20design/19-partner-modules.md) | `9000000088`, `9000000077`, `9000000000` | `demo-visit-only` |
+| [Ward census](http://127.0.0.1:8766/c/org-000000000002/wards) · Doctor, two nurses · [Phase 6 simulation](ORGANISATION.md#phase-6--inpatient-foundation) | `9000000088`, `9000000077`, `9000000078` | `demo-visit-only` |
+| [Two-room patient booking](http://127.0.0.1:8766/c/org-000000000002/portal) | `demo-patient` | `demo-visit-only` |
+| [Team and services](http://127.0.0.1:8766/desk/settings) · [Phase 1 setup guide](ORGANISATION.md#phase-1--team-and-services) | `9000000000` | `demo-visit-only` |
+| [Second doctor’s assigned duties](http://127.0.0.1:8766/desk/settings) | `9000000088` | `demo-visit-only` |
 | [Patient portal](http://127.0.0.1:8766/portal) | `demo-patient` | `demo-visit-only` |
 | [Organisation console](http://127.0.0.1:8766/admin) | `9000000099` | `demo-owner-only` |
 
@@ -129,6 +140,7 @@ The [API suites](tests) cover conflicting bookings, duplicate requests, clinic b
 | Area | Start here |
 | --- | --- |
 | Product and decisions | [System design](system%20design/README.md) · [Clinical walkthrough](WORKFLOWS.md) · [Clinic onboarding](ORGANISATION.md) |
+| Multispecialty pilot | [Multispecialty and hospital review](system%20design/13-hospital-review.md) · [Implementation roadmap](system%20design/18-implementation-plan.md) |
 | Web application | [React entry](frontend/src/main.jsx) · [Desk](frontend/src/desk) · [Clinical workspace](frontend/src/clinical) · [Patient portal](frontend/src/portal) · [Shared components](frontend/src/shared) |
 | Backend | [FastAPI routes](backend/api) · [Authentication](backend/auth) · [Storage](backend/infrastructure/storage.py) · [Report requests](backend/documents) · [Reminders](backend/notifications) |
 | Deployment | [Cloud Run](DEPLOYMENT.md) · [Phone access](PHONE-ACCESS.md) · [Recovery](OPERATIONS.md) · [Release scripts](deploy) |
@@ -139,6 +151,6 @@ Rebuild with `npm.cmd --prefix frontend run build` after changing React, CSS or 
 
 This repository documents a pilot. Review the [release checklist](DEPLOYMENT.md#before-real-patient-use) before handling real patient data. Keep credentials, patient records and production screenshots out of Git and issue reports.
 
-Groq processing requires a dentist session and recorded patient permission for the selected scope. The server attempts to mask identifiers in text, but recordings and free text can still identify a person. Chart review excludes billing data, private portal notes, images and PDF contents. If the history exceeds 60 clinical documents or the review payload exceeds 40,000 bytes, the app asks for manual review.
+Groq processing requires an authorised clinician session and recorded patient permission for the selected scope. The server attempts to mask identifiers in text, but recordings and free text can still identify a person. Chart review excludes billing data, private portal notes, images and PDF contents. If the history exceeds 60 clinical documents or the review payload exceeds 40,000 bytes, the app asks for manual review.
 
 Production keeps the API key in Google Secret Manager. See [deployment and key rotation](VOICE.md#live-setup) and [usage limits](VOICE.md#usage-and-limits). The [medicine reference set](catalogue/README.md) requires local review before activation.

@@ -8,7 +8,7 @@ from backend.admin.subscription import check_intake, policy
 from backend.auth.portal import grant, portal_actor
 from backend.auth.staff import authenticate, digest
 from backend.billing.ledger import bill, close_day, report
-from backend.clinical import dictation, metrics, privacy, progress
+from backend.clinical import dictation, forms, metrics, privacy, progress, referrals
 from backend.clinical.records import (
     DENTIST,
     FINANCIAL,
@@ -36,6 +36,7 @@ from backend.clinical.records import (
 from backend.clinical.tasks import resolve_task, task
 from backend.documents import reports
 from backend.notifications.reminders import notify
+from backend.scheduling import calendar, encounters
 from backend.scheduling.availability import availability, publish, reserve
 from backend.scheduling.queue import Command, empty_live, execute, today
 
@@ -57,11 +58,28 @@ def audit(tx, actor, action, patient, now, target=""):
 
 
 def visible(item, actor):
+    if item.get("authorOnly") and actor["role"] != "Patient":
+        return item["authorOnly"] == actor["id"]
+    if actor["role"] == "Doctor":
+        return item["kind"] in (
+            "Visit",
+            "Summary",
+            "Discharge",
+            "Referral outcome",
+            "Imported summary",
+            "Prescription",
+            "Image",
+            "Report",
+            "Result",
+            "Addendum",
+        )
     if actor["role"] == DENTIST:
         return True
     if actor["role"] == "Reception":
         return item["kind"] in FINANCIAL
     scope = actor["scope"]
+    if item.get("patientOnly") and scope != "Patient":
+        return False
     return item["released"] and (
         scope in ("Patient", "Family")
         or (scope == "Billing" and item["kind"] in FINANCIAL)
@@ -81,7 +99,11 @@ def patient_view(tx, p, actor):
         result["appointments"] = list(p["appointments"].values())
     if actor["role"] == DENTIST:
         result.update({k: p[k] for k in ("profile", "draft", "findings", "grants")})
-    if actor["role"] == DENTIST:
+    if actor["role"] == "Doctor":
+        result.update(
+            profile=p["profile"], findings=[], progress=progress.view(p, True, today())
+        )
+    if actor["role"] in ("Doctor", DENTIST):
         result["lastTreatment"] = p.get("lastTreatment")
         result["groqAllowed"] = dictation.permitted(p)
         result["groqScope"] = dictation.scope()
@@ -116,7 +138,7 @@ def patient_view(tx, p, actor):
 
 def read(tx, actor, cmd, now):
     d = cmd.data
-    doctor = actor["role"] == DENTIST
+    doctor = actor["role"] in ("Doctor", DENTIST)
     portal = actor["role"] == "Patient"
     action = cmd.action
     if action == "availability":
@@ -130,7 +152,13 @@ def read(tx, actor, cmd, now):
             voice=doctor and dictation.enabled(),
             consultationLayout=live.get("consultationLayout", "steps"),
             today=str(now.date()),
-            active=live["active"],
+            multi=bool(live.get("outpatientV2")),
+            unfinished=list(tx.get("unfinished-" + actor["id"], {}).values())
+            if doctor and live.get("outpatientV2")
+            else [],
+            active=encounters.current(tx, actor)
+            if live.get("outpatientV2")
+            else live["active"],
             clinic=policy(live, now.date())["name"],
             deliveryIssues=tx.get("inbox", {}).get("deliveryIssues", [])
             if doctor
@@ -151,9 +179,20 @@ def read(tx, actor, cmd, now):
     p = tx.get(record_key(pid))
     check(p, "Patient unavailable.", 404)
     if action == "view":
-        return dict(
-            chart=patient_view(tx, p, actor), staff=actor, today=str(now.date())
-        )
+        chart = patient_view(tx, p, actor)
+        if actor.get("scope") == "Patient":
+            from backend.facilities.directory import DIRECTORY_KEY
+
+            chart["queueEnabled"] = bool(
+                tx.get(DIRECTORY_KEY, {}).get("queueVisibility")
+            )
+        if doctor and tx.get("live", {}).get("outpatientV2"):
+            if d.get("entry"):
+                row = encounters.owned(tx, actor, d["entry"], now, pid)
+                forms.attach(tx, row, chart, actor, now)
+            elif (p.get("draft") or {}).get("owner") != actor["id"]:
+                chart["draft"] = None
+        return dict(chart=chart, staff=actor, today=str(now.date()))
     if action == "access" and doctor:
         return tx.get("access-" + pid, {"recent": []})
     if action == "document":
@@ -168,7 +207,7 @@ def read(tx, actor, cmd, now):
 def write(tx, actor, cmd, now, demo):
     d = cmd.data
     action = cmd.action
-    doctor = actor["role"] == DENTIST
+    doctor = actor["role"] in ("Doctor", DENTIST)
     portal = actor["role"] == "Patient"
     if action == "consultation-layout":
         check(doctor, "Dentist access required.", 403)
@@ -210,12 +249,69 @@ def write(tx, actor, cmd, now, demo):
         pid = actor["patient"] if portal else ref(cmd.patient)
         p = tx.get(record_key(pid))
         check(p, "Patient unavailable.", 404)
-        check_revision(p, cmd.version)
+        if not (
+            doctor
+            and action in ("save", "discard")
+            and d.get("entry")
+            and tx.get("live", {}).get("outpatientV2")
+        ):
+            check_revision(p, cmd.version)
     response = {"patient": p["id"]}
+    encounter = None
+    if doctor and action == "plan-quote" and not d.get("entry") and p.get("draft"):
+        check(p["draft"]["owner"] == actor["id"], "Draft unavailable.", 403)
+    if (
+        doctor
+        and action == "plan-quote"
+        and d.get("entry")
+        and tx.get("live", {}).get("outpatientV2")
+    ):
+        row = encounters.owned(tx, actor, d["entry"], now, p["id"])
+        check(row["dental"], "Dental consultation required.", 403)
+        legacy = p.get("draft")
+        p["draft"] = row["draft"]
+        encounter = row
+    if (
+        doctor
+        and action in ("save", "discard", "sign")
+        and tx.get("live", {}).get("outpatientV2")
+    ):
+        check(not tx.get("live").get("pausedCare"), "Outpatient changes paused.")
+        legacy = p.get("draft")
+        if d.get("entry"):
+            encounter = encounters.owned(tx, actor, d["entry"], now, p["id"])
+            check(not encounter.get("signed"), "Visit already signed.", 403)
+            forms.privileged(tx, encounter, actor, now)
+            if action == "save":
+                if d.get("profileResolution") == "reviewed":
+                    check_revision(p, cmd.version)
+                    encounter["profileBase"] = dict(p["profile"])
+                check(
+                    d.get("intakeRevision", 0)
+                    == tx.get("intake-" + encounter["id"], {}).get("revision", 0),
+                    "Intake changed. Refresh observations and review before saving.",
+                )
+            check(
+                encounter["status"] == "In consultation" or encounter["draft"],
+                "Start this visit before documenting.",
+            )
+            p["draft"] = encounter["draft"]
+            if p["draft"] and not p["draft"].get("id"):
+                p["draft"].update(entry=encounter["id"], owner=encounter["owner"])
+            check(
+                d.get("previousDraft") == (p["draft"] or {}).get("id", ""),
+                "Encounter changed. Reload before editing.",
+            )
+        else:
+            check(
+                legacy and legacy["owner"] == actor["id"],
+                "Start a visit from your assigned queue first.",
+            )
     if portal:
         if action == "reserve":
             response["booking"] = reserve(tx, p, cmd, actor, now)
-            notify(tx, "doctor", "incoming", now)
+            if not tx.get("live", {}).get("outpatientV2"):
+                notify(tx, "doctor", "incoming", now)
         elif action == "personal" and actor["scope"] in ("Patient", "Family"):
             key = "personal-" + actor["id"]
             entries = tx.get(key, {"entries": []})
@@ -248,7 +344,16 @@ def write(tx, actor, cmd, now, demo):
             name=p["name"],
             phone=p["phone"],
         )
-        receipt = execute(tx.get, tx.put, booking, actor, now, patient=p["id"])
+        if live.get("outpatientV2"):
+            check(not live.get("pausedCare"), "Outpatient changes paused.")
+            check_intake(live, now.date())
+            booking.assignment = ref(d.get("assignment"))
+            booking.directoryRevision = integer(d.get("directoryRevision"), 1000000000)
+            receipt = {
+                "record": calendar.schedule(tx, booking, actor, now, p["id"])["id"]
+            }
+        else:
+            receipt = execute(tx.get, tx.put, booking, actor, now, patient=p["id"])
         if "sitting" in d:
             check(doctor, "Dentist required.", 403)
             if not d.get("course"):
@@ -261,6 +366,7 @@ def write(tx, actor, cmd, now, demo):
         meta = find(p["timeline"], ref(d.get("id")))
         check(
             visible(meta, actor)
+            and not meta.get("accountSite")
             and meta["kind"]
             in FINANCIAL | {"Summary", "Prescription", "Image", "Addendum"},
             "This record cannot be released.",
@@ -325,7 +431,7 @@ def write(tx, actor, cmd, now, demo):
                 if scope == "chart-v1"
                 else "Groq dictation",
                 decision="Given" if allow else "Withdrawn",
-                evidence="Dentist recorded patient permission"
+                evidence="Clinician recorded patient permission"
                 if allow
                 else "Processing disabled",
             ),
@@ -371,11 +477,13 @@ def write(tx, actor, cmd, now, demo):
             "Draft owned by another clinician.",
         )
         p["draft"] = dict(
-            **clinical_draft(tx, p, d),
+            **clinical_draft(tx, p, d, encounter),
             owner=actor["id"],
             id=uuid4().hex,
             at=now.isoformat(),
         )
+        if encounter:
+            forms.extend(tx, encounter, d, p["draft"], now)
         response.update(
             course=(p["draft"].get("treatment") or {}).get("course"),
             draft=p["draft"]["id"],
@@ -387,7 +495,17 @@ def write(tx, actor, cmd, now, demo):
         p["draft"] = None
     elif action == "sign":
         plan = bool((p.get("draft") or {}).get("treatment"))
+        if encounter:
+            forms.finalise(tx, encounter, p, actor, d, now, demo)
+            referrals.send(tx, encounter, p["draft"], now)
+            previousCount = len(p["timeline"])
         response["documentId"] = sign(tx, p, d, actor, now, demo)
+        if encounter:
+            encounter["documents"] = [
+                m["id"] for m in p["timeline"][: len(p["timeline"]) - previousCount]
+            ]
+            response["documents"] = encounter["documents"]
+            response["orders"] = encounter.get("orders", [])
         metrics.record_activity(tx, now.date(), "signed")
         if plan:
             metrics.record_activity(tx, now.date(), "signedPlans")
@@ -428,12 +546,26 @@ def write(tx, actor, cmd, now, demo):
         response.update(privacy.reinvite(tx, p, d, now))
     else:
         raise HTTPException(403, "Not authorized.")
+    if encounter and action == "plan-quote":
+        p["draft"] = legacy
+    elif encounter:
+        encounter.update(
+            draft=p["draft"],
+            revision=encounter["revision"] + 1,
+            signed=action == "sign",
+            updated=now.isoformat(),
+        )
+        encounters.store_note(tx, encounter)
+        p["draft"] = legacy
+        if action != "sign":
+            response["version"] = cmd.version
+            return response
     p["version"] += 1
     tx.put(record_key(p["id"]), p)
     return response
 
 
-def perform(store, cookie, cmd, portal=False, demo=False):
+def perform(store, cookie, cmd, portal=False, demo=False, scoped=None):
     now = today()
     # Clients from the previous release may still send this field. Never fingerprint it.
     if cmd.action == "sign":
@@ -442,8 +574,52 @@ def perform(store, cookie, cmd, portal=False, demo=False):
     def run(get, put):
         tx = Batch(get)
         actor = (
-            portal_actor(tx, cookie, now) if portal else authenticate(tx.get, cookie)
+            portal_actor(tx, cookie, now)
+            if portal
+            else authenticate(tx.get, cookie, directory=bool(scoped))
         )
+        if scoped:
+            row = encounters.owned(tx, actor, scoped, now)
+            forms.privileged(tx, row, actor, now)
+            check(
+                cmd.action
+                in (
+                    "view",
+                    "save",
+                    "sign",
+                    "discard",
+                    "catalogue",
+                    "catalogue-change",
+                    "document",
+                    "release",
+                    "correct",
+                    "groq-permission",
+                ),
+                "Unsupported visit action.",
+                403,
+            )
+            check(
+                not cmd.patient or cmd.patient == row["patient"],
+                "Patient mismatch.",
+                403,
+            )
+            cmd.patient = row["patient"]
+            cmd.data["entry"] = scoped
+            if cmd.action == "catalogue-change":
+                check(
+                    cmd.data.get("kind") in ("medicines", "tests")
+                    and not any(
+                        cmd.data.get(k) for k in ("retire", "activate", "replace")
+                    ),
+                    "Only new medicines and tests may be added.",
+                    403,
+                )
+            if cmd.action in ("release", "correct"):
+                check(
+                    cmd.data.get("id") in row.get("documents", []),
+                    "Choose an issued document from this visit.",
+                    403,
+                )
         pid = actor.get("patient", cmd.patient)
         if pid:
             ref(pid)
@@ -482,8 +658,19 @@ def perform(store, cookie, cmd, portal=False, demo=False):
                 )
                 return previous["result"]
             if cmd.action == "sign" and not demo:
-                check(not portal and actor["role"] == DENTIST, "Dentist required.", 403)
-                if cmd.data.get("registration") and not actor.get("registration"):
+                check(
+                    not portal
+                    and (
+                        actor["role"] == DENTIST or scoped and actor["role"] == "Doctor"
+                    ),
+                    "Clinician required.",
+                    403,
+                )
+                if (
+                    actor["role"] == DENTIST
+                    and cmd.data.get("registration")
+                    and not actor.get("registration")
+                ):
                     registration = string(cmd.data["registration"], 80)
                     require(
                         any(c.isdigit() for c in registration)
@@ -501,6 +688,11 @@ def perform(store, cookie, cmd, portal=False, demo=False):
                             tx.put("org-staff", roster)
                             break
             result = write(tx, actor, cmd, now, demo)
+            if scoped and cmd.action == "correct":
+                row.setdefault("documents", []).append(
+                    tx.get(record_key(cmd.patient))["timeline"][0]["id"]
+                )
+                encounters.store_note(tx, row)
             if cmd.action == "sign" and actor.get("registration"):
                 result["registration"] = actor["registration"]
             audit(

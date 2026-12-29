@@ -58,7 +58,7 @@ export function ProgressPreview({ p, change }) {
   );
 }
 
-function Schedule({ course, index, p, today, write, close }) {
+function Schedule({ course, index, p, today, write, close, multi }) {
   const s = course.sessions[index];
   const used = new Set(
     p.progress.flatMap((c) => c.sessions.map((x) => x.booking?.id)),
@@ -90,6 +90,7 @@ function Schedule({ course, index, p, today, write, close }) {
       >
         <h3>New appointment</h3>
         <Slot
+          multi={multi}
           today={today}
           day={s.target > today ? s.target : today}
           visit={s.label}
@@ -276,6 +277,7 @@ export function Progress(props) {
           </section>
           {index !== null && (
             <Schedule
+              multi={props.multi}
               {...props}
               course={course}
               index={index}

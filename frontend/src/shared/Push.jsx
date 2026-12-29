@@ -40,7 +40,11 @@ export function useReminderControls(staff) {
     toggle(enabled);
   }
   useEffect(() => {
-    if (staff.role !== "Dentist" && staff.scope !== "Patient") return;
+    if (
+      !["Dentist", "Doctor"].includes(staff.role) &&
+      staff.scope !== "Patient"
+    )
+      return;
     isSupported()
       .then(async (yes) => {
         if (!yes) return;

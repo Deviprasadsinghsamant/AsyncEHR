@@ -1,0 +1,85 @@
+.screenSettings a,
+.screenDuty,
+.personalQueue,
+.patientTicket {
+  overflow-wrap: anywhere;
+}
+.screenDuty {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(70px, 100px);
+  gap: 14px;
+  border-bottom: 1px solid #e1e9eb;
+  padding: 8px 0;
+}
+.screenDuty label,
+.screenDuty input {
+  min-width: 0;
+}
+.screenDuty input[type="checkbox"] {
+  flex-shrink: 0;
+}
+.patientTicket {
+  padding: clamp(16px, 3vw, 26px);
+  background: #f1f8f7;
+  border: 1px solid #c5ded9;
+  border-radius: 16px;
+  display: grid;
+  gap: 18px;
+}
+.ticketNumbers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.ticketNumbers > div {
+  display: grid;
+  gap: 6px;
+  background: white;
+  padding: clamp(10px, 2vw, 20px);
+  border-radius: 12px;
+}
+.ticketNumbers > div:first-child {
+  background: #006758;
+  color: white;
+}
+.ticketNumbers > div:first-child small {
+  color: #d3fbef;
+}
+.ticketNumbers strong {
+  font-size: clamp(28px, 6vw, 48px);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+.patientTicket h3 {
+  margin-top: 4px;
+}
+.tokenSlip {
+  display: none;
+}
+@media print {
+  body:has(> .tokenSlip) dialog,
+  body:has(> .tokenSlip) dialog::backdrop,
+  body:has(> .tokenSlip) > :not(.tokenSlip) {
+    display: none !important;
+  }
+  body:has(> .tokenSlip) {
+    background: white !important;
+    margin: 0 !important;
+  }
+  body > .tokenSlip {
+    display: block !important;
+    color: black;
+    padding: 3mm;
+    width: min(70mm, 100%);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .tokenSlip strong {
+    font-size: 38pt;
+  }
+  .tokenSlip p {
+    font-size: 10pt;
+  }
+}

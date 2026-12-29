@@ -42,6 +42,7 @@ export function optionsFor({
   dob,
   age,
   today,
+  general = false,
   context = "auto",
   groq,
 }) {
@@ -74,7 +75,9 @@ export function optionsFor({
     for (const item of groq.imaging)
       test(item.name, "Imaging", item.reason, "Groq");
   }
-  for (const { rule, medicine } of matchingRules(draft.assessment, catalog)) {
+  for (const { rule, medicine } of general
+    ? []
+    : matchingRules(draft.assessment, catalog)) {
     const reason = rule.phrase + " · " + rule.basis;
     if (medicine) med(medicine.name, reason, "Clinic rule", null, medicine.id);
     if (rule.test)
@@ -92,6 +95,7 @@ export function optionsFor({
   for (const name of note?.imaging || [])
     test(name, "Imaging", "Verify against the original note.", "Dictated");
 
+  if (general) return { medicines, tests, warnings, reviewedByGroq: !!groq };
   if (groq && context === "auto")
     return { medicines, tests, warnings, reviewedByGroq: true };
   const statements = [draft.complaint, draft.assessment, draft.exam].filter(

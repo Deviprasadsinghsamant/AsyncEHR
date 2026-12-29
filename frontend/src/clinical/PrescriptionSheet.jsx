@@ -20,10 +20,15 @@ export function PrescriptionSheet({ doc }) {
       <header>
         <div>
           <strong>
-            <Icon name="tooth" />
+            <Icon name={c.specialty ? "clinic" : "tooth"} />
             {doc.clinic}
           </strong>
           <p>{doc.author}</p>
+          {c.specialty && (
+            <small>
+              {c.facility} · {c.specialty} · Form v{c.formRevision}
+            </small>
+          )}
           {c.registration && (
             <small>
               {c.registration === "DEMO ONLY"

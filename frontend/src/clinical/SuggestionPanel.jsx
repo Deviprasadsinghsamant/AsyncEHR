@@ -5,6 +5,7 @@ import { variant } from "./medicineFields";
 import { medicineIndex, searchMedicines } from "./search";
 
 export function SuggestionLinks({
+  general,
   options,
   context,
   select,
@@ -14,15 +15,17 @@ export function SuggestionLinks({
   return (
     <div className="stack">
       {options.reviewedByGroq && (
-        <strong>Groq suggestions for dentist review</strong>
+        <strong>Groq suggestions for clinician review</strong>
       )}
-      <Field
-        label="Suggestion context · optional"
-        optional
-        options={indications}
-        value={context}
-        onChange={(e) => select(e.target.value)}
-      />
+      {!general && (
+        <Field
+          label="Suggestion context · optional"
+          optional
+          options={indications}
+          value={context}
+          onChange={(e) => select(e.target.value)}
+        />
+      )}
       {options.medicines.length > 0 && (
         <div>
           <strong>Medicine suggestions</strong>
@@ -62,6 +65,7 @@ export function SuggestionLinks({
 }
 
 export function SuggestionPanel({
+  general,
   options,
   medication = false,
   context,
@@ -104,13 +108,15 @@ export function SuggestionPanel({
         {medication ? "Medicine suggestions" : "Suggested tests & imaging"} ·{" "}
         {rows.length}
       </h3>
-      <Field
-        label={medication ? "Medicine context" : "Investigation context"}
-        optional
-        value={context}
-        options={indications}
-        onChange={(e) => select(e.target.value)}
-      />
+      {!general && (
+        <Field
+          label={medication ? "Medicine context" : "Investigation context"}
+          optional
+          value={context}
+          options={indications}
+          onChange={(e) => select(e.target.value)}
+        />
+      )}
       {!rows.length && (
         <p className="assistDisclaimer">
           {medication

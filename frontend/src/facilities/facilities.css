@@ -1,0 +1,306 @@
+.directoryPage {
+  max-width: 1160px;
+  margin: auto;
+  padding: 24px var(--gutter) 72px;
+}
+.directoryPage > header {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.directoryHeading,
+.directoryTools,
+.directoryNeed,
+.coverage,
+.directoryButtons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.directoryHeading {
+  margin-top: 12px;
+}
+.directoryHeading select {
+  width: auto;
+  max-width: min(60vw, 320px);
+}
+.directoryOptions,
+.directoryStats,
+.dutyTimes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.directoryStats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 10px;
+}
+.directoryOptions button,
+.directoryStats button {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  color: var(--ink);
+  font: inherit;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: white;
+  padding: 17px;
+  align-content: start;
+  cursor: pointer;
+}
+.directoryOptions button[aria-pressed="true"],
+.directoryStats button:hover {
+  background: var(--soft);
+  border-color: var(--brand);
+}
+.directoryStats span {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.directoryStats strong {
+  font-size: 1.7rem;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+.coverage,
+.directoryNeed {
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: #fff4db;
+  color: #764614;
+}
+.coverage span {
+  flex: 1 1 160px;
+}
+.coverage button {
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  min-height: 36px;
+}
+.directoryPanel nav {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.directoryPanel nav button {
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.93rem;
+  font-weight: 630;
+  padding: 10px 13px;
+  cursor: pointer;
+  border-radius: 9px;
+}
+.directoryPanel nav button[aria-pressed="true"] {
+  color: var(--brand);
+  background: var(--soft);
+}
+.directoryTools {
+  margin: 18px 0;
+}
+.directoryTools input[type="search"] {
+  flex: 1 1 230px;
+  max-width: 420px;
+  margin-right: auto;
+}
+.directoryTools .check {
+  width: auto;
+}
+.directoryItem {
+  display: grid;
+  grid-template-columns: 40px 1fr auto auto;
+  gap: 14px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 18px 0;
+}
+.directoryCopy {
+  display: grid;
+  gap: 3px;
+}
+.directoryIcon {
+  height: 40px;
+  width: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--brand);
+  background: #f0f7f6;
+}
+.directoryState {
+  background: #eff2f6;
+  border-radius: 20px;
+  font-weight: 650;
+  font-size: 0.8rem;
+  padding: 5px 10px;
+  color: #465970;
+}
+.directoryState.current {
+  color: #006757;
+  background: var(--soft);
+}
+.directoryButtons:empty {
+  display: none;
+}
+.directoryButtons {
+  justify-content: flex-end;
+}
+.dutyDays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.dutyDays label {
+  position: relative;
+  flex: 1;
+  cursor: pointer;
+}
+.dutyDays input {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.dutyDays span {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 44px;
+  font-size: 0.86rem;
+  padding: 3px;
+}
+.dutyDays input:checked + span {
+  background: var(--brand);
+  color: white;
+}
+.dutyDays input:focus-visible + span {
+  outline: 2px solid var(--ink);
+}
+.facilityEditor details .dutyTimes {
+  margin: 10px 0;
+}
+.facilityEditor input,
+.facilityEditor select {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 760px) {
+  .directoryPage.stack,
+  .directoryPage > .stack {
+    gap: 12px;
+  }
+  .directoryHeading {
+    margin-top: 0;
+  }
+  .directoryPage > header {
+    padding-bottom: 12px;
+  }
+  .directoryPage > header .row {
+    margin-left: auto;
+  }
+  .directoryPage > header .brand {
+    font-size: 1.05rem;
+  }
+  .directoryPage > header .btn {
+    padding: 7px 8px;
+  }
+  .directoryPage > header .btn .icon {
+    display: none;
+  }
+  .directoryPage .directoryPanel {
+    padding: 14px;
+  }
+  .directoryPanel nav {
+    gap: 3px;
+  }
+  .directoryPage .directoryStats button {
+    justify-content: start;
+  }
+  .directoryPage .directoryStats {
+    margin-top: 0;
+  }
+  .facilityEditor .stack {
+    gap: 13px;
+  }
+  .facilityEditor .dutyTimes input {
+    padding-inline: 5px;
+  }
+  .directoryStats {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .directoryStats button {
+    padding: 12px;
+  }
+  .directoryPage .btn,
+  .directoryPanel nav button {
+    min-height: 44px;
+  }
+  .directoryItem {
+    grid-template-columns: 34px 1fr auto;
+    gap: 10px;
+    align-items: start;
+  }
+  .directoryIcon {
+    width: 34px;
+    height: 34px;
+  }
+  .directoryButtons {
+    grid-column: 2/-1;
+    justify-content: start;
+    gap: 6px;
+  }
+  .directoryButtons .btn {
+    font-size: 0.86rem;
+    padding: 8px 10px;
+  }
+  .directoryPanel nav button {
+    padding: 8px 9px;
+  }
+  .directoryOptions {
+    grid-template-columns: 1fr;
+  }
+  .directoryTools input[type="search"] {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .directoryPage input,
+  .directoryPage select {
+    font-size: 16px;
+  }
+  .directoryHeading .row {
+    width: 100%;
+  }
+  .directoryHeading select {
+    flex: 1;
+  }
+  .dutyDays {
+    gap: 3px;
+  }
+  .dutyDays span {
+    font-size: 0.76rem;
+  }
+}
+@media (max-width: 395px) {
+  .dutyTimes {
+    grid-template-columns: 1fr;
+  }
+  .directoryButtons {
+    grid-column: 1/-1;
+  }
+  .directoryPage .directoryPanel {
+    padding: 12px;
+  }
+}

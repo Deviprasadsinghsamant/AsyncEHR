@@ -1,0 +1,249 @@
+.careGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  align-items: start;
+  gap: 14px;
+}
+.careTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.careTabs .btn {
+  flex: 1 1 auto;
+  padding: 8px 11px;
+}
+.wardPage .tabs {
+  display: flex;
+  flex-wrap: wrap;
+}
+.wardPage .wardBox summary {
+  cursor: pointer;
+  min-height: 44px;
+}
+.wardModal details > summary {
+  color: #056553;
+}
+.wardModal .wardBox:not(.stack) p {
+  margin: 6px 0;
+}
+.wardPage .wardBox .grid,
+.wardModal .grid {
+  min-width: 0;
+}
+@media (max-width: 650px) {
+  .wardPage .wardBox .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wardPage .wardBox :is(input, select) {
+    font-size: 16px;
+    min-width: 0;
+  }
+}
+.wardPage {
+  max-width: 1120px;
+  margin: auto;
+  padding: clamp(12px, 3vw, 30px);
+  color: #102d42;
+}
+.wardPage :is(h1, h2, p) {
+  margin: 0;
+}
+.wardPage small,
+.wardModal small {
+  color: #4a6272;
+  display: block;
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+.wardPage .row,
+.wardModal .row,
+.wardLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.wardLine {
+  justify-content: space-between;
+}
+.wardLine label {
+  min-width: min(210px, 100%);
+  max-width: 100%;
+}
+.wardPage :is(button, .btn, select),
+.wardModal :is(button, .btn, select, input, summary) {
+  min-height: 44px;
+}
+.wardBox,
+.wardPatient {
+  background: white;
+  border: 1px solid #d6e4e5;
+  padding: clamp(12px, 2vw, 20px);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.wardStats,
+.wardBeds {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.wardBeds {
+  grid-template-columns: repeat(auto-fill, minmax(min(165px, 100%), 1fr));
+}
+.wardPage [data-bed="Available"] {
+  --tone: #087966;
+  --wash: #edfaf5;
+}
+.wardPage [data-bed="Occupied"] {
+  --tone: #2659a4;
+  --wash: #edf4ff;
+}
+.wardPage [data-bed="Held"] {
+  --tone: #92560a;
+  --wash: #fff7e6;
+}
+.wardPage [data-bed="Cleaning"] {
+  --tone: #7144a3;
+  --wash: #f6f0ff;
+}
+.wardPage [data-bed="Blocked"] {
+  --tone: #535f6f;
+  --wash: #f1f3f6;
+}
+.wardStats button,
+.bedTile,
+.wardEntry {
+  color: var(--tone, #16354b);
+  background: var(--wash, #fff);
+  font: inherit;
+  font-size: 0.9rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.wardStats b {
+  display: block;
+  font-size: 1.4rem;
+}
+.wardStats button[aria-pressed="true"],
+.bedTile:hover,
+.wardEntry:hover {
+  border-color: currentColor;
+}
+.bedTile {
+  display: grid;
+  gap: 5px;
+  border: 1px solid #dbe5e8;
+  border-left: 4px solid var(--tone);
+  background: white;
+  align-content: start;
+}
+.bedTile:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.bedTile b {
+  font-size: 1rem;
+  color: #16354b;
+}
+.wardEntry {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 0.7fr;
+  align-items: center;
+  gap: 10px;
+  border-color: #d9e5e7;
+}
+.wardEntry strong {
+  color: #006956;
+  text-align: right;
+}
+.wardPatient {
+  display: grid;
+  gap: 4px;
+  background: #edf8f7;
+}
+.wardPatient strong {
+  font-size: 1.15rem;
+}
+.wardModal {
+  width: min(610px, 95vw);
+  max-height: 90dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.wardModal summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 10px 0;
+}
+.wardModal .wardBox {
+  padding: 12px;
+}
+.wardFacts {
+  margin: 8px 0;
+}
+.wardFacts > div {
+  display: flex;
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid #dfebed;
+}
+.wardFacts dt {
+  text-transform: capitalize;
+  color: #4b6372;
+  flex: 0 0 33%;
+}
+.wardFacts dd {
+  margin: 0;
+  min-width: 0;
+  white-space: pre-wrap;
+}
+.wardModal .stack,
+.wardPage .stack {
+  min-width: 0;
+}
+@media (max-width: 650px) {
+  .wardEntry {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .wardStats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .wardStats button {
+    font-size: 0.77rem;
+    padding: 8px 5px;
+    text-align: center;
+  }
+  .wardBeds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .wardLine label {
+    width: 100%;
+  }
+  .wardModal .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wardModal :is(input, select, textarea) {
+    font-size: 16px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .wardPage .row .btn,
+  .wardModal .row .btn {
+    flex-grow: 1;
+    white-space: normal;
+  }
+  .wardFacts > div {
+    display: block;
+  }
+}

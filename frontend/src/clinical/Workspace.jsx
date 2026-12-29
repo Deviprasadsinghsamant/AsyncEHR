@@ -20,6 +20,7 @@ import {
   destination,
 } from "../shared/navigation";
 import { ClinicShell, Avatar } from "../shared/ClinicShell";
+import { QueueStatus } from "../portal/QueueStatus";
 import { Privacy } from "../portal/Privacy";
 import { Booking } from "../scheduling/Booking";
 import { Directory } from "./Directory";
@@ -54,7 +55,13 @@ export function Workspace() {
     if (!c.unchanged) setCatalog(c);
   }
   async function open(id = "", view, selected) {
-    const r = await act("view", {}, id);
+    if (!selected && home?.multi)
+      selected = home.active.find((x) => x.patient === id && x.dental);
+    const r = await act(
+      "view",
+      selected?.assignment ? { entry: selected.id } : {},
+      id,
+    );
     chart(r.chart);
     if (portal) setHome(r);
     if (view) choose(view);
@@ -75,12 +82,17 @@ export function Workspace() {
     if (h.staff.role === "Dentist" && location.hash !== "#kpis")
       safe(refreshCatalog)();
     const [, kind, id] =
-      location.hash.match(/^#(entry|record)-([a-f0-9]{32})$/) || [];
+      location.hash.match(/^#(entry|record|draft)-([a-f0-9]{32})$/) || [];
     const route = workspaceRoute(h.staff.role === "Dentist");
     if (route) choose(route);
     if (route === "Ledger") date(h.today);
     if (kind) history.replaceState(null, "", site("/care"));
     if (kind === "record") await open(id, "Timeline");
+    if (kind === "draft") {
+      const pending = h.unfinished?.find((x) => x.id === id && x.dental);
+      if (!pending) throw Error("Draft unavailable.");
+      await open(pending.patient, "Consultation", pending);
+    }
     if (kind === "entry") {
       const v = h.active.find((x) => x.id === id);
       if (!v || v.status !== "In consultation" || h.staff.role !== "Dentist")
@@ -141,11 +153,28 @@ export function Workspace() {
   const doctor = staff.role === "Dentist",
     owner = staff.scope === "Patient";
   const view = "Timeline";
-  const read = (action, data) => act(action, data, p?.id, p?.version);
+  const read = (action, data) =>
+    act(
+      action,
+      home.multi &&
+        p?.encounter &&
+        ["save", "sign", "discard", "plan-quote"].includes(action)
+        ? { ...data, entry: p.encounter, previousDraft: p.draft?.id || "" }
+        : action === "book" && home.multi
+          ? { ...data, directoryRevision: +data.directoryRevision }
+          : data,
+      p?.id,
+      p?.version,
+    );
   const chair =
     p &&
     doctor &&
-    active.find((x) => x.patient === p.id && x.status === "In consultation");
+    active.find(
+      (x) =>
+        x.patient === p.id &&
+        (!home.multi || x.id === p.encounter) &&
+        x.status === "In consultation",
+    );
   async function releaseChair(action) {
     if (dirty.current) {
       fail("Save the draft before leaving the visit.");
@@ -160,9 +189,19 @@ export function Workspace() {
       )
     )
       return;
-    const board = await api("board");
+    const reason =
+      home.multi && action === "return"
+        ? prompt("Reason for returning to queue")?.trim()
+        : "";
+    if (home.multi && action === "return" && !reason) return;
+    const board = await api(
+      "board" + (home.multi ? "?lane=" + chair.assignment : ""),
+    );
     await api("command", {
       action,
+      reason,
+      assignment: chair.assignment,
+      directoryRevision: board.directoryRevision,
       id: chair.id,
       day: board.today,
       version: board.version,
@@ -193,6 +232,7 @@ export function Workspace() {
       chart((old) => ({
         ...old,
         version: result.version,
+        profileChanged: data.profileResolution ? false : old.profileChanged,
         draft: {
           ...data,
           ...(data.treatment
@@ -216,7 +256,9 @@ export function Workspace() {
     return result;
   }
   const ctx = {
+    reload: () => open(p.id, undefined, entry),
     p,
+    multi: home.multi,
     doctor,
     staff,
     demo,
@@ -246,6 +288,7 @@ export function Workspace() {
   const choices = portal
     ? [
         "My records",
+        owner && p?.queueEnabled && "My queue",
         owner && "Progress",
         owner && "Reports",
         owner && "Privacy",
@@ -328,6 +371,11 @@ export function Workspace() {
             </div>
           </div>
           <div className="row">
+            {portal && owner && p?.queueEnabled && tab === "My records" && (
+              <Button icon="queue" onClick={() => change("My queue")}>
+                My queue
+              </Button>
+            )}
             {portal && owner && tab === "My records" && (
               <Button
                 primary
@@ -474,17 +522,33 @@ export function Workspace() {
                 <Timeline {...ctx} />
               </>
             )}
+            {portal && owner && tab === "My queue" && <QueueStatus />}
             {tab === "Progress" && <Progress {...ctx} />}
-            {tab === "Consultation" && (
-              <Visit
-                {...ctx}
-                key={p.id}
-                entry={
-                  active?.find(
-                    (v) => v.patient === p.id && v.status === "In consultation",
-                  ) || entry
-                }
-              />
+            {tab === "Consultation" &&
+            home.multi &&
+            (p.signed || (!p.encounter && !p.draft)) ? (
+              <section className="card stack">
+                <h2>
+                  {p.signed ? "Visit signed" : "Start a visit from your queue"}
+                </h2>
+                <Button href="/#queue">Go to queue</Button>
+              </section>
+            ) : (
+              tab === "Consultation" && (
+                <Visit
+                  {...ctx}
+                  key={p.encounter || p.id}
+                  entry={
+                    home.multi
+                      ? entry
+                      : active?.find(
+                          (v) =>
+                            v.patient === p.id &&
+                            v.status === "In consultation",
+                        ) || entry
+                  }
+                />
+              )
             )}
             {tab === "Reports" && (
               <Reports {...ctx} refresh={() => open(p.id)} />
@@ -528,6 +592,9 @@ export function Workspace() {
                           </strong>
                           <small>
                             {x.visit} · {x.duration} min
+                            {x.dentist && " · " + x.dentist}
+                            {x.facilityName &&
+                              " · " + x.facilityName + " · " + x.roomName}
                           </small>
                         </div>
                         {x.status}

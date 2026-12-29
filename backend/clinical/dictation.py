@@ -111,7 +111,7 @@ def call(path, **data):
         ) from None
 
 
-def analyse(raw, mime, *, redact=None):
+def analyse(raw, mime, *, redact=None, form=None):
     if not enabled():
         raise HTTPException(503, "Voice processing has not been enabled by the clinic.")
     if mime == "text/plain":
@@ -119,7 +119,11 @@ def analyse(raw, mime, *, redact=None):
             text = raw.decode("utf8").strip()
         except UnicodeError:
             raise HTTPException(422, "Invalid note encoding.") from None
-        return extract(redact(text) if redact else text)
+        return (
+            extract(redact(text) if redact else text, form)
+            if form
+            else extract(redact(text) if redact else text)
+        )
     ext = {
         "audio/webm": "webm",
         "audio/mp4": "mp4",
@@ -138,7 +142,11 @@ def analyse(raw, mime, *, redact=None):
                 "temperature": "0",
             },
         )["text"].strip()
-        return extract(redact(text) if redact else text)
+        return (
+            extract(redact(text) if redact else text, form)
+            if form
+            else extract(redact(text) if redact else text)
+        )
     except (KeyError, TypeError, AttributeError):
         raise HTTPException(502, "Invalid transcript. Continue manually.") from None
 
@@ -161,7 +169,24 @@ def source_span(text, candidate):
     return ""
 
 
-def extract(text):
+def extract(text, form=None):
+    extras = form.get("fields", {}) if form else {}
+    keys = (*FIELDS, *extras)
+    schema = {
+        **SCHEMA,
+        "required": [*keys, *LISTS],
+        "properties": {
+            **SCHEMA["properties"],
+            **{k: {"type": "string"} for k in extras},
+        },
+    }
+    prompt = (
+        PROMPT
+        if not extras
+        else PROMPT.replace("dentist", "physician").replace("and tooth numbers", "")
+        + "\nGeneral medicine. Also extract explicitly dictated sections within 1200 characters: "
+        + json.dumps(extras)
+    )
     if not enabled():
         raise HTTPException(503, "Voice processing is disabled.")
     try:
@@ -175,7 +200,7 @@ def extract(text):
                 "reasoning_effort": "low",
                 "max_completion_tokens": 2500,
                 "messages": [
-                    {"role": "system", "content": PROMPT},
+                    {"role": "system", "content": prompt},
                     {"role": "user", "content": text},
                 ],
                 "response_format": {
@@ -183,18 +208,19 @@ def extract(text):
                     "json_schema": {
                         "name": "consultation",
                         "strict": True,
-                        "schema": SCHEMA,
+                        "schema": schema,
                     },
                 },
             },
         )
         draft = json.loads(result["choices"][0]["message"]["content"])
-        if not isinstance(draft, dict) or set(draft) != set(SCHEMA["required"]):
+        if not isinstance(draft, dict) or set(draft) != set(schema["required"]):
             raise ValueError()
         if any(
             not isinstance(draft[k], str)
-            or len(draft[k]) > (300 if k == "followUp" else 3000)
-            for k in FIELDS
+            or len(draft[k])
+            > (300 if k == "followUp" else 1200 if k in extras else 3000)
+            for k in keys
         ):
             raise ValueError()
         for k in LISTS:
@@ -204,7 +230,7 @@ def extract(text):
                 raise ValueError()
         grounded = {}
         omitted = []
-        for key in FIELDS:
+        for key in keys:
             value = source_span(text, draft[key])
             if not value or any(
                 value.casefold() in prior.casefold()

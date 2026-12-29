@@ -7,6 +7,13 @@ export function useChartAssistant(p, draft, voice, write) {
   const [error, setError] = useState("");
   const pending = useRef(false);
   const allowed = voice && p.groqAllowed;
+  const headers = p.encounter
+    ? {
+        "X-Encounter": p.encounter,
+        "X-Draft": p.draft?.id || "",
+        "X-Intake": String(p.intakeRevision || 0),
+      }
+    : {};
   const chart = allowed && p.groqScope === "chart-v1";
   function clear() {
     setResult(null);
@@ -40,12 +47,21 @@ export function useChartAssistant(p, draft, voice, write) {
         ...next,
         rx: next.rx.map((line) => ({ ...line, id: line.medicine.id })),
       };
-      const data = await api("clinical-options", {
-        patient: p.id,
+      const data = await api(
+        "clinical-options",
+        {
+          patient: p.id,
+          version: p.version,
+          draft: input,
+        },
+        headers,
+      );
+      setResult({
+        data,
+        snapshot: next,
         version: p.version,
-        draft: input,
+        intake: p.intakeRevision,
       });
-      setResult({ data, snapshot: next });
     });
   }
   const same = result?.snapshot === draft;
@@ -54,8 +70,17 @@ export function useChartAssistant(p, draft, voice, write) {
     Object.keys(draft).every(
       (k) => k === "tests" || k === "rx" || draft[k] === result.snapshot[k],
     );
-  const data = chart && (same || onlyAdditions) ? result?.data : null;
+  const data =
+    chart &&
+    (p.form
+      ? same &&
+        p.version === result?.version &&
+        p.intakeRevision === result?.intake
+      : same || onlyAdditions)
+      ? result?.data
+      : null;
   return {
+    headers,
     change,
     review,
     clear,

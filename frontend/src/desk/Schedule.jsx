@@ -56,6 +56,8 @@ export function Schedule({
   busy,
   command,
   compact,
+  multi,
+  readOnly,
 }) {
   const [id, set] = useState("");
   const selected = appointments.find(
@@ -63,7 +65,7 @@ export function Schedule({
   );
   const actions = (a) => (
     <>
-      {day === today && (
+      {day === today && (!multi || a.assignment) && (
         <Button
           primary
           disabled={busy}
@@ -116,7 +118,9 @@ export function Schedule({
         <Empty>
           <Icon name="calendar" />
           <p>No appointments for this day</p>
-          <Button onClick={() => book()}>Book appointment</Button>
+          {!readOnly && (
+            <Button onClick={() => book()}>Book appointment</Button>
+          )}
         </Empty>
       )}
       {[...appointments]
@@ -129,10 +133,18 @@ export function Schedule({
               <small>
                 {a.visit} · {a.duration} min
               </small>
+              {multi && (
+                <small>
+                  {a.assignment
+                    ? a.dentist + " · " + a.roomName
+                    : "Needs assignment · reschedule to route"}
+                </small>
+              )}
               {!compact && <small>{a.phone}</small>}
               <span className="statusTag">{a.status}</span>
             </div>
-            {a.status === "Scheduled" &&
+            {!readOnly &&
+              a.status === "Scheduled" &&
               (compact ? (
                 <button
                   aria-label={"Manage appointment for " + a.name}

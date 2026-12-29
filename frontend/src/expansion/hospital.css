@@ -1,0 +1,118 @@
+.hospital {
+  padding-bottom: 5rem;
+}
+.hospitalTitle {
+  padding: clamp(16px, 3vw, 30px);
+  background: linear-gradient(112deg, #e2f3ef, #f1f7fb);
+  border: 1px solid #d4e8e5;
+  border-radius: 20px;
+  display: grid;
+  gap: 10px;
+}
+.hospitalTitle > small {
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: #116553;
+}
+.hospitalTitle h1 {
+  font-size: clamp(1.65rem, 4vw, 2.2rem);
+  letter-spacing: -0.04em;
+}
+.hospitalGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(288px, 100%), 1fr));
+  gap: 14px;
+}
+.hospitalGrid article {
+  border: 1px solid #d8e6e7;
+  background: white;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  overflow: hidden;
+}
+.hospitalCard,
+.hospitalSetting {
+  cursor: pointer;
+  font: inherit;
+  border: 0;
+  color: inherit;
+  background: transparent;
+}
+.hospitalCard {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 44px 1fr 16px;
+  gap: 13px;
+  padding: 20px 15px;
+  text-align: left;
+  align-items: center;
+  min-height: 124px;
+}
+.hospitalCard b {
+  font-size: 1.05rem;
+}
+.hospitalCard:hover,
+.hospitalSetting:hover,
+.hospitalCard:focus-visible {
+  background: #ecf7f5;
+}
+.hospitalCard small {
+  margin-top: 5px;
+}
+.hospitalMark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  color: #006e5b;
+  background: #e1f6f0;
+}
+.hospitalMark svg {
+  width: 23px;
+  height: 23px;
+}
+.hospitalCard > span:last-child {
+  font-size: 22px;
+  color: #43756c;
+}
+.hospitalSetting {
+  border-top: 1px solid #e2eceb;
+  color: #026456;
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+.hospitalModal .hospitalJson {
+  font: 14px/1.5 monospace;
+}
+.hospitalModal label:first-letter {
+  text-transform: uppercase;
+}
+.hospitalModal :is(input, select, textarea) {
+  max-width: 100%;
+  min-width: 0;
+}
+.hospital .wardEntry {
+  text-align: left;
+}
+@media (max-width: 600px) {
+  .hospital .wardLine label {
+    width: 100%;
+  }
+  .hospitalTitle .row,
+  .hospitalTitle button {
+    flex: 1 1 auto;
+  }
+  .hospital .wardEntry {
+    padding: 14px;
+  }
+  .hospitalCard {
+    padding: 12px;
+    min-height: 100px;
+  }
+  .hospitalModal .btn {
+    white-space: normal;
+  }
+}

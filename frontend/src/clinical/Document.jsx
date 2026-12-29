@@ -1,8 +1,18 @@
+import { IssuedSheet } from "../operations/IssuedSheet";
 import { Modal, Button } from "../shared/UI";
 import { PrescriptionSheet } from "./PrescriptionSheet";
 import { dateText, clock, money, demographics } from "../shared/api";
 const hidden = [
   "owner",
+  "orderDetails",
+  "accountSite",
+  "signedForm",
+  "profileBase",
+  "previousDraft",
+  "patientFields",
+  "templateRevision",
+  "profileResolution",
+  "intakeRevision",
   "fromTemplate",
   "insertedTests",
   "revision",
@@ -14,7 +24,9 @@ const hidden = [
   "pieces",
   "image",
   "mime",
-  "request",
+  "receiver",
+  "to",
+  "referralFrom",
   "procedure",
   "alias",
   "id",
@@ -25,8 +37,24 @@ const hidden = [
   "pending",
   "reviewedBy",
 ];
-const prices = ["amount", "price", "total", "discount", "balance"];
-export function Details({ data }) {
+const prices = [
+  "net",
+  "tax",
+  "invoiced",
+  "allocated",
+  "deposit",
+  "due",
+  "unbilled",
+  "returnedToDeposit",
+  "depositBalance",
+  "tariff",
+  "amount",
+  "price",
+  "total",
+  "discount",
+  "balance",
+];
+export function Details({ data, labels = data.signedForm?.fields }) {
   return (
     <dl>
       {Object.entries(data).map(([key, v]) => {
@@ -39,7 +67,11 @@ export function Details({ data }) {
           return null;
         return (
           <div key={key}>
-            <dt>{key === "rx" ? "Medicines" : key}</dt>
+            <dt>
+              {key === "rx"
+                ? "Medicines"
+                : labels?.[key] || key.replace(/([A-Z])/g, " $1")}
+            </dt>
             <dd>
               {Array.isArray(v) ? (
                 v.map((x, i) => (
@@ -54,7 +86,10 @@ export function Details({ data }) {
                   </article>
                 ))
               ) : typeof v === "object" ? (
-                <Details data={v} />
+                <Details
+                  data={v}
+                  labels={key === "specialtyFields" ? labels : undefined}
+                />
               ) : prices.includes(key) ? (
                 money(v)
               ) : v === true ? (
@@ -70,14 +105,17 @@ export function Details({ data }) {
   );
 }
 export function Document({ doc, close, children }) {
+  const issued = ["Result","Discharge"].includes(doc.kind) || doc.accountSite;
   const printable = ["Summary", "Prescription"].includes(doc.kind);
   return (
     <Modal
       title={doc.kind}
-      className={printable ? "rxDialog" : undefined}
+      className={issued || printable ? "rxDialog" : undefined}
       close={close}
     >
-      {printable ? (
+      {issued ? (
+        <IssuedSheet doc={doc} />
+      ) : printable ? (
         <PrescriptionSheet doc={doc} />
       ) : (
         <div className="paper stack">
@@ -91,6 +129,7 @@ export function Document({ doc, close, children }) {
           <small>
             {doc.status} · {doc.id}
           </small>
+
           <Details data={doc.content} />
           {doc.content.image && (
             <img

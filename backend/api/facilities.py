@@ -1,0 +1,148 @@
+from uuid import uuid4
+
+from fastapi import APIRouter, Query, Request
+from pydantic import BaseModel
+
+from backend.admin.organisation import staff_account, stage_invitation, summary
+from backend.admin.subscription import policy
+from backend.auth.permissions import require_access
+from backend.auth.staff import authenticate, staff_key
+from backend.clinical.records import Batch
+from backend.facilities.directory import DIRECTORY_KEY, commit, page, snapshot
+from backend.facilities.models import Command, DoctorInvitation
+from backend.infrastructure.tenants import clinic, cookie_name, default_id
+from backend.scheduling.queue import check, empty_live, phone_number, today
+from backend.scheduling.roster import allocate, roster
+
+
+class OutpatientSwitch(BaseModel):
+    revision: int
+    pause: bool = False
+
+
+def facilities(store, staff_cookie):
+    router = APIRouter(prefix="/api/v2/directory")
+
+    def run(request, fn):
+        def execute(get, put):
+            tx = Batch(get)
+            actor = authenticate(
+                tx.get,
+                request.cookies.get(cookie_name(staff_cookie), ""),
+                directory=True,
+            )
+            now = today()
+            check(
+                not tx.get(DIRECTORY_KEY, {}).get("paused"),
+                "Team and services setup is paused by your organisation.",
+                403,
+            )
+            name = (
+                ""
+                if tx.get(DIRECTORY_KEY)
+                else policy(tx.get("live", {}), now.date())["name"]
+            )
+            result = fn(tx, clinic.get() or default_id(), actor, now, name)
+            tx.flush(put)
+            return result
+
+        return store().run(execute)
+
+    @router.get("")
+    def directory(
+        request: Request,
+        offset: int = Query(0, ge=0),
+        limit: int = Query(150, ge=1, le=200),
+        token: str = Query("", max_length=64),
+    ):
+        def read(tx, tenant, actor, instant, name):
+            day = str(instant.date())
+            plan, rows = snapshot(tx, tenant, actor, day, name)
+            return page(plan, rows, actor, day, offset, limit, token)
+
+        return run(request, read)
+
+    @router.post("")
+    def save(request: Request, command: Command):
+        return run(
+            request,
+            lambda tx, tenant, actor, now, name: commit(
+                tx, tenant, actor, command, now, name
+            ),
+        )
+
+    @router.post("/outpatient")
+    def switch(request: Request, data: OutpatientSwitch):
+        def change(tx, tenant, actor, now, name):
+            require_access(actor, "directory.manage")
+            plan = tx.get(DIRECTORY_KEY, {})
+            check(
+                plan.get("revision") == data.revision and data.revision,
+                "Refresh team settings.",
+            )
+            live = tx.get("live", empty_live())
+            if not plan.get("outpatientV2"):
+                check(
+                    not data.pause and not live["active"],
+                    "Finish all active queue tickets before switching.",
+                )
+                allocate(plan)
+                plan["outpatientV2"] = True
+                check(
+                    any(
+                        l["state"] in ("Active", "Upcoming", "Off duty", "On leave")
+                        for l in roster(tx, now.date(), {"role": "Reception"}).values()
+                    ),
+                    "Add a current or upcoming assignment first.",
+                )
+            plan["revision"] += 1
+            plan["pausedCare"] = data.pause
+            live.update(
+                outpatientV2=True, pausedCare=data.pause, version=live["version"] + 1
+            )
+            tx.put("live", live)
+            tx.put(DIRECTORY_KEY, plan)
+            tx.put(
+                "outpatient-change-" + uuid4().hex,
+                dict(
+                    actor=actor["id"],
+                    at=now.isoformat(),
+                    revision=plan["revision"],
+                    paused=data.pause,
+                ),
+            )
+            return {"revision": plan["revision"]}
+
+        return run(request, change)
+
+    @router.post("/invite")
+    def invite(request: Request, data: DoctorInvitation):
+        def create(tx, tenant, actor, now, name):
+            require_access(actor, "directory.manage")
+            check(tx.get(DIRECTORY_KEY), "Initialise the directory first.")
+            mobile = phone_number(data.phone)
+            key = staff_key(mobile)
+            roster = tx.get("org-staff", {})
+            check(
+                not tx.get(key) and mobile not in roster,
+                "Staff already exists. Use the organisation console to replace an invitation.",
+            )
+            user = staff_account(data.name, "Doctor")
+            token = stage_invitation(user)
+            roster[mobile] = summary(user)
+            tx.put(key, user)
+            tx.put("org-staff", roster)
+            tx.put(
+                "facility-invite-" + uuid4().hex,
+                {
+                    "actor": actor["id"],
+                    "target": user["id"],
+                    "at": now.isoformat(),
+                    "role": "Doctor",
+                },
+            )
+            return {"invite": token}
+
+        return run(request, create)
+
+    return router

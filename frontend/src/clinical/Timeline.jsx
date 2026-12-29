@@ -94,29 +94,36 @@ export function Timeline({ p, doctor, read, write, safe, today }) {
         <Document doc={doc} close={() => show(null)}>
           {!portal && (
             <>
-              {[
-                "Summary",
-                "Quote",
-                "Invoice",
-                "Receipt",
-                "Credit",
-                "Refund",
-                "Prescription",
-                "Image",
-                "Addendum",
-              ].includes(doc.kind) && (
-                <Form
-                  label={
-                    doc.released ? "Withdraw from portal" : "Share with portal"
-                  }
-                  submit={() => submit("release", { release: !doc.released })}
-                >
-                  <Check name="verify">
-                    I verified this document and the authorised recipients.
-                  </Check>
-                </Form>
+              {!doc.accountSite &&
+                [
+                  "Summary",
+                  "Quote",
+                  "Invoice",
+                  "Receipt",
+                  "Credit",
+                  "Refund",
+                  "Prescription",
+                  "Image",
+                  "Addendum",
+                ].includes(doc.kind) && (
+                  <Form
+                    label={
+                      doc.released
+                        ? "Withdraw from portal"
+                        : "Share with portal"
+                    }
+                    submit={() => submit("release", { release: !doc.released })}
+                  >
+                    <Check name="verify">
+                      I verified this document and the authorised recipients.
+                    </Check>
+                  </Form>
+                )}
+              {doc.accountSite ? (
+                <small>Use the billing desk for this account.</small>
+              ) : (
+                <Transactions {...{ doc, doctor, submit }} />
               )}
-              <Transactions {...{ doc, doctor, submit }} />
               {doctor &&
                 doc.status === "Issued" &&
                 ["Visit", "Prescription", "Summary", "Image"].includes(

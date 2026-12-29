@@ -1,0 +1,13 @@
+{
+  "tenant":"example-practice",
+  "day":"2026-01-05",
+  "staff":[
+    {"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","name":"Example dentist","role":"Dentist","enabled":true},
+    {"id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","name":"Example doctor","role":"Doctor","enabled":true},
+    {"id":"cccccccccccccccccccccccccccccccc","name":"Example doctor","role":"Doctor","enabled":true},
+    {"id":"dddddddddddddddddddddddddddddddd","name":"Example receptionist","role":"Reception","enabled":false}
+  ],
+  "labels":["Example dentist","Example doctor","Unidentified"],
+  "pendingDraftCount":1,
+  "signedDocumentCount":1
+}

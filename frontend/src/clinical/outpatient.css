@@ -1,0 +1,102 @@
+.nursePage {
+  width: min(1120px, 100%);
+  margin: auto;
+  padding: clamp(12px, 3vw, 32px);
+  padding-bottom: calc(60px + env(safe-area-inset-bottom));
+  min-height: 100dvh;
+  align-content: start;
+}
+.nursePage > header,
+.visitContext header {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.nursePage :is(.card, .grow, .stack, .grid, .line),
+.visitContext,
+.vital > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.nursePage .line {
+  flex-wrap: wrap;
+}
+.visitContext {
+  padding: 16px 20px;
+  border: 1px solid #cee2dd;
+  border-left: 4px solid #007a69;
+  background: #f4fbf9;
+  border-radius: 14px;
+  gap: 9px;
+}
+.visitContext small,
+.nursePage .grow small,
+.observations small {
+  display: block;
+  line-height: 1.5;
+}
+.visitContext details[open],
+.nursePage details[open] {
+  display: grid;
+  gap: 12px;
+}
+.vitalGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 12px;
+}
+.vital {
+  padding: 14px;
+  background: #f5f8fa;
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(96px, 35%);
+  align-items: end;
+  gap: 8px 12px;
+}
+.vital > :nth-child(5) {
+  grid-column: 1/-1;
+}
+.vital .textAction,
+.vital .check {
+  min-height: 40px;
+  align-self: center;
+}
+.vital :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+}
+.observations .line {
+  border-bottom: 1px solid #dfe9eb;
+  padding: 10px 0;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.observations .tag {
+  margin-left: 8px;
+}
+.generalVisit {
+  align-content: start;
+}
+@media (max-width: 640px) {
+  .nursePage :is(input, select, textarea) {
+    font-size: 16px;
+  }
+  .visitContext {
+    padding: 12px;
+  }
+  .observations .tag {
+    margin: 6px 0;
+    display: flex;
+    width: fit-content;
+  }
+  .nursePage .pageHeading {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .nursePage .line .grow {
+    flex-basis: 50%;
+  }
+}

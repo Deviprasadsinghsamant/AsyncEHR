@@ -4,13 +4,16 @@ import { Icon } from "../shared/Icon";
 import { sectionAtViewport, visitSections } from "./visitSections";
 import "./consultation.css";
 
-export function useConsultationFlow({ clinicLayout, catalog }) {
+export function useConsultationFlow({ clinicLayout, catalog, form }) {
   const [layout, setLayout] = useState(clinicLayout);
   const [selected, select] = useState("notes");
   const steps = layout === "steps";
   const menu = useRef(null);
   const jump = useRef(null);
-  const pages = visitSections(!!catalog);
+  const available = visitSections(!!catalog);
+  const pages = form
+    ? form.pages.map((id) => available.find((x) => x.id === id)).filter(Boolean)
+    : available;
   const index = Math.max(
     0,
     pages.findIndex((x) => x.id === selected),
@@ -122,7 +125,8 @@ export function ConsultationTools({
             </button>
           ))}
         </div>
-        {layout === clinicLayout ? (
+        {layout !== clinicLayout && !saveLayout ? null : layout ===
+          clinicLayout ? (
           <small className="layoutDefault">
             <Icon name="check" />
             Clinic default

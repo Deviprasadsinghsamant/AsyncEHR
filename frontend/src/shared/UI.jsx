@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { DutyForDate } from "../scheduling/Duty";
 import { site } from "./paths";
 import { Icon } from "./Icon";
 export function Button({ icon, children, primary, href, ...props }) {
@@ -102,7 +103,9 @@ export function Modal({ title, close, children, className }) {
     </dialog>
   );
 }
-export function Slot({ day, today, item, visit }) {
+export function Slot({ day, today, item, visit, multi, preferred }) {
+  const [chosen, select] = useState(day),
+    [time, setTime] = useState(item?.time || "");
   return (
     <div className="grid">
       <Field
@@ -111,20 +114,30 @@ export function Slot({ day, today, item, visit }) {
         type="date"
         min={today}
         defaultValue={day}
+        onChange={(e) => select(e.target.value)}
       />
       <Field
         name="time"
         label="Start time · IST"
         type="time"
         step="900"
-        defaultValue={item?.time}
+        value={time}
+        onChange={(e) => setTime(e.target.value)}
       />
-      <Field
-        name="duration"
-        label="Duration (minutes)"
-        options={[15, 30, 45, 60, 90]}
-        defaultValue={item?.duration || 30}
-      />
+      {multi ? (
+        <DutyForDate
+          chooseTime={setTime}
+          day={chosen}
+          preferred={preferred || item?.assignment}
+        />
+      ) : (
+        <Field
+          name="duration"
+          label="Duration (minutes)"
+          options={[15, 30, 45, 60, 90]}
+          defaultValue={item?.duration || 30}
+        />
+      )}
       {!item && (
         <Field
           name="visit"

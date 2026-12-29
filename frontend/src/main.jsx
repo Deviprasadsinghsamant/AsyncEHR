@@ -1,3 +1,9 @@
+import { lazy, Suspense } from "react";
+const Pharmacy = lazy(() => import("./wards/Pharmacy"));
+const Hospital = lazy(() => import("./expansion/Hospital"));
+const Wards = lazy(() => import("./wards/Wards"));
+import { Operations } from "./operations/Operations";
+import { Nursing } from "./nursing/Nursing";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { api, portal } from "./shared/api";
@@ -6,6 +12,7 @@ import { DentalArt } from "./shared/DentalArt";
 import { base, page, site } from "./shared/paths";
 import { Organisation, Activate } from "./admin/Organisation";
 import { Desk } from "./desk/Desk";
+import { DirectorySettings } from "./facilities/DirectorySettings";
 import { Workspace } from "./clinical/Workspace";
 import "./shared/theme.css";
 import "./shared/shell.css";
@@ -118,6 +125,27 @@ function App() {
   if (page === "/admin") return <Organisation />;
   if (page === "/activate") return <Activate />;
   if (expired) return <Login />;
+  if (["/diagnostics", "/billing"].includes(page)) return <Operations />;
+  if (page === "/pharmacy")
+    return (
+      <Suspense fallback={<p>Loading pharmacy…</p>}>
+        <Pharmacy />
+      </Suspense>
+    );
+  if (page === "/hospital")
+    return (
+      <Suspense fallback={<p role="status">Loading hospital services…</p>}>
+        <Hospital />
+      </Suspense>
+    );
+  if (page === "/wards")
+    return (
+      <Suspense fallback={<p role="status">Loading wards…</p>}>
+        <Wards />
+      </Suspense>
+    );
+  if (page === "/nursing") return <Nursing />;
+  if (page === "/desk/settings") return <DirectorySettings />;
   return page === "/" || page === "/desk" ? <Desk /> : <Workspace />;
 }
 window.addEventListener("pageshow", (e) => {

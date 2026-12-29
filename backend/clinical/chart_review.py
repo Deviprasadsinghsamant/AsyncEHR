@@ -1,4 +1,4 @@
-"""Ephemeral, dentist-only consultation review for clinician verification."""
+"""Ephemeral, clinician-only consultation review for clinician verification."""
 
 import json
 import re
@@ -117,7 +117,22 @@ def context(tx, p, data, now):
         )
     raw = data.get("draft")
     require(isinstance(raw, dict), "Missing consultation.")
-    current = note(clinical_draft(tx, p, raw))
+    row = getattr(tx, "encounter", None)
+    validated = clinical_draft(tx, p, raw, row)
+    current = note(validated)
+    if row:
+        from backend.clinical.forms import extend
+
+        require(validated["entry"] == row["id"], "Visit changed.")
+        extend(tx, row, raw, validated, now)
+        current["specialtyFields"] = validated["specialtyFields"]
+        intake = tx.get("intake-" + row["id"], {})
+        superseded = {v.get("supersedes") for v in intake.get("values", [])}
+        current["measurements"] = [
+            {k: v.get(k) for k in ("code", "unit", "value", "observed")}
+            for v in intake.get("values", [])
+            if v["id"] not in superseded and not v.get("skipped")
+        ]
     require(
         any(current[k] for k in ("complaint", "exam", "assessment", "teeth")),
         "Enter a complaint or clinical finding first.",
@@ -133,6 +148,14 @@ def context(tx, p, data, now):
         content = doc["content"]
         if doc["kind"] == "Visit":
             info = note(content)
+            if (content.get("signedForm") or {}).get("kind") == "general":
+                from backend.clinical.forms import GENERAL
+
+                info["specialtyFields"] = {
+                    k: v
+                    for k, v in content.get("specialtyFields", {}).items()
+                    if k in GENERAL
+                }
             # Prescription records below carry the actual cancellation status.
             info.pop("rx")
         elif doc["kind"] == "Prescription":
@@ -172,7 +195,12 @@ def context(tx, p, data, now):
     return case
 
 
-def generate(case):
+def generate(case, form=None):
+    prompt = (
+        PROMPT.replace("dentist", "general physician")
+        if form and form["kind"] == "general"
+        else PROMPT
+    )
     check(dictation.chart_enabled(), "Chart processing is disabled.", 403)
     try:
         result = dictation.call(
@@ -183,13 +211,13 @@ def generate(case):
                 "reasoning_effort": "low",
                 "max_completion_tokens": 2400,
                 "messages": [
-                    {"role": "system", "content": PROMPT},
+                    {"role": "system", "content": prompt},
                     {"role": "user", "content": json.dumps(case, ensure_ascii=False)},
                 ],
                 "response_format": {
                     "type": "json_schema",
                     "json_schema": {
-                        "name": "dental_chart_review",
+                        "name": "outpatient_chart_review",
                         "strict": True,
                         "schema": SCHEMA,
                     },

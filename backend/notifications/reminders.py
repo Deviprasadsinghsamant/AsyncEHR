@@ -13,7 +13,9 @@ BOX = "push-outbox"
 
 
 def bind(tx, actor, cookie, data, now):
-    doctor = actor["role"] == "Dentist"
+    doctor = actor["role"] == "Dentist" or (
+        actor["role"] == "Doctor" and tx.get("live", {}).get("outpatientV2")
+    )
     check(doctor or actor.get("scope") == "Patient", "Notifications unavailable.", 403)
     device = digest(string(data.get("device"), 64))
     devices = tx.get(DEVICES, {})
@@ -32,6 +34,7 @@ def bind(tx, actor, cookie, data, now):
         devices[device] = dict(
             token=token,
             owner=actor["id"],
+            role=actor["role"],
             target="doctor" if doctor else actor["patient"],
             auth=account if doctor else "portal-" + digest(account),
             session=digest(session),
@@ -45,7 +48,12 @@ def bind(tx, actor, cookie, data, now):
 
 def enqueue(box, devices, target, kind, now, event, deadline):
     for key, item in devices.items():
-        if item["target"] != target or item["until"] <= now:
+        match = item["target"] == target
+        if item["target"] == "doctor":
+            match = (
+                target == "doctor" and item.get("role", "Dentist") == "Dentist"
+            ) or target == "staff-" + item["owner"]
+        if not match or item["until"] <= now:
             continue
         identity = digest(event + key + item["owner"])
         if identity not in box and len(box) < 1800:
@@ -85,7 +93,8 @@ def collect(tx, instant, box, devices):
                 .replace(tzinfo=instant.tzinfo)
                 .timestamp()
             )
-            for target, lead in (("doctor", 900), (a.get("patient"), 86400)):
+            recipient = "staff-" + a["providerId"] if a.get("providerId") else "doctor"
+            for target, lead in ((recipient, 900), (a.get("patient"), 86400)):
                 if target and 0 < start - now <= lead:
                     event = f"slot-{a['id']}-{start}"
                     current.update(
@@ -102,7 +111,7 @@ def collect(tx, instant, box, devices):
                     enqueue(
                         box,
                         devices,
-                        "doctor",
+                        "staff-" + item["author"] if item.get("author") else "doctor",
                         "reminder",
                         now,
                         "slot-" + item["id"],
@@ -120,7 +129,8 @@ def authorized(tx, d, now):
         return False
     if d["target"] == "doctor":
         return (
-            account["role"] == "Dentist"
+            account["role"] in ("Doctor", "Dentist")
+            and account["role"] == d.get("role", "Dentist")
             and account["sessions"].get(d["session"], 0) > now
         )
     return (
@@ -174,10 +184,15 @@ def dispatch(store, instant):
     def verify(get, put):
         tx = Batch(get)
         current = tx.get(DEVICES, {})
+        scheduled = {key: job for key, job, _ in jobs if job["scheduled"]}
+        if scheduled:
+            collect(tx, instant, scheduled, current)
         return [
             job
             for job in jobs
-            if current.get(job[1]["device"]) == job[2] and authorized(tx, job[2], now)
+            if (not job[1]["scheduled"] or job[0] in scheduled)
+            and current.get(job[1]["device"]) == job[2]
+            and authorized(tx, job[2], now)
         ]
 
     if jobs:

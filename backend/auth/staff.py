@@ -13,6 +13,7 @@ from argon2.exceptions import VerifyMismatchError
 from fastapi import HTTPException
 
 from backend.auth.guard import external
+from backend.auth.permissions import LEGACY, STAFF_ROLES, workspace
 from backend.infrastructure.storage import configured_store
 from backend.scheduling.queue import phone_number
 
@@ -32,10 +33,7 @@ def staff_key(phone):
 def provision(store, phone, name, role, password, replace=False, *, owner=False):
     if len(password) < 15 or len(password) > 128 or not password.strip():
         raise ValueError("Choose 15–128 characters.")
-    if (
-        role not in (("Owner",) if owner else ("Dentist", "Reception"))
-        or not name.strip()
-    ):
+    if role not in (("Owner",) if owner else STAFF_ROLES) or not name.strip():
         raise ValueError("Enter staff name and role.")
     key = staff_key(phone)
     password_hash = hasher.hash(password)
@@ -54,10 +52,16 @@ def provision(store, phone, name, role, password, replace=False, *, owner=False)
             failures=[],
             enabled=True,
         )
+        if old and role == old["role"] and "directoryScope" in old:
+            user["directoryScope"] = old["directoryScope"]
+        elif role == "Facility admin":
+            user["directoryScope"] = "" if old else "*"
         put(key, user)
         if not owner:
             roster[phone_number(phone)] = {
-                k: user[k] for k in ("id", "name", "role", "enabled")
+                k: user[k]
+                for k in ("id", "name", "role", "enabled", "directoryScope")
+                if k in user
             }
             put("org-staff", roster)
 
@@ -131,7 +135,7 @@ def login(store, phone, password, code="", *, owner=False):
     return key + "." + token
 
 
-def authenticate(get, cookie, logout=None):
+def authenticate(get, cookie, logout=None, *, directory=False, owner=False):
     key, _, token = cookie.partition(".")
     if key.startswith("staff-") and len(key) == 70 and key[6:].isalnum() and token:
         user = get(key)
@@ -147,9 +151,28 @@ def authenticate(get, cookie, logout=None):
             if logout:
                 del user["sessions"][digest(token)]
                 logout(key, user)
+            elif owner:
+                if user["role"] != "Owner":
+                    raise HTTPException(403, "Administrator required.")
+            elif directory:
+                if user["role"] not in STAFF_ROLES:
+                    raise HTTPException(403, "Staff access required.")
+            elif user["role"] not in LEGACY:
+                raise HTTPException(
+                    403,
+                    "Workspace unavailable.",
+                    headers={
+                        "X-Workspace": workspace(user["role"])
+                        if workspace(user["role"])
+                        else "desk"
+                        if user["role"] == "Doctor"
+                        and (get("live") or {}).get("outpatientV2")
+                        else "directory"
+                    },
+                )
             return {
                 k: user[k]
-                for k in ("id", "name", "role", "registration")
+                for k in ("id", "name", "role", "registration", "directoryScope")
                 if user.get(k)
             }
     raise HTTPException(401, "Sign in to continue.")

@@ -2,10 +2,12 @@ from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from backend.auth.staff import authenticate
-from backend.clinical import chart_review, dictation
+from backend.clinical import chart_review, dictation, forms
 from backend.clinical.records import Batch, check, record_key, ref
 from backend.clinical.service import audit
+from backend.facilities.directory import DIRECTORY_KEY
 from backend.infrastructure.tenants import cookie_name
+from backend.scheduling import encounters
 from backend.scheduling.queue import today
 
 
@@ -14,10 +16,42 @@ def voice(store, cookie):
 
     def access(get, request, pid, review):
         tx = Batch(get)
-        staff = authenticate(tx.get, request.cookies.get(cookie_name(cookie), ""))
-        check(staff["role"] == "Dentist", "Dentist required.", 403)
+        uid = request.headers.get("x-encounter")
+        staff = authenticate(
+            tx.get, request.cookies.get(cookie_name(cookie), ""), directory=bool(uid)
+        )
+        if tx.get("live", {}).get("outpatientV2"):
+            check(uid, "Open the assigned consultation first.", 403)
+            row = encounters.owned(tx, staff, uid, today(), pid)
+            forms.privileged(tx, row, staff, today())
+            plan = tx.get(DIRECTORY_KEY)
+            check(
+                not plan.get("pausedCare")
+                and row["status"] == "In consultation"
+                and not row.get("signed")
+                and row.get("form", {}).get("voice")
+                and forms.template(plan, row["service"])["voice"],
+                "Voice unavailable for this visit.",
+                403,
+            )
+            check(
+                request.headers.get("x-draft", "")
+                == (row.get("draft") or {}).get("id", "")
+                and request.headers.get("x-intake", "0")
+                == str(tx.get("intake-" + uid, {}).get("revision", 0)),
+                "Draft or observations changed. Review again.",
+            )
+            tx.encounter = row
+        else:
+            check(staff["role"] == "Dentist" and not uid, "Dentist required.", 403)
         p = tx.get(record_key(pid))
         check(p, "Chart unavailable.", 404)
+        if uid:
+            check(
+                p["profile"] == row.get("profileBase"),
+                "Shared history changed. Reconcile before using voice.",
+            )
+            p = dict(p, draft=row.get("draft"))
         check(dictation.permitted(p), "Record patient permission for Groq first.", 403)
         check(dictation.enabled(), "Voice processing is disabled.", 503)
         if review:
@@ -61,21 +95,28 @@ def voice(store, cookie):
                 staff["id"],
                 p["groqPermission"]["at"],
                 {"name": p["name"], "dob": p.get("dob")},
+                getattr(tx, "encounter", {}).get("form", {}),
+                p["version"],
             )
 
-        case, owner, granted, identity = store().run(authorize)
+        case, owner, granted, identity, form, version = store().run(authorize)
         result = (
-            chart_review.generate(case)
+            (chart_review.generate(case, form) if form else chart_review.generate(case))
             if review
             else dictation.analyse(
-                raw, mime, redact=lambda text: chart_review.redact(text, identity)
+                raw,
+                mime,
+                redact=lambda text: chart_review.redact(text, identity),
+                **({"form": form} if form else {}),
             )
         )
 
         def verify(get, put):
             _, staff, p = access(get, request, pid, review)
             check(
-                owner == staff["id"] and granted == p["groqPermission"]["at"],
+                owner == staff["id"]
+                and granted == p["groqPermission"]["at"]
+                and version == p["version"],
                 "Permission changed. Try again.",
                 403,
             )

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>AsyncEHR · Waiting-room design study</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,sans-serif;color:#123835;background:#f4f7f5;font-variant-numeric:tabular-nums}
+main{max-width:1370px;margin:auto;padding:clamp(16px,4vw,54px)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(28px,3.4vw,46px);letter-spacing:-.04em;line-height:1.15;margin:12px 0}
+header p,.guide{color:#496260}
+.cap{font-size:12px;font-weight:750;letter-spacing:.1em;text-transform:uppercase;color:#007362}
+nav{display:flex;gap:7px;flex-wrap:wrap;margin:26px 0 12px}
+button{font:inherit;font-weight:600;font-size:14px;background:white;color:#175047;border:1px solid #bdd1c9;border-radius:10px;padding:11px 15px;min-height:44px;cursor:pointer}
+button:hover{border-color:#006856}
+button[aria-pressed=true]{background:#006856;color:white;border-color:#006856}
+button:focus-visible{outline:3px solid #d58320;outline-offset:3px}
+.guide{min-height:3.2em;margin-bottom:8px;font-size:15px}
+.views{display:grid;grid-template-columns:minmax(0,2.55fr) minmax(260px,1fr);gap:22px}
+.label{margin:0 0 9px 2px}
+.tv,.phone{border-radius:22px;overflow:hidden}
+.tv{background:#0b3032;color:#fcfffc;padding:clamp(18px,2.4vw,32px)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tv h2{font-size:clamp(18px,2vw,27px);font-weight:600}
+.time{font-size:14px;color:#c4dfd9}
+.row{display:grid;grid-template-columns:15fr 30fr 55fr;align-items:center;gap:7px;border-bottom:1px solid #325253;padding:18px 0;font-size:clamp(18px,2.3vw,32px);font-weight:600}
+.columns{font-size:clamp(11px,1.1vw,15px);color:#badcd4;padding:30px 0 10px}
+.now{color:#8ff2cb;font-size:clamp(30px,4.5vw,60px);line-height:1.2}
+.waiting{display:flex;gap:clamp(9px,1.45vw,21px);flex-wrap:wrap}
+.empty{font-size:.76em;color:#c4dfd9}
+.tv footer{margin-top:22px;color:#d1e6e0}
+.phone{padding:24px;background:white;border:1px solid #d6e5dd}
+.phone h2{font-size:18px}
+.ticket{margin:24px 0 16px;font-size:15px;color:#466763}
+.ticket strong{display:block;color:#006856;font-size:66px;letter-spacing:-.04em;line-height:1.15}
+.place{background:#e6f7ef;border-radius:12px;padding:15px;font-weight:650;font-size:20px}
+.phone p{margin-top:15px}
+.phone small{display:block;margin-top:18px;color:#47625c}
+.warn{background:#fff0d7;color:#773d00}
+.paused{padding:70px 12px;text-align:center;font-size:24px}
+@media(max-width:960px){.views{grid-template-columns:1fr}.phone{max-width:420px}.row:not(.columns){font-size:3.2vw}.now{font-size:6vw}}
+@media(max-width:580px){.row:not(.columns){font-size:clamp(15px,4.4vw,22px)}.now{font-size:clamp(24px,7vw,34px)}.row{grid-template-columns:14fr 32fr 54fr}.waiting{gap:5px 10px}.tv footer{font-size:13px}button{flex:auto;padding:10px}.time{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="cap">AsyncEHR &nbsp; / &nbsp; Design study · Fictional data</div>
+    <h1>Where am I in the queue?</h1>
+    <p>Choose a moment in the same visit. Compare the shared waiting-room screen with the private view for token B17.</p>
+  </header>
+  <nav aria-label="Queue scenarios"></nav>
+  <div aria-live="polite" aria-atomic="true" class="guide" id="guide"></div>
+  <div class="views">
+    <section>
+      <h2 class="cap label">Waiting-room TV</h2>
+      <div class="tv">
+        <div class="bar"><h2>Outpatient reception</h2><span class="time" id="clock"></span></div>
+        <div id="screen"></div>
+        <footer id="notice"></footer>
+      </div>
+    </section>
+    <section>
+      <h2 class="cap label">Patient portal</h2>
+      <div class="phone">
+        <h2>Your visit · Room 02</h2>
+        <div class="ticket">Your token<strong>B17</strong></div>
+        <div class="place" id="place"></div>
+        <p id="status"></p>
+        <small id="privateNote"></small>
+      </div>
+    </section>
+  </div>
+  <noscript>Enable JavaScript to explore the fictional scenarios. No network connection is needed.</noscript>
+</main>
+<script>
+const moments = [
+  ['Check-in', '10:42:15', 'B14', ['B18','B16','B17','B19'], 'B15 is deferred. Two people are waiting ahead of B17. The patient already in the room is counted separately.'],
+  ['Priority changes', '10:43:00', 'B14', ['B18','B19','B16','B17'], 'A clinician moves B19 forward. B17 keeps the same token and moves to position four. Neither screen shows the reason.'],
+  ['Next visit starts', '10:47:00', 'B18', ['B19','B16','B17'], 'B14 is finished. The doctor starts B18 in one action. B17 now has two people waiting ahead. Room 04 is independent.'],
+  ['Your turn', '11:16:00', 'B17', [], 'After B19 and B16 finish, B17 goes into room 02. Their phone shows the room instead of a waiting position.'],
+  ['Offline · 30s', '10:47:00', 'B18', ['B19','B16','B17'], 'Replay the connection loss after B18 starts. At 30 seconds both screens flag the last known update as stale.'],
+  ['Offline · 60s', '10:47:00', null, [], 'At 60 seconds the TV clears all tokens. B17 can still see their own ticket, with no stale queue position.']
+]
+const el = id => document.getElementById(id)
+const buttons = moments.map(([label], i) => {
+  const button = document.createElement('button')
+  button.textContent = label
+  button.onclick = () => show(i)
+  document.querySelector('nav').append(button)
+  return button
+})
+function line(...values) {
+  const row = document.createElement('div')
+  row.className = 'row'
+  for (const value of values) {
+    const cell = document.createElement('div')
+    if (Array.isArray(value)) {
+      cell.className = 'waiting'
+      for (const token of value.length ? value : ['—']) {
+        const span = document.createElement('span')
+        span.textContent = token
+        cell.append(span)
+      }
+    } else cell.textContent = value
+    row.append(cell)
+  }
+  return row
+}
+function lane(room, current, waiting) {
+  const row = line(room, current || 'Available', waiting)
+  row.children[1].className = current ? 'now' : 'empty'
+  return row
+}
+function show(index) {
+  const [,time,now,waiting,description] = moments[index]
+  buttons.forEach((button,i) => button.setAttribute('aria-pressed',String(i === index)))
+  const offline = index >= 4
+  el('guide').textContent = description
+  el('clock').textContent = (offline ? 'Offline · Last update ' : 'Updated ') + time
+  const columns = line('Room','Now serving','Waiting in order')
+  columns.classList.add('columns')
+  if (now) el('screen').replaceChildren(columns, lane('02',now,waiting), lane('04','A09',['A10','A11']), lane('06',null,[]))
+  else {
+    const paused = document.createElement('p')
+    paused.className = 'paused'
+    paused.textContent = 'Queue updates paused'
+    el('screen').replaceChildren(paused)
+  }
+  el('notice').textContent = offline ? 'Connection lost. Please check with reception.' : 'Please keep your token. The order may change.'
+  const ahead = waiting.indexOf('B17')
+  el('place').classList.toggle('warn',offline)
+  el('place').textContent = !now ? 'Position unavailable' : now === 'B17' ? 'Your turn · Room 02' : 'Position ' + (ahead + 1) + ' · ' + ahead + ' waiting ahead'
+  el('status').textContent = !now ? 'Please ask reception for an update.' : (offline ? 'Last serving ' : 'Now serving ') + now
+  el('privateNote').textContent = offline ? 'Offline · Last update ' + time + '. The queue may have changed.' : 'Updated ' + time + ' · Order may change.'
+}
+show(0)
+</script>
+</body>
+</html>

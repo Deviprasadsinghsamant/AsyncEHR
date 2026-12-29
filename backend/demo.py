@@ -7,6 +7,28 @@ from backend.auth.staff import provision
 from backend.scheduling.queue import day_key, empty_day, empty_live, today
 
 
+def seed_directory(store):
+    """Offer a working setup path once, without undoing later demo changes."""
+    from backend.auth.staff import staff_key
+
+    if store.run(lambda get, put: get("demo-directory-ready")):
+        return
+    if not store.run(lambda get, put: get(staff_key("9000000088"))):
+        provision(store, "9000000088", "Dr. Asha Rao", "Doctor", "demo-visit-only")
+
+    def grant(get, put):
+        user = get(staff_key("9000000000"))
+        roster = get("org-staff") or {}
+        if user and "9000000000" in roster:
+            user["directoryScope"] = "*"
+            roster["9000000000"]["directoryScope"] = "*"
+            put(staff_key("9000000000"), user)
+            put("org-staff", roster)
+            put("demo-directory-ready", {"seeded": True})
+
+    store.run(grant)
+
+
 def seed(store):
     seed_portal(store)
     seed_suggestions(store)
@@ -120,7 +142,7 @@ def seed_portal(store):
     from backend.clinical.records import Batch, issue, register
     from backend.infrastructure.storage import LocalStore
 
-    if not isinstance(store, LocalStore):
+    if not isinstance(getattr(store,"root",store), LocalStore):
         raise ValueError("Never create sample records in a cloud database.")
 
     def example(get, put):

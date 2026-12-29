@@ -11,7 +11,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from backend.admin.organisation import routes as admin_routes
 from backend.api.charts import charts
+from backend.api.displays import displays
+from backend.api.facilities import facilities
 from backend.api.integrations import integrations
+from backend.api.outpatient import outpatient
 from backend.api.schedule import schedule
 from backend.api.sessions import sessions
 from backend.api.voice import voice
@@ -37,14 +40,17 @@ if DEMO and (os.getenv("FIRESTORE_PROJECT") or CLOUD):
     raise RuntimeError("Demo is restricted to isolated local storage.")
 store = LocalStore("data/demo.sqlite3") if DEMO else configured_store()
 if DEMO:
+    from backend.admin.owner import bootstrap
+    from backend.auth.staff import staff_key
     from backend.clinical.dictation import configure_demo
-    from backend.demo import seed
+    from backend.demo import seed, seed_directory
+    from backend.demo_outpatient import seed_parallel
 
     configure_demo()
 
     seed(store)
-    from backend.admin.owner import bootstrap
-    from backend.auth.staff import staff_key
+    seed_directory(store)
+    seed_parallel(store)
 
     if not scope(store, OWNERS).run(lambda get, put: get(staff_key("9000000099"))):
         bootstrap(store, "9000000099", "Demo owner", "demo-owner-only")
@@ -75,6 +81,14 @@ async def protect(request: Request, call_next):
                 in (
                     "",
                     "desk",
+                    "desk/settings",
+                    "nursing",
+                    "wards",
+                    "hospital",
+                    "pharmacy",
+                    "diagnostics",
+                    "billing",
+                    "display",
                     "care",
                     "portal",
                     "activate",
@@ -130,7 +144,19 @@ async def protect(request: Request, call_next):
         "camera=(), geolocation=(), microphone=(self)"
     )
     response.headers["X-Frame-Options"] = "DENY"
+    if request.scope["path"].startswith(
+        ("/display", "/api/v2/display", "/api/v2/me/queue")
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+        )
     return response
+
+
+@app.get("/display")
+def display_screen():
+    return FileResponse(WEB / "display.html")
 
 
 @app.get("/api/access")
@@ -151,7 +177,22 @@ if ADMIN:
         return FileResponse(WEB / "index.html")
 
 
+@app.get("/hospital")
+@app.get("/wards")
+@app.get("/pharmacy")
+def ward_simulation():
+    from backend.demo_outpatient import CODE as pilot
+
+    if not DEMO or clinic.get() != pilot:
+        return JSONResponse({"detail": "Ward simulation unavailable."}, 404)
+    return FileResponse(WEB / "index.html")
+
+
 @app.get("/desk")
+@app.get("/desk/settings")
+@app.get("/nursing")
+@app.get("/diagnostics")
+@app.get("/billing")
 @app.get("/activate")
 @app.get("/care")
 @app.get("/portal")
@@ -189,6 +230,11 @@ def get_store():
 
 
 app.include_router(admin_routes(lambda: store, get_store, ADMIN, CLOUD))
+app.include_router(facilities(get_store, SESSION_COOKIE))
+app.include_router(outpatient(get_store, SESSION_COOKIE, lambda: DEMO, lambda: today()))
+app.include_router(
+    displays(get_store, SESSION_COOKIE, PORTAL_COOKIE, CLOUD, lambda: today())
+)
 
 
 app.include_router(voice(get_store, SESSION_COOKIE))

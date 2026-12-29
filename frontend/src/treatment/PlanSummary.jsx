@@ -57,7 +57,7 @@ export function PlanQuote(props) {
     </Form>
   );
 }
-export function SittingBooking({ p, today, write, doctor }) {
+export function SittingBooking({ p, today, write, doctor, multi }) {
   const [choice, set] = useState("");
   const plan = doctor && current(p);
   const sessions = plan ? scheduleDates(plan.sessions, plan.start) : [];
@@ -99,6 +99,7 @@ export function SittingBooking({ p, today, write, doctor }) {
         </>
       )}
       <Slot
+        multi={multi}
         key={choice}
         day={chosen && chosen.target >= today ? chosen.target : today}
         today={today}

@@ -48,7 +48,20 @@ def dashboard(tx, data, now):
             if money and "net" in tx.get(day_key(day), {})
         ]
     )
-    active = tx.get("live", empty_live())["active"] if visits else []
+    live = tx.get("live", empty_live()) if visits else empty_live()
+    active = live["active"]
+    if visits and live.get("outpatientV2"):
+        from backend.facilities.directory import DIRECTORY_KEY
+
+        keys = [
+            "lane-" + uid
+            for uid, row in tx.get(DIRECTORY_KEY)["items"].items()
+            if row["kind"] == "assignment" and row["active"]
+        ]
+        tx.prefetch(keys)
+        active = [
+            ticket for key in keys for ticket in tx.get(key, {}).get("active", [])
+        ]
     total, hours, activity = Counter(), Counter(), Counter()
     series = []
     for day in dates:
@@ -61,6 +74,11 @@ def dashboard(tx, data, now):
         row["netBilled"] = row["billed"] - row["credits"]
         row["invoices"] = sum(e["kind"] == "Invoice" for e in ledger.get("entries", []))
         row["payments"] = sum(e["kind"] == "Receipt" for e in ledger.get("entries", []))
+        row["payments"] += ledger.get("shiftCounts", {}).get("Receipt", 0)
+        row["invoices"] += ledger.get("shiftCounts", {}).get("Invoice", 0)
+        if kind == "finance":
+            for h, net in ledger.get("shiftHours", {}).items():
+                hours[int(h)] += net
         if kind in ("overview", "clinical"):
             activity.update(daily.get("activity", {}))
         if kind == "finance":

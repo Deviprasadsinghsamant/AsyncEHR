@@ -32,6 +32,7 @@ function Reconcile({ report, day, write }) {
         write("close-day", {
           day,
           count: report.entries.length,
+          shiftRevision: report.shiftRevision || 0,
           opening: paise(opening),
           counted: paise(counted),
           reason: d.reason,
@@ -169,10 +170,20 @@ export function Ledger({
       <section className="card ledgerEntries">
         <header>
           <h2>
-            Transactions <span className="count">{r.entries.length}</span>
+            Legacy transactions{" "}
+            <span className="count">{r.entries.length}</span>
           </h2>
         </header>
-        {!r.entries.length && <p>No transactions recorded for this date.</p>}
+        {r.shiftCounts && (
+          <p>
+            Shift totals included above · {r.shiftCounts.Invoice || 0} invoices
+            · {r.shiftCounts.Receipt || 0} receipts · {r.openShifts || 0} shifts
+            pending. View individual postings at the billing desk.
+          </p>
+        )}
+        {!r.entries.length && !r.shiftCounts && (
+          <p>No transactions recorded for this date.</p>
+        )}
         {r.entries.map((x) => (
           <article className="line" key={x.id}>
             <small>{clock(x.time)}</small>

@@ -82,7 +82,10 @@ export function VoiceNote({ mode, demo, p, assistant, onDraft, close }) {
     try {
       if (file.size > 4194304 || !file.size)
         throw Error("Use a shorter, clear dictation.");
-      const note = await api("dictation", file, { "X-Chart": p.id });
+      const note = await api("dictation", file, {
+        "X-Chart": p.id,
+        ...assistant.headers,
+      });
       if (mounted.current) onDraft(note);
     } catch (e) {
       if (mounted.current) fallback(e.message);

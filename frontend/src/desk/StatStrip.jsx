@@ -1,7 +1,7 @@
 import { money } from "../shared/api";
 import { Icon } from "../shared/Icon";
 
-export function StatStrip({ waiting, closed, count, net }) {
+export function StatStrip({ waiting, closed, count, net, multi }) {
   const stats = [
     ["queue", "Waiting", waiting.filter((x) => x.status === "Waiting").length],
     ["calendar", "Scheduled", count],
@@ -10,7 +10,13 @@ export function StatStrip({ waiting, closed, count, net }) {
       "Completed",
       closed.filter((x) => x.status === "Completed").length,
     ],
-    ["rupee", "Net collected", money(net)],
+    multi
+      ? [
+          "clock",
+          "Deferred",
+          waiting.filter((x) => x.status === "Deferred").length,
+        ]
+      : ["rupee", "Net collected", money(net)],
   ];
   return (
     <section className="metrics" aria-label="Today at a glance">

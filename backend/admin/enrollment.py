@@ -79,7 +79,7 @@ def rotate(store, cookie, data):
     name = cookie.partition(".")[0]
 
     def read(get):
-        actor = authenticate(get, cookie)
+        actor = authenticate(get, cookie, owner=True)
         check(actor["role"] == "Owner", "Administrator required.", 403)
         return get(name)
 

@@ -1,5 +1,21 @@
 # AsyncClinic EHR & PHR | System design
 
+## Current expansion plan
+
+Start with the [system review](13-hospital-review.md) and [phased implementation plan](18-implementation-plan.md). Phase 1 adds the [facility and practitioner directory](../ORGANISATION.md#phase-1--team-and-services). [Phase 2](../ORGANISATION.md#phase-2--parallel-outpatient-care) enables parallel bookings, independent queues and private encounter drafts per clinic. [Phase 3](../ORGANISATION.md#phase-3--waiting-room-and-patient-queue) adds paired displays, patient queue status, recall and printable slips. [Phase 4](../ORGANISATION.md#phase-4--specialty-encounters-and-nursing-intake) adds nursing intake, versioned consultations, prescriptions and referrals. [Phase 5](../ORGANISATION.md#phase-5--diagnostics-and-billing) adds diagnostic results, accounts, payments and shift closing. [Phase 6](../ORGANISATION.md#phase-6--inpatient-foundation) simulates admissions, ward occupancy, transfers and handovers with fictional patients. [Phase 7](../ORGANISATION.md#phase-7--inpatient-continuity) extends the same simulation through bedside care, dispensing, clinical discharge, patient follow-up and financial settlement.
+
+| Decision | Design |
+|---|---|
+| How do we support multiple facilities, clinicians and roles on the current stack? | [Care platform architecture](14-care-platform.md) |
+| How does each patient know who is being seen and how many people are ahead? | [Scheduling, patient queue and waiting-room TV](15-queues-and-displays.md) |
+| How does the consultation change by specialty and include nurse-recorded vitals? | [Dynamic encounters](16-specialty-encounters.md) |
+| How do we connect consultations, tests, billing, beds, medicines and discharge? | [Hospital workflows](17-hospital-workflows.md) |
+| How do we rehearse each partner service and recover from failures? | [Phase 8 partner modules](19-partner-modules.md) |
+
+**[Preview the waiting-room TV and patient queue together](queue-study.html)**. Open the file locally in a browser and select a scenario. It uses fictional tokens and makes no network requests.
+
+## Original outpatient pilot
+
 **Recommendation** • Build a subscription service for independent clinics and hospital groups. Start with the full outpatient dental visit at one branch, then validate across two unrelated subscribers before expansion. Use one transactional backend, a responsive clinic workspace and a separate patient portal. Keep frequent lookups on the device and commit consequential actions centrally.
 
 The first product test is whether a receptionist, dentist, cashier and patient can complete this story without entering the same information twice.

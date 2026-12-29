@@ -36,6 +36,25 @@ export async function api(path, body, extra = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    const target = res.headers.get("X-Workspace");
+    if (
+      ["diagnostics", "billing", "pharmacy"].includes(target) &&
+      page !== "/" + target
+    )
+      location.replace(site("/" + target));
+    if (res.headers.get("X-Workspace") === "nursing" && page !== "/nursing")
+      location.replace(site("/nursing"));
+    if (
+      res.headers.get("X-Workspace") === "desk" &&
+      page !== "/desk" &&
+      page !== "/"
+    )
+      location.replace(site("/"));
+    if (
+      res.headers.get("X-Workspace") === "directory" &&
+      page !== "/desk/settings"
+    )
+      location.replace(site("/desk/settings"));
     if (res.status === 401 && !path.endsWith("login"))
       window.dispatchEvent(new Event("expired"));
     throw Object.assign(

@@ -14,6 +14,7 @@ import {
 } from "./navigation";
 const personal = {
   "My records": "book",
+  "My queue": "queue",
   Progress: "pulse",
   Reports: "file",
   Privacy: "lock",
@@ -102,11 +103,13 @@ export function ClinicShell({
   const [panel, setPanel] = useState("");
   const close = () => setPanel("");
   const reminderControls = useReminderControls(staff);
+  const assigned = staff.role === "Doctor";
   const doctor = staff.role === "Dentist";
   useEffect(() => {
     const onKey = (e) => {
       if (
         !portal &&
+        !assigned &&
         (e.ctrlKey || e.metaKey) &&
         e.key.toLowerCase() === "k" &&
         !document.querySelector("dialog[open]")
@@ -119,17 +122,27 @@ export function ClinicShell({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   const shortcuts = portal
-    ? ["My records", "Progress", "Appointments", "Reports", "Requests"]
+    ? [
+        "My records",
+        "My queue",
+        "Appointments",
+        "Progress",
+        "Reports",
+        "Requests",
+      ]
         .filter((k) => choices.includes(k))
         .slice(0, 4)
-    : ["Overview", "Queue", "Appointments", "Patients"];
+    : ["Overview", "Queue", "Appointments", assigned ? "History" : "Patients"];
   function link(name, short = false) {
     const local = portal || Boolean(desk) === Object.hasOwn(deskPages, name);
     const label =
       short === true
-        ? { "My records": "Records", Appointments: "Visits", Overview: "Home" }[
-            name
-          ] || name
+        ? {
+            "My records": "Records",
+            "My queue": "Queue",
+            Appointments: "Visits",
+            Overview: "Home",
+          }[name] || name
         : name === "KPIs"
           ? "Clinic KPIs"
           : name === "Queue"
@@ -175,13 +188,17 @@ export function ClinicShell({
       ) : (
         <>
           <h3>Workspace</h3>
-          {["Overview", "Queue", "Appointments", "Patients", "History"].map(
-            (name) => link(name),
-          )}
+          {["Overview", "Queue", "Appointments", "Patients", "History"]
+            .filter((k) => !assigned || k !== "Patients")
+            .map((name) => link(name))}
           <h3>Clinic</h3>
           {["Inbox", "Availability", "Catalogue", "Ledger", "KPIs"]
-            .filter((k) => staffCanOpen(k, doctor))
+            .filter((k) => !assigned && staffCanOpen(k, doctor))
             .map((name) => link(name))}
+          <a className="navItem" href={site("/desk/settings")}>
+            <Icon name="clinic" />
+            Team &amp; services
+          </a>
         </>
       )}
     </nav>
@@ -218,7 +235,7 @@ export function ClinicShell({
             {portal ? "Patient portal" : clinic}
           </div>
           <div className="topTools">
-            {!portal && (
+            {!portal && !assigned && (
               <button
                 type="button"
                 className="globalSearch"

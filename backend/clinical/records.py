@@ -17,7 +17,16 @@ from backend.auth.staff import digest
 from backend.scheduling.queue import check, day_key, empty_live, find, phone_number
 
 DENTIST = "Dentist"
-FINANCIAL = {"Quote", "Invoice", "Receipt", "Credit", "Refund"}
+FINANCIAL = {
+    "Quote",
+    "Invoice",
+    "Receipt",
+    "Credit",
+    "Refund",
+    "Statement",
+    "Allocation",
+    "Reversal",
+}
 FDI = {10 * q + n for q in range(1, 5) for n in range(1, 9)}
 
 
@@ -271,8 +280,15 @@ def sync_booking(get, put, appointment, day):
         day=str(day),
         **{k: appointment[k] for k in ("id", "time", "duration", "status", "visit")},
     )
-    if appointment.get("dentist"):
-        patient["appointments"][appointment["id"]]["dentist"] = appointment["dentist"]
+    for field in (
+        "dentist",
+        "serviceName",
+        "facilityName",
+        "roomName",
+        "specialtyName",
+    ):
+        if appointment.get(field):
+            patient["appointments"][appointment["id"]][field] = appointment[field]
     patient["version"] += 1
     put(record_key(pid), patient)
 
@@ -464,7 +480,7 @@ def document(tx, p, key):
     return {**original, **meta}
 
 
-def clinical_draft(tx, p, d):
+def clinical_draft(tx, p, d, encounter=None):
     result = fields(
         d, "history allergies current complaint exam assessment plan advice", 3000, True
     )
@@ -478,7 +494,7 @@ def clinical_draft(tx, p, d):
     prior = p.get("draft")
     if prior:
         check(
-            result["entry"] == prior["entry"],
+            result["entry"] == prior.get("entry", (encounter or {}).get("id")),
             "Finish the pending draft before changing visits.",
         )
     result["teeth"] = []
@@ -522,7 +538,7 @@ def clinical_draft(tx, p, d):
         from backend.clinical.treatment import patient_copy
 
         result["treatment"] = patient_copy(tx, p, d["treatment"])
-    if result["entry"] and not prior:
+    if result["entry"] and not prior and not encounter:
         entry = find(tx.get("live", empty_live())["active"], result["entry"])
         check(
             entry.get("patient") == p["id"] and entry["status"] == "In consultation",
@@ -556,7 +572,7 @@ def sign(tx, p, d, actor, now, demo):
         )
         check(
             demo or registration,
-            "Enter your dental council registration number once to print it on prescriptions.",
+            "A clinician registration is required to print prescriptions.",
             422,
         )
         for line in rx:
@@ -591,6 +607,16 @@ def sign(tx, p, d, actor, now, demo):
         teeth=draft["teeth"],
         registration="DEMO ONLY" if demo else registration or "",
     )
+    if draft.get("signedForm"):
+        content.update(
+            specialty=draft["serviceName"],
+            formRevision=draft["templateRevision"],
+            printVersion=draft["signedForm"]["printVersion"],
+            facility=draft["site"],
+        )
+        for field in ("complaint", "exam", "assessment", "plan", "advice", "followUp"):
+            if field not in draft["patientFields"]:
+                content.pop(field, None)
     if draft.get("treatment"):
         plan = draft["treatment"]
         content.update(

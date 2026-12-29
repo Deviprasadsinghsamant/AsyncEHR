@@ -5,10 +5,30 @@ import { money, clock, dateText, portal } from "../shared/api";
 import { Document } from "./Document";
 
 const groups = {
-  Visits: ["Visit", "Summary", "Addendum", "Procedure"],
+  Visits: [
+    "Visit",
+    "Summary",
+    "Specialty summary",
+    "Imported summary",
+    "Referral outcome",
+    "Discharge",
+    "Addendum",
+    "Procedure",
+  ],
   Medicines: ["Prescription"],
-  Files: ["Image", "Report"],
-  Billing: ["Invoice", "Receipt", "Refund", "Quote", "Credit", "Acceptance"],
+  Files: ["Image", "Report", "Result"],
+  Billing: [
+    "Invoice",
+    "Receipt",
+    "Refund",
+    "Statement",
+    "Allocation",
+    "Reversal",
+    "Pricing",
+    "Quote",
+    "Credit",
+    "Acceptance",
+  ],
 };
 const glyph = {
   Visits: "tooth",
@@ -19,8 +39,10 @@ const glyph = {
 const labels = {
   Visit: "Consultation",
   Summary: "Visit summary",
+  Discharge: "Discharge summary",
   Image: "Clinical image",
   Report: "Patient report",
+  Result: "Diagnostic result",
   Addendum: "Correction",
 };
 function group(m) {

@@ -43,6 +43,10 @@ def free(record, day, now):
 
 def availability(tx, data, actor, now):
     day = date_for(data.get("day"), now)
+    if tx.get("live", {}).get("outpatientV2"):
+        from backend.scheduling import calendar
+
+        return calendar.slots(tx, day, actor, now)
     record = tx.get(day_key(day), empty_day())
     result = {"day": str(day), "slots": free(record, day, now)}
     if actor["role"] == "Patient":
@@ -56,6 +60,12 @@ def availability(tx, data, actor, now):
 
 def publish(tx, data, actor, now):
     day = date_for(data.get("day"), now)
+    live = tx.get("live", {})
+    if live.get("outpatientV2"):
+        from backend.scheduling import calendar
+
+        check(not live.get("pausedCare"), "Outpatient changes paused.")
+        return calendar.publish(tx, day, data, actor, now)
     record = tx.get(day_key(day), empty_day())
     revision = record.get("publication", 0)
     check(
@@ -107,6 +117,17 @@ def publish(tx, data, actor, now):
 def reserve(tx, p, cmd, actor, now):
     check(actor["scope"] == "Patient", "Use the patient's own account.", 403)
     day = date_for(cmd.data.get("day"), now)
+    live = tx.get("live", {})
+    if live.get("outpatientV2"):
+        from backend.admin.subscription import check_intake
+        from backend.notifications.reminders import notify
+        from backend.scheduling import calendar
+
+        check(not live.get("pausedCare"), "Outpatient changes paused.")
+        check_intake(live, now.date())
+        a = calendar.reserve(tx, p, cmd, actor, day, now)
+        notify(tx, "staff-" + a["providerId"], "incoming", now)
+        return a["id"]
     schedule = tx.get(day_key(day), empty_day())
     slot = next(
         (s for s in free(schedule, day, now) if s["time"] == cmd.data.get("time")), None

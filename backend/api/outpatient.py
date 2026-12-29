@@ -1,0 +1,263 @@
+"""Scoped configuration, intake and clinical handoff commands."""
+
+from uuid import UUID
+
+from fastapi import APIRouter, Request
+from pydantic import BaseModel, Field
+
+from backend.auth.permissions import CLINICIANS, require_access
+from backend.auth.staff import authenticate, digest
+from backend.clinical import forms, intake, referrals
+from backend.clinical.records import Action, Batch, as_date, check, record_key, ref
+from backend.clinical.service import audit, perform
+from backend.facilities.directory import DIRECTORY_KEY
+from backend.infrastructure.tenants import cookie_name
+from backend.scheduling.queue import empty_live
+
+
+class Mutation(BaseModel):
+    request_id: UUID
+    action: str = Field(max_length=40)
+    data: dict
+
+
+def outpatient(store, cookie, demo, clock):
+    router = APIRouter(prefix="/api/v2")
+
+    def run(request, fn, command=None, resource="", recheck=None):
+        def execute(get, put):
+            tx = Batch(get)
+            actor = authenticate(
+                tx.get, request.cookies.get(cookie_name(cookie), ""), directory=True
+            )
+            now = clock()
+            plan = tx.get(DIRECTORY_KEY, {})
+            check(plan.get("outpatientV2"), "Parallel outpatient care is off.")
+            if command:
+                key = "opd-event-" + command.request_id.hex
+                sig = digest(
+                    actor["id"]
+                    + request.url.path
+                    + resource
+                    + command.model_dump_json()
+                )
+                previous = tx.get(key)
+                if previous:
+                    check(previous["signature"] == sig, "Request ID already used.")
+                    if recheck:
+                        recheck(tx, actor, plan, now)
+                    return previous["result"]
+            result = fn(tx, actor, plan, now)
+            if command:
+                tx.put(
+                    key,
+                    {
+                        "signature": sig,
+                        "result": result,
+                        "actor": actor["id"],
+                        "action": command.action,
+                        "at": now.isoformat(),
+                        "resource": resource,
+                    },
+                )
+            tx.flush(put)
+            return result
+
+        return store().run(execute)
+
+    def nurses(tx):
+        return {
+            a["id"]: a["name"]
+            for a in tx.get("org-staff", {}).values()
+            if a["enabled"] and a["role"] == "Nurse"
+        }
+
+    @router.get("/clinical-config")
+    def config(request: Request, facility: str):
+        def read(tx, actor, plan, now):
+            require_access(actor, "directory.manage", ref(facility))
+            services = {
+                k: forms.template(plan, k)
+                for k, v in plan["items"].items()
+                if v.get("facility") == facility
+                and v["kind"] == "service"
+                and v["active"]
+            }
+            return dict(
+                services=services,
+                packs={k: forms.pack(plan["items"][k]["specialty"]) for k in services},
+                nurses=nurses(tx) if actor.get("directoryScope") == "*" else {},
+                coverage=plan.get("nurses", {})
+                if actor.get("directoryScope") == "*"
+                else {},
+                revision=plan["revision"],
+            )
+
+        return run(request, read)
+
+    @router.post("/clinical-config")
+    def configure(request: Request, cmd: Mutation):
+        def save(tx, actor, plan, now):
+            d = cmd.data
+            check(
+                not plan.get("paused") and plan["revision"] == d.get("revision"),
+                "Refresh the directory before saving.",
+            )
+            if cmd.action == "publish":
+                forms.publish(tx, actor, plan, d, now)
+                target = d["service"]
+            else:
+                require_access(actor, "directory.manage")
+                target = ref(d.get("nurse"))
+                check(
+                    cmd.action == "coverage" and target in nurses(tx),
+                    "Choose an enabled nurse.",
+                )
+                selected = d.get("lanes")
+                check(
+                    isinstance(selected, list)
+                    and len(selected) <= 30
+                    and all(
+                        plan["items"].get(ref(k), {}).get("kind") == "assignment"
+                        and plan["items"][k]["active"]
+                        for k in selected
+                    ),
+                    "Choose up to 30 active duties.",
+                )
+                coverage = plan.setdefault("nurses", {})
+                if selected:
+                    through = as_date(d.get("through"))
+                    check(through >= now.date(), "Coverage has expired.")
+                    coverage[target] = dict(
+                        lanes=list(set(selected)), through=str(through)
+                    )
+                else:
+                    coverage.pop(target, None)
+            plan["revision"] += 1
+            tx.put(DIRECTORY_KEY, plan)
+            audit(tx, actor, cmd.action, "", now, target)
+            return {"revision": plan["revision"]}
+
+        return run(request, save, cmd)
+
+    @router.get("/intakes")
+    def worklist(request: Request, lane: str = ""):
+        def read(tx, actor, plan, now):
+            choices = intake.duties(tx, actor, now)
+            key = lane or next(iter(choices), "")
+            check(not key or key in choices, "Duty unavailable.", 403)
+            tickets = tx.get("lane-" + key, empty_live())["active"] if key else []
+            return dict(
+                staff=actor,
+                wards=demo() and bool(tx.get("ward-directory")),
+                lanes=[dict(id=x["id"], label=x["label"]) for x in choices.values()],
+                lane=key,
+                tickets=[
+                    {
+                        k: t.get(k)
+                        for k in (
+                            "id",
+                            "token",
+                            "name",
+                            "status",
+                            "urgent",
+                            "acknowledged",
+                            "revision",
+                        )
+                    }
+                    for t in tickets
+                    if t["status"] in ("Intake", "Waiting", "In consultation")
+                ],
+            )
+
+        return run(request, read)
+
+    @router.get("/intakes/{uid}")
+    def open_intake(request: Request, uid: str):
+        def read(tx, actor, plan, now):
+            lane, head, item, data = intake.context(tx, actor, uid, now)
+            patient = tx.get(record_key(item["patient"]))
+            audit(tx, actor, "intake-open", patient["id"], now, uid)
+            return dict(
+                data,
+                header=intake.header(patient),
+                units=intake.UNITS,
+                status=item["status"],
+                token=item["token"],
+                ticketRevision=item["revision"],
+                duty=lane["label"],
+            )
+
+        return run(request, read)
+
+    @router.post("/intakes/{uid}/observations")
+    def observations(request: Request, uid: str, cmd: Mutation):
+        def save(tx, actor, plan, now):
+            result = intake.update(
+                tx, actor, uid, dict(cmd.data, action=cmd.action), now
+            )
+            audit(tx, actor, "intake-" + cmd.action, cmd.data["patient"], now, uid)
+            return result
+
+        return run(request, save, cmd, uid)
+
+    @router.get("/referrals")
+    def inbox(request: Request):
+        def read(tx, actor, plan, now):
+            check(actor["role"] in CLINICIANS, "Clinician required.", 403)
+            from backend.scheduling.roster import roster
+
+            allowed = roster(tx, now.date(), actor)
+            return {
+                "items": [
+                    r
+                    for r in tx.get("referrals-" + actor["id"], {}).values()
+                    if r["sender"] == actor["id"]
+                    or allowed.get(r["to"], {}).get("state") == "Active"
+                ]
+            }
+
+        return run(request, read)
+
+    @router.post("/referrals/{uid}")
+    def referral(request: Request, uid: str, cmd: Mutation):
+        def save(tx, actor, plan, now):
+            check(actor["role"] in CLINICIANS, "Clinician required.", 403)
+            result = referrals.update(
+                tx,
+                actor,
+                uid,
+                dict(cmd.data, action=cmd.action, request_id=cmd.request_id),
+                now,
+            )
+            audit(
+                tx,
+                actor,
+                "referral-" + cmd.action,
+                tx.get("referral-" + uid)["patient"],
+                now,
+                uid,
+            )
+            return result
+
+        return run(request, save, cmd, uid)
+
+    @router.post("/encounters/{uid}/actions")
+    def encounter_action(request: Request, uid: str, cmd: Action):
+        return perform(
+            store(),
+            request.cookies.get(cookie_name(cookie), ""),
+            cmd,
+            demo=demo(),
+            scoped=ref(uid),
+        )
+
+    from backend.api.expansion import mount as hospital
+    from backend.api.operations import mount
+    from backend.api.wards import mount as wards
+
+    hospital(router, run, Mutation, store, demo)
+
+    wards(router, run, Mutation, store, demo)
+    mount(router, run, Mutation)
+    return router
