@@ -5,14 +5,23 @@ import { api, uuid } from "../shared/api";
 import { Button, Field, Form } from "../shared/UI";
 import { RecordHistory } from "./RecordHistory";
 
-export function GeneralVisit({ note, close, cache }) {
+export function GeneralVisit({ note, close, cache, dirty }) {
+  useEffect(() => {
+    const guard = (e) => {
+      if (dirty.current) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, []);
   const [p, set] = useState(note.chart),
     [catalog, reference] = useState(null),
     [doc, show] = useState(null),
     [error, fail] = useState(""),
     [correct, amend] = useState(false);
-  const dirty = useRef(false),
-    pending = useRef(null);
+  const pending = useRef(null);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [note.id, p.signed]);

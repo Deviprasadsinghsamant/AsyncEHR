@@ -39,6 +39,18 @@ class DisplayTests(unittest.TestCase):
             "preview": False,
         }
 
+    def test_economical_queue(self):
+        body = dict(enabled=True, economical=True, revision=1)
+        self.post(self.desk, "v2/display-settings", 403, **body)
+        self.post(self.a, "v2/display-settings", **body)
+        self.assertTrue(self.board(self.desk)["economicalQueue"])
+        portal = self.login(account="demo-patient")
+        self.assertTrue(portal.get(BASE + "v2/me/queue").json()["manual"])
+        self.post(
+            self.a, "v2/display-settings", enabled=True, economical=False, revision=2
+        )
+        self.assertFalse(portal.get(BASE + "v2/me/queue").json()["manual"])
+
     def test_pairing_isolation_expiry_and_revocation(self):
         self.assertEqual(self.screen.get(self.route).status_code, 401)
         pairing = self.challenge()

@@ -320,7 +320,7 @@ dialog::backdrop {
   padding: clamp(34px, 4vw, 80px);
   border-radius: 24px;
 }
-.welcomeScene .dentalArt {
+.welcomeScene .careArt {
   width: 92%;
   max-height: 52vh;
   align-self: center;
@@ -375,7 +375,7 @@ dialog::backdrop {
   .welcomeScene .brand {
     font-size: 1.23rem;
   }
-  .welcomeScene .dentalArt {
+  .welcomeScene .careArt {
     position: absolute;
     width: min(45%, 200px);
     right: 0;

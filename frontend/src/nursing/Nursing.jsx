@@ -1,7 +1,7 @@
+import { StaffShell } from "../shared/ClinicShell";
 import { useState, useEffect } from "react";
 import { api, uuid, demographics } from "../shared/api";
-import { logout } from "../shared/Push";
-import { Brand, Button, Empty, Field, Check, Form } from "../shared/UI";
+import { Button, Empty, Field, Check, Form } from "../shared/UI";
 import { Observations } from "../clinical/Observations";
 
 function Measurements({ item, back, refresh, clinician }) {
@@ -263,96 +263,106 @@ export function Nursing() {
     load();
   }, []);
   return (
-    <main className="nursePage stack">
-      <header className="row">
-        <Brand />
-        <div className="row">
-          {board?.wards && <Button href="/wards">Wards</Button>}
-          {board?.staff.role !== "Nurse" && <Button href="/">Desk</Button>}
-          <Button onClick={logout}>Sign out</Button>
+    <StaffShell workspace="Nursing intake" data={board}>
+      <main className="nursePage stack">
+        <div className="pageHeading">
+          <div>
+            <h1>Nursing intake</h1>
+          </div>
+          {!item && (
+            <Button
+              disabled={busy}
+              onClick={() => load(board?.lane)}
+              icon="refresh"
+            >
+              Refresh
+            </Button>
+          )}
         </div>
-      </header>
-      <div className="pageHeading">
-        <div>
-          <small>{board?.staff.name} · Outpatient services</small>
-          <h1>Nursing intake</h1>
-        </div>
-        {!item && (
-          <Button
-            disabled={busy}
-            onClick={() => load(board?.lane)}
-            icon="refresh"
-          >
-            Refresh
-          </Button>
+        {error && (
+          <div role="alert" className="error">
+            {error}
+          </div>
         )}
-      </div>
-      {error && (
-        <div role="alert" className="error">
-          {error}
-        </div>
-      )}
-      {item ? (
-        <Measurements
-          clinician={board.staff.role !== "Nurse"}
-          key={item.ticket}
-          item={item}
-          back={() => load(board.lane)}
-          refresh={() => load("", item.ticket)}
-        />
-      ) : (
-        board && (
-          <section className="card stack">
-            {!board.lanes.length ? (
-              <Empty>
-                No active coverage. Contact your facility administrator.
-              </Empty>
-            ) : (
-              <>
-                <Field
-                  label="Assigned queue"
-                  name="lane"
-                  options={board.lanes.map((x) => ({
-                    value: x.id,
-                    label: x.label,
-                  }))}
-                  value={board.lane}
-                  onChange={(e) => load(e.target.value)}
-                />
-                {!board.tickets.length && (
-                  <Empty>No current patients in this queue.</Empty>
-                )}
-                {[...board.tickets]
-                  .sort(
-                    (a, b) =>
-                      Number(!!b.urgent) - Number(!!a.urgent) ||
-                      Number(b.status === "Intake") -
-                        Number(a.status === "Intake"),
-                  )
-                  .map((t) => (
-                    <article className="line" key={t.id}>
-                      <span className="token">{t.token}</span>
-                      <div className="grow">
-                        <strong>{t.name}</strong>
-                        <small>
-                          {t.status}{" "}
-                          {t.urgent && !t.acknowledged ? " · Urgent" : ""}
-                        </small>
-                      </div>
-                      <Button
-                        disabled={busy}
-                        primary={t.status === "Intake"}
-                        onClick={() => load("", t.id)}
-                      >
-                        Vitals
-                      </Button>
-                    </article>
-                  ))}
-              </>
-            )}
-          </section>
-        )
-      )}
-    </main>
+        {item ? (
+          <Measurements
+            clinician={board.staff.role !== "Nurse"}
+            key={item.ticket}
+            item={item}
+            back={() => load(board.lane)}
+            refresh={() => load("", item.ticket)}
+          />
+        ) : (
+          board && (
+            <section className="card stack">
+              {!board.lanes.length ? (
+                <Empty>
+                  No active coverage. Contact your facility administrator.
+                </Empty>
+              ) : (
+                <>
+                  {board.lanes.length === 1 &&
+                  board.lanes[0].id === board.lane ? (
+                    <div className="stack assignedQueue">
+                      <small>Assigned queue</small>
+                      <strong>{board.lanes[0].label}</strong>
+                    </div>
+                  ) : (
+                    <div className="stack assignedQueue">
+                      <Field
+                        label="Assigned queue"
+                        name="lane"
+                        options={board.lanes.map((x) => ({
+                          value: x.id,
+                          label: x.label,
+                        }))}
+                        value={board.lane}
+                        onChange={(e) => load(e.target.value)}
+                      />
+                      <small className="laneContext">
+                        {board.lanes
+                          .find((x) => x.id === board.lane)
+                          ?.label.split(" · ")
+                          .slice(1)
+                          .join(" · ")}
+                      </small>
+                    </div>
+                  )}
+                  {!board.tickets.length && (
+                    <Empty>No current patients in this queue.</Empty>
+                  )}
+                  {[...board.tickets]
+                    .sort(
+                      (a, b) =>
+                        Number(!!b.urgent) - Number(!!a.urgent) ||
+                        Number(b.status === "Intake") -
+                          Number(a.status === "Intake"),
+                    )
+                    .map((t) => (
+                      <article className="line" key={t.id}>
+                        <span className="token">{t.token}</span>
+                        <div className="grow">
+                          <strong>{t.name}</strong>
+                          <small>
+                            {t.status}{" "}
+                            {t.urgent && !t.acknowledged ? " · Urgent" : ""}
+                          </small>
+                        </div>
+                        <Button
+                          disabled={busy}
+                          primary={t.status === "Intake"}
+                          onClick={() => load("", t.id)}
+                        >
+                          Vitals
+                        </Button>
+                      </article>
+                    ))}
+                </>
+              )}
+            </section>
+          )
+        )}
+      </main>
+    </StaffShell>
   );
 }

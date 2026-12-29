@@ -281,6 +281,9 @@ class Expansion(unittest.TestCase):
             lambda get, put: get("patient-" + self.pid)["timeline"][0]
         )
         self.assertFalse(visible(meta, dict(role="Patient", scope="Family")))
+        self.act(
+            self.b, "network", "create", expected=409, receiver=self.did, **self.match
+        )
         x = self.act(
             self.b,
             "network",
@@ -389,3 +392,18 @@ class Expansion(unittest.TestCase):
             claim("reconcile", x, amount=7000, reference="3", shift=shift, key=key)
         self.assertEqual(account()["totals"]["due"], 0)
         self.assertEqual(account()["totals"]["net"], 10000)
+
+        # Recover just this clinic, including the active bed claim and both payments.
+        from copy import copy
+
+        from backend.infrastructure.storage import CloudStore
+        from operations.recovery import archive, drill
+
+        store = copy(self.store.root)
+        if isinstance(store, CloudStore):
+            store.docs = store.ref((opd.CODE, "live")).parent
+        password = uuid4().hex
+        scope = "test/" + opd.CODE
+        recovered = drill(archive(store, scope, password), scope, password)
+        self.assertEqual(recovered["occupied_beds"], 1)
+        self.assertEqual(recovered["ledger_entries"], 3)

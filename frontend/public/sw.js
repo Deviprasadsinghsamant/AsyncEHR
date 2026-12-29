@@ -55,7 +55,7 @@ self.addEventListener("push", (e) => {
   const msg = e.data?.json()?.data;
   if (!/^(?:\/c\/org-[a-f0-9]{12}\/)?(?:portal|care)$/.test(msg?.area)) return;
   e.waitUntil(
-    self.registration.showNotification("AsyncClinic", {
+    self.registration.showNotification("AsyncEHR", {
       body:
         msg.kind === "reminder"
           ? "You have a reminder. Sign in for details."

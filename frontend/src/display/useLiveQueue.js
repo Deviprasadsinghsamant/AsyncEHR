@@ -5,7 +5,7 @@ import { announced, freshness } from "./freshness";
 export async function request(route, post = false, signal) {
   const response = await fetch(site("/api/v2/" + route), {
     method: post ? "POST" : "GET",
-    headers: { "X-Clinic": "1" },
+    headers: { "X-Clinic": "1", "X-Clinic-Protocol": "2" },
     cache: "no-store",
     signal,
   });
@@ -40,7 +40,7 @@ export function useLiveQueue(tv, onSound) {
     function watchdog() {
       if (!last || (tv && !last.data.rooms.length)) return;
       const mode = freshness(performance.now() - last.at, last.limit);
-      if (mode === "expired") blank("expired");
+      if (mode === "expired") blank(last.data.manual ? "manual" : "expired");
       else if (mode === "stale" && !last.stale) {
         last.stale = true;
         show({ mode, data: last.data });
@@ -90,6 +90,7 @@ export function useLiveQueue(tv, onSound) {
           last = null;
           return;
         }
+        if (!tv && data.manual) return;
         const period = tv
           ? data.rooms.length
             ? 15000
@@ -125,7 +126,8 @@ export function useLiveQueue(tv, onSound) {
       if (ended) return;
       cancel();
       blank("loading");
-      if (!document.hidden) poll();
+      if (!document.hidden && navigator.onLine) poll();
+      else if (!document.hidden) blank("expired");
     }
     function hide() {
       if (ended) return;
@@ -133,6 +135,7 @@ export function useLiveQueue(tv, onSound) {
       blank("loading");
     }
     function offline() {
+      cancel();
       errors++;
       if (!ended && !last) blank("expired");
     }

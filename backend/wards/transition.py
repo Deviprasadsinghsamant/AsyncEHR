@@ -329,6 +329,7 @@ def apply(tx, book, r, p, w, actor, action, d, now):
     data = dict(
         r["plan"],
         attending=actor["name"],
+        registration=actor.get("registration", ""),
         admitted=r["admitted"],
         clinicalDischarge=now.isoformat(),
         followUpTime=r["due"],

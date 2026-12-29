@@ -16,6 +16,7 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 from backend.clinical.records import Batch, catalogue, phone_index
 from backend.documents.reports import pages
 from backend.infrastructure.storage import CloudStore, LocalStore
+from backend.infrastructure.tenants import CODE
 
 LIMIT = 10000
 MAX = 128 * 1024 * 1024
@@ -38,12 +39,17 @@ def bounded(rows):
     return data
 
 
-def records(store):
+def records(store, tenant=""):
     if isinstance(store, LocalStore):
         with closing(sqlite3.connect(store.path)) as db:
             return bounded(
-                (key, json.loads(body))
+                (key.removeprefix(tenant + ":") if tenant else key, json.loads(body))
                 for key, body in db.execute("SELECT id,body FROM docs")
+                if (
+                    key.startswith(tenant + ":")
+                    if tenant
+                    else not CODE.fullmatch(key.partition(":")[0])
+                )
             )
     from google.cloud import firestore
 
@@ -63,7 +69,8 @@ def cipher(password, salt):
 
 
 def archive(store, scope, password):
-    rows = records(store)
+    tenant = scope.partition("/")[2]
+    rows = records(store, tenant if CODE.fullmatch(tenant) else "")
     obj = dict(scope=scope, created=datetime.now(timezone.utc).isoformat(), data=rows)
     salt = os.urandom(16)
     return HEADER + salt + cipher(password, salt).encrypt(json.dumps(obj).encode())
@@ -73,6 +80,56 @@ def validate(get, keys):
     totals = {"charts": 0, "documents": 0, "ledger_entries": 0, "report_pages": 0}
     tx = Batch(get)
     catalogue(tx)
+    postings = {}
+    occupied = set()
+    book = get("ward-directory") or {}
+    for wid in book.get("wards", {}):
+        ward = get("ward-" + wid)
+        if not ward or ward["id"] != wid:
+            raise ValueError("Missing ward.")
+        for bed in ward["beds"].values():
+            if bed["state"] != "Occupied":
+                continue
+            aid = bed["admission"]
+            stay = get("admission-" + aid)
+            if not stay or aid in occupied or stay["status"] != "Admitted":
+                raise ValueError("Invalid bed assignment.")
+            occupied.add(aid)
+            claim = get("admission-claim-" + stay["patient"]) or {}
+            account = get(stay["account"]) or {}
+            if (
+                claim.get("id") != aid
+                or claim.get("stay") != stay["stay"]
+                or claim.get("bed") != bed["id"]
+                or claim.get("ward") != wid
+                or stay["ward"] != wid
+                or stay["bed"] != bed["id"]
+                or account.get("inpatientStay") != stay["stay"]
+            ):
+                raise ValueError("Broken stay, bed or account link.")
+            for case, module in stay.get("unitCases", {}).items():
+                row = get("hospital-" + case) or {}
+                if row.get("stay") != stay["stay"] or row.get("module") != module:
+                    raise ValueError("Broken specialist unit link.")
+    totals["occupied_beds"] = len(occupied)
+    for key in keys:
+        if key.startswith("posting-"):
+            entry = get(key)
+            if entry["kind"] in ("Invoice", "Receipt", "Credit", "Refund"):
+                postings.setdefault("money-" + entry["time"][:10], []).append(entry)
+            elif entry["kind"] not in (
+                "Pricing",
+                "Statement",
+                "Allocation",
+                "Reversal",
+            ):
+                raise ValueError("Unknown facility posting.")
+        if key.startswith("admission-") and not key.startswith("admission-claim-"):
+            r = get(key)
+            if r.get("status") == "Admitted" and r["id"] not in occupied:
+                raise ValueError("Occupied bed missing.")
+    if not set(postings).issubset(keys):
+        raise ValueError("Missing financial day.")
     for key in keys:
         if key.startswith("patient-"):
             p = get(key)
@@ -100,14 +157,17 @@ def validate(get, keys):
                 "Refund": "refunded",
             }
             amounts = dict.fromkeys(cols.values(), 0)
-            for entry in day["entries"]:
+            for entry in day["entries"] + postings.get(key, []):
                 doc = get("document-" + entry["id"])
                 if (
                     doc["subject"]["id"] != entry["patient"]
                     or doc["kind"] != entry["kind"]
                 ):
                     raise ValueError("Ledger mismatch.")
-                amounts[cols[entry["kind"]]] += entry["amount"]
+                if entry["kind"] in cols:
+                    amounts[cols[entry["kind"]]] += entry["amount"]
+                elif entry["kind"] not in ("Allocation", "Reversal"):
+                    raise ValueError("Unknown ledger event.")
                 totals["ledger_entries"] += 1
             if any(day[k] != v for k, v in amounts.items()):
                 raise ValueError("Ledger totals differ.")
@@ -157,8 +217,15 @@ def main():
         action="store_true",
         help="Use asyncclinicehr/asyncbros. A snapshot incurs reads.",
     )
+    parser.add_argument(
+        "--clinic", help="Exact org-… clinic ID. Defaults to the original clinic."
+    )
     args = parser.parse_args()
+    if args.clinic and not CODE.fullmatch(args.clinic):
+        raise ValueError("Invalid clinic identifier.")
     scope = LIVE if args.live else "local/demo"
+    if args.clinic:
+        scope = scope.split("/")[0] + "/" + args.clinic
     path = args.file.resolve()
     if path.suffix != ".acbak" or path.is_relative_to(
         Path(__file__).resolve().parents[1]
@@ -173,7 +240,7 @@ def main():
         if args.live and os.getenv("FIRESTORE_EMULATOR_HOST"):
             raise ValueError("Unset emulator host first.")
         store = (
-            CloudStore(*LIVE.split("/"))
+            CloudStore(*scope.split("/"))
             if args.live
             else LocalStore("data/demo.sqlite3")
         )

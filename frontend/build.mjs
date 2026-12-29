@@ -22,7 +22,7 @@ const tv = createHash("sha256")
 await writeFile(
   "dist/display.html",
   `<!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Waiting room · AsyncClinic</title><link rel="icon" href="/static/icon.svg"><link rel="stylesheet" href="/static/display.css?v=${tv}"></head><body><div id="root"></div><script type="module" src="/static/display.js?v=${tv}"></script></body></html>`,
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Waiting room · AsyncEHR</title><link rel="icon" href="/static/icon.svg"><link rel="stylesheet" href="/static/display.css?v=${tv}"></head><body><div id="root"></div><script type="module" src="/static/display.js?v=${tv}"></script></body></html>`,
 );
 const font = "node_modules/@fontsource-variable/dm-sans/";
 await cp(font + "files/dm-sans-latin-wght-normal.woff2", "dist/dm-sans.woff2");
@@ -54,7 +54,7 @@ for (const portal of [false, true]) {
   await writeFile(
     portal ? "dist/portal.html" : "dist/index.html",
     `<!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#087968"><link rel="manifest" href="/static/${portal ? "portal" : "manifest"}.webmanifest"><link rel="icon" href="/static/icon.svg"><link rel="apple-touch-icon" href="/static/icon-192.png"><title>${portal ? "My care" : "Clinic desk"} · AsyncClinic</title><link rel="stylesheet" href="/static/app.css?v=${version}"></head><body><div id="root"></div><script type="module" src="/static/app.js?v=${version}"></script></body></html>`,
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#087968"><link rel="manifest" href="/static/${portal ? "portal" : "manifest"}.webmanifest"><link rel="icon" href="/static/icon.svg"><link rel="apple-touch-icon" href="/static/icon-192.png"><title>${portal ? "My care" : "Clinic desk"} · AsyncEHR</title><link rel="stylesheet" href="/static/app.css?v=${version}"></head><body><div id="root"></div><script type="module" src="/static/app.js?v=${version}"></script></body></html>`,
   );
 }
 await writeFile(

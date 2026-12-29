@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { TokenSlip } from "./TokenSlip";
 import { Avatar } from "../shared/ClinicShell";
-import { DentalArt } from "../shared/DentalArt";
+import { CareArt } from "../shared/CareArt";
 import { Icon } from "../shared/Icon";
 import { Button, Empty, Modal } from "../shared/UI";
 import { waited } from "./queueTime";
@@ -128,7 +128,7 @@ export function Queue({
   return (
     <div className="stack queueColumn">
       <section className="chair">
-        {(!data.multi || duty?.dental) && <DentalArt />}
+        <CareArt />
         <div className="chairInfo">
           <div className="chairStatus">
             <i />

@@ -67,6 +67,18 @@
 .wardLine {
   justify-content: space-between;
 }
+.wardHeading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.wardControls {
+  justify-content: flex-start;
+  align-items: end;
+}
+.wardLine.wardControls label {
+  flex: 1 1 210px;
+  max-width: 440px;
+}
 .wardLine label {
   min-width: min(210px, 100%);
   max-width: 100%;
@@ -138,6 +150,8 @@
 }
 .bedTile {
   display: grid;
+  justify-content: stretch;
+  justify-items: start;
   gap: 5px;
   border: 1px solid #dbe5e8;
   border-left: 4px solid var(--tone);
@@ -214,11 +228,18 @@
     grid-template-columns: 1fr;
     gap: 6px;
   }
+  .wardControls > .btn {
+    flex: 1 0 auto;
+  }
   .wardStats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 6px;
   }
   .wardStats button {
+    flex: 1 1 max(86px, 30%);
+    gap: 6px;
+    justify-content: center;
     font-size: 0.77rem;
     padding: 8px 5px;
     text-align: center;

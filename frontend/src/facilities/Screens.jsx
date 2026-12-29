@@ -1,3 +1,4 @@
+import QueueBudget from "./QueueBudget";
 import { useState, useEffect } from "react";
 import { api } from "../shared/api";
 import { site } from "../shared/paths";
@@ -100,6 +101,22 @@ export function Screens({ data, facility, index, refresh }) {
                 ? "Disable queue status & revoke all screens"
                 : "Enable clinic queue status"}
             </Button>
+          )}
+          {enabled && data.allSites && (
+            <QueueBudget
+              current={data.economicalQueue}
+              busy={busy}
+              save={(economical) =>
+                run(async () => {
+                  await api("v2/display-settings", {
+                    enabled: true,
+                    revision: data.revision,
+                    economical,
+                  });
+                  await refresh();
+                })
+              }
+            />
           )}
           {enabled && (
             <>

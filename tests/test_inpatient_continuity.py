@@ -83,8 +83,12 @@ class Continuity(unittest.TestCase):
         self.do(self.b, "prescribe", **order)
 
         def dispense():
-            key = list(self.info()["meds"])[-1]
-            rx = dict(rx=key, orderVersion=self.info()["meds"][key]["version"])
+            [(key, order)] = [
+                (k, v)
+                for k, v in self.info()["meds"].items()
+                if v["state"] == "Ordered"
+            ]
+            rx = dict(rx=key, orderVersion=order["version"])
             self.do(
                 pharm, "verify-rx", **rx, batch=batch, batchVersion=stock()["version"]
             )

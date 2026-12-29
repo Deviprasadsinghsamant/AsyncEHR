@@ -132,6 +132,8 @@ def page(plan, rows, actor, day, offset, limit, token):
             r["id"],
         ),
     )
+    from backend.wards.rollout import enabled as hospital_enabled
+
     stamp = fingerprint([actor["id"], scope, plan["revision"], day, items])
     check(not offset or stamp == token, "Directory changed. Refresh and try again.")
     return {
@@ -142,9 +144,11 @@ def page(plan, rows, actor, day, offset, limit, token):
         "today": day,
         "staff": {"name": actor["name"], "role": actor["role"]},
         "manage": bool(scope),
+        "hospitalSetup": bool(scope) and hospital_enabled(False),
         "allSites": full,
         "outpatientV2": bool(plan.get("outpatientV2")),
         "queueVisibility": bool(plan.get("queueVisibility")),
+        "economicalQueue": bool(plan.get("economicalQueue")),
         "pausedCare": bool(plan.get("pausedCare")),
         "desk": allow(actor, "legacy")
         or (actor["role"] == "Doctor" and bool(plan.get("outpatientV2"))),

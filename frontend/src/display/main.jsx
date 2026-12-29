@@ -251,7 +251,8 @@ function Screen() {
     <main lang={lang}>
       <header>
         <div className="brand">
-          <span aria-hidden="true">+</span>AsyncClinic
+          <img src="/static/icon.svg" width="32" height="32" alt="" />
+          AsyncEHR
         </div>
         <b>{t[0]}</b>
         <div

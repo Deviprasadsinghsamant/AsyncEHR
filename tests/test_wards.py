@@ -30,7 +30,8 @@ class Wards(unittest.TestCase):
             self.addCleanup(mock.stop)
         h = self.read(self.a, "home")
         self.assertTrue(h["manager"])
-        self.east, self.west = h["visible"]
+        visible = {h["wards"][k]: k for k in h["visible"]}
+        self.east, self.west = visible["East ward"], visible["West ward"]
         self.aid, self.did, self.nid, self.reliefid = [
             self.read(c, "home")["staff"]["id"]
             for c in (self.a, self.b, self.n, self.relief)

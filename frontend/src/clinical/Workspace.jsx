@@ -328,6 +328,8 @@ export function Workspace() {
         if (!catalog && doctor) await refreshCatalog();
       })}
       {...{ staff, clinic: home.clinic, demo, choices, change }}
+      multi={home.multi}
+      wards={home.wards}
       readingChart={!portal && !!p}
       active={portal ? tab : p ? "Patients" : tab}
       due={home.inbox?.length || 0}

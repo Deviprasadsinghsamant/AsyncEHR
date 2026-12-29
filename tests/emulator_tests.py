@@ -3,6 +3,7 @@
 import os
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -11,6 +12,35 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from backend.infrastructure.storage import CloudStore
+
+
+class IsolatedCloudStore(CloudStore):
+    """Each test owns a unique root, including tenant-scoped document keys."""
+
+    def __init__(self, _):
+        if not os.environ.get("FIRESTORE_EMULATOR_HOST", "").startswith("127.0.0.1:"):
+            raise RuntimeError("A loopback emulator is required")
+        super().__init__("demo-asyncclinic", uuid4().hex)
+
+    def ref(self, key):
+        if isinstance(key, tuple):
+            tenant, name = key
+            return self.docs.document(tenant).collection("records").document(name)
+        return super().ref(key)
+
+
+PHASES = [
+    "facilities",
+    "outpatient",
+    "display",
+    "clinical_phase",
+    "operations",
+    "wards",
+    "inpatient_continuity",
+    "expansion",
+    "rollout",
+]
+LEGACY = ["clinic", "records", "notifications", "pilot", "continuity", "organisation"]
 
 
 def check_emulator():
@@ -52,23 +82,36 @@ def check_emulator():
                     time.sleep(0.2)
             else:
                 raise SystemExit("Local Firestore emulator timed out.")
-            from tests import test_clinic, test_records
+            from backend import demo_outpatient
+            from backend.wards import rollout
+            from tests import (
+                test_clinic,
+                test_facilities,
+                test_outpatient,
+                test_records,
+            )
 
-            def store(_):
-                return CloudStore("demo-asyncclinic", uuid4().hex)
+            store = IsolatedCloudStore
 
             with (
+                patch("backend.demo.LocalStore", store),
                 patch.object(test_clinic, "LocalStore", store),
                 patch.object(test_records, "LocalStore", store),
+                patch.object(test_facilities, "LocalStore", store),
+                patch.object(test_outpatient, "LocalStore", store),
+                patch.object(demo_outpatient, "LocalStore", store),
+                patch.object(rollout, "LocalStore", store),
             ):
+                if "--load" in sys.argv:
+                    from tests.emulator_load import run
+
+                    return run()
                 suite = unittest.defaultTestLoader.loadTestsFromNames(
                     [
-                        "tests.test_clinic",
-                        "tests.test_records",
-                        "tests.test_notifications",
-                        "tests.test_pilot",
-                        "tests.test_continuity",
-                        "tests.test_organisation",
+                        "tests.test_" + name
+                        for name in (
+                            PHASES if "--phases" in sys.argv else LEGACY + PHASES
+                        )
                     ]
                 )
                 result = unittest.TextTestRunner(verbosity=2).run(suite)

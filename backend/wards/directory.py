@@ -4,7 +4,7 @@ from backend.auth.permissions import CLINICIANS, allow
 from backend.clinical.records import as_date, check, integer, ref, string, uid
 from backend.facilities.bootstrap import practitioner_id
 from backend.facilities.directory import DIRECTORY_KEY
-from backend.infrastructure.tenants import clinic
+from backend.infrastructure.tenants import clinic, default_id
 from backend.wards import occupancy
 
 CLINICAL = (*CLINICIANS, "Nurse")
@@ -57,7 +57,12 @@ def team(tx, book, wid, now):
     def credential(account, member):
         if member["role"] == "Nurse":
             return True
-        row = items.get(practitioner_id(clinic.get(), account), {})
+        row = items.get(practitioner_id(clinic.get() or default_id(), account), {})
+        if book.get("release") and not any(
+            s["id"] == account and s.get("registration")
+            for s in tx.get("org-staff", {}).values()
+        ):
+            return False
         return row.get("active", True) and (
             not row.get("validThrough") or row["validThrough"] >= str(now.date())
         )

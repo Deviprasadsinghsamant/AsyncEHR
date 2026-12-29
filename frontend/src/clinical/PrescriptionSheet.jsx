@@ -20,7 +20,7 @@ export function PrescriptionSheet({ doc }) {
       <header>
         <div>
           <strong>
-            <Icon name={c.specialty ? "clinic" : "tooth"} />
+            <Icon name="clinic" />
             {doc.clinic}
           </strong>
           <p>{doc.author}</p>

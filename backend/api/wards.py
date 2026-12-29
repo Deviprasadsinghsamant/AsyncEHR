@@ -1,51 +1,58 @@
-"""Local-only service boundary for Phases 6 and 7. No live inpatient operations."""
+"""Ward and pharmacy routes use a single validated facility and explicit coverage."""
 
 from fastapi import Request
 
 from backend.clinical.records import check, ref
 from backend.clinical.service import audit
-from backend.demo_outpatient import CODE
-from backend.infrastructure.storage import LocalStore
-from backend.infrastructure.tenants import clinic
 from backend.wards import admissions as ad
-from backend.wards import care, views
+from backend.wards import care, rollout, views
 from backend.wards import directory as dr
 from backend.wards import medicines as rx
 
 
 def mount(router, run, mutation, store, demo):
-    def local_only():
-        db = store()
-        check(
-            demo()
-            and clinic.get() == CODE
-            and isinstance(getattr(db, "root", db), LocalStore),
-            "Ward simulation unavailable.",
-            404,
-        )
-
-    def gate(tx, plan):
+    def gate(tx, plan, actor, now):
         book = tx.get(dr.KEY)
         check(
             plan.get("wardPilot")
             and book
-            and plan["items"].get(book["facility"], {}).get("active"),
+            and plan["items"].get(book["facility"], {}).get("active")
+            and (
+                demo()
+                or (
+                    book["facility"] == plan["primary"]
+                    and book.get("release", {}).get("evidence")
+                )
+            ),
             "Ward setup unavailable.",
             403,
         )
+        if not demo():
+            if actor["role"] in ("Pharmacist", "Reception"):
+                settings = book["release"]
+                ad.allowed(
+                    settings["grants"].get(actor["id"]) == actor["role"]
+                    and settings["through"].get(actor["id"], "") >= str(now.date())
+                )
+            if actor["role"] in ("Doctor", "Dentist") and not dr.manager(actor, book):
+                ad.allowed(bool(actor.get("registration")))
         return book
 
     @router.post("/wards/read")
     def read(request: Request, cmd: mutation):
-        local_only()
+        rollout.boundary(store, demo())
 
         def invoke(tx, actor, plan, now):
-            book = gate(tx, plan)
+            book = gate(tx, plan, actor, now)
             if cmd.action in ("pharmacy", "stock-history"):
                 result = care.pharmacy(tx, actor, book, cmd.action, cmd.data)
                 audit(tx, actor, cmd.action, "", now, book["facility"])
+                if cmd.action == "pharmacy":
+                    result["simulation"] = demo()
                 return result
             result = views.query(tx, book, actor, cmd.action, cmd.data, now)
+            if cmd.action == "home":
+                result["simulation"] = demo()
             if cmd.action != "home":
                 pid = result.get("patient", {}).get("id", "")
                 audit(
@@ -64,10 +71,16 @@ def mount(router, run, mutation, store, demo):
 
     @router.post("/wards")
     def command(request: Request, cmd: mutation):
-        local_only()
+        rollout.boundary(store, demo())
 
         def check_access(tx, actor, plan, now):
-            book = gate(tx, plan)
+            book = gate(tx, plan, actor, now)
+            if (
+                not demo()
+                and actor["role"] in ("Doctor", "Dentist")
+                and cmd.action not in ad.SETUP
+            ):
+                ad.allowed(bool(actor.get("registration")))
             if cmd.action in rx.STOCK + rx.PHARMACY:
                 ad.allowed(actor["role"] == "Pharmacist")
             elif cmd.action in ad.SETUP:

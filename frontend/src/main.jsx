@@ -8,7 +8,7 @@ import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { api, portal } from "./shared/api";
 import { Brand, Form, Field, Button } from "./shared/UI";
-import { DentalArt } from "./shared/DentalArt";
+import { CareArt } from "./shared/CareArt";
 import { base, page, site } from "./shared/paths";
 import { Organisation, Activate } from "./admin/Organisation";
 import { Desk } from "./desk/Desk";
@@ -19,6 +19,7 @@ import "./shared/shell.css";
 import "./desk/desk.css";
 import "./clinical/clinical.css";
 import "./clinical/records.css";
+import "./shared/workspace.css";
 
 function Login() {
   const [mfa, requireCode] = useState(false);
@@ -32,7 +33,7 @@ function Login() {
     <main className="signin">
       <div className="welcomeScene">
         <Brand />
-        <DentalArt />
+        <CareArt />
         <div>
           <h2>
             {portal

@@ -1,9 +1,11 @@
+import { StaffShell } from "../shared/ClinicShell";
 import { useEffect, useRef, useState } from "react";
 import { api, uuid, dateText } from "../shared/api";
-import { Brand, Button, Empty, Form } from "../shared/UI";
-import { logout } from "../shared/Push";
+import { Button, Empty, Form } from "../shared/UI";
 import { Avatar } from "../shared/ClinicShell";
 import { Icon } from "../shared/Icon";
+import TransitionReview from "./TransitionReview";
+import HospitalSetup from "../wards/HospitalSetup";
 import { OperationsSettings } from "../operations/OperationsSettings";
 import { ClinicalSettings } from "./ClinicalSettings";
 import { Screens } from "./Screens";
@@ -397,142 +399,145 @@ export function DirectorySettings() {
     await refresh();
   }
   return (
-    <main className="directoryPage stack">
-      <header className="row">
-        <Brand />
-        <div className="row">
-          {data?.desk && <Button href="/">Back to desk</Button>}
-          <Button onClick={logout} icon="logout">
-            Sign out
-          </Button>
-        </div>
-      </header>
-      <section className="directoryHeading">
-        <div>
-          <small>Settings {data && " / " + data.staff.name}</small>
-          <h1>Team &amp; services</h1>
-        </div>
-        <div className="row">
-          {data?.revision > 0 && facilities.length > 0 && (
-            <select
-              aria-label="Current facility"
-              value={facility}
-              onChange={(e) => select(e.target.value)}
-            >
-              {facilities.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
-          )}
-          <Button disabled={busy} onClick={refresh}>
-            {busy ? "Loading…" : "Refresh"}
-          </Button>
-        </div>
-      </section>
-      {data?.revision > 0 && (
-        <section className="card stack">
-          <header>
-            <h2>Parallel outpatient care</h2>
-            <strong>
-              {data.pausedCare
-                ? "Paused"
-                : data.outpatientV2
-                  ? "Enabled"
-                  : "Single chair"}
-            </strong>
-          </header>
-          <small>
-            {data.outpatientV2
-              ? "Duty assignments control booking and queue access. Changes to booked duties require a review."
-              : "Finish all active visits before switching. Assign earlier bookings using Reschedule and republish online times after switching. This upgrade is one-way."}
-          </small>
-          {data.allSites && (
-            <Button
-              disabled={busy}
-              onClick={async () => {
-                const pause = data.outpatientV2 && !data.pausedCare;
-                if (
-                  !confirm(
-                    pause
-                      ? "Pause all outpatient queue, draft and booking changes?"
-                      : data.outpatientV2
-                        ? "Resume outpatient changes?"
-                        : "Switch to assigned queues permanently? Existing online slots will need to be republished.",
-                  )
-                )
-                  return;
-                lock(true);
-                try {
-                  await api("v2/directory/outpatient", {
-                    revision: data.revision,
-                    pause,
-                  });
-                  await refresh();
-                } catch (e) {
-                  fail(e.message);
-                  lock(false);
-                }
-              }}
-            >
-              {data.outpatientV2
-                ? data.pausedCare
-                  ? "Resume changes"
-                  : "Pause changes"
-                : "Enable parallel care"}
+    <StaffShell workspace="Team & services" data={data}>
+      <main className="directoryPage stack">
+        <section className="directoryHeading">
+          <div>
+            <h1>Team &amp; services</h1>
+          </div>
+          <div className="row">
+            {data?.revision > 0 && facilities.length > 0 && (
+              <select
+                aria-label="Current facility"
+                value={facility}
+                onChange={(e) => select(e.target.value)}
+              >
+                {facilities.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <Button disabled={busy} onClick={refresh}>
+              {busy ? "Loading…" : "Refresh"}
             </Button>
-          )}
+          </div>
         </section>
-      )}
-      {data?.manage && data.outpatientV2 && facility && (
-        <>
-          <OperationsSettings
-            key={"ops" + facility}
-            facility={facility}
-            refresh={refresh}
-            revision={data.revision}
-          />
-          <ClinicalSettings
-            key={"forms" + facility}
-            {...{ data, index, facility, refresh }}
-          />
-          <Screens key={facility} {...{ data, facility, index, refresh }} />
-        </>
-      )}
-      {error && (
-        <div role="alert" className="error">
-          {error}
-        </div>
-      )}
-      {data && (
-        <div className="stack" inert={busy}>
-          {data.revision === 0 ? (
-            <Setup
-              data={data}
-              index={index}
-              initialize={(solo) =>
-                write({ action: "initialize", solo, preview: data.preview })
-              }
+        {data?.revision > 0 && (
+          <section className="card stack">
+            <header>
+              <h2>Parallel outpatient care</h2>
+              <strong>
+                {data.pausedCare
+                  ? "Paused"
+                  : data.outpatientV2
+                    ? "Enabled"
+                    : "Single chair"}
+              </strong>
+            </header>
+            <small>
+              {data.outpatientV2
+                ? "Duty assignments control booking and queue access. Changes to booked duties require a review."
+                : "Finish all active visits before switching. Assign earlier bookings using Reschedule and republish online times after switching. This upgrade is one-way."}
+            </small>
+            {data.allSites && (
+              <TransitionReview key={data.revision} today={data.today} />
+            )}
+            {data.allSites && (
+              <Button
+                disabled={busy}
+                onClick={async () => {
+                  const pause = data.outpatientV2 && !data.pausedCare;
+                  if (
+                    !confirm(
+                      pause
+                        ? "Pause all outpatient queue, draft and booking changes?"
+                        : data.outpatientV2
+                          ? "Resume outpatient changes?"
+                          : "Switch to assigned queues permanently? Existing online slots will need to be republished.",
+                    )
+                  )
+                    return;
+                  lock(true);
+                  try {
+                    await api("v2/directory/outpatient", {
+                      revision: data.revision,
+                      pause,
+                    });
+                    await refresh();
+                  } catch (e) {
+                    fail(e.message);
+                    lock(false);
+                  }
+                }}
+              >
+                {data.outpatientV2
+                  ? data.pausedCare
+                    ? "Resume changes"
+                    : "Pause changes"
+                  : "Enable parallel care"}
+              </Button>
+            )}
+          </section>
+        )}
+        {data?.manage && data.outpatientV2 && facility && (
+          <>
+            <OperationsSettings
+              key={"ops" + facility}
+              facility={facility}
+              refresh={refresh}
+              revision={data.revision}
             />
-          ) : !facility ? (
-            <Empty>
-              No facility assigned. Contact your clinic administrator.
-            </Empty>
-          ) : (
-            <DirectoryList {...{ data, index, facility, select, open }} />
-          )}
-        </div>
-      )}
-      {dialog && (
-        <Editor
-          key={dialog.kind}
-          {...{ index, facility, dialog, invite }}
-          today={data?.today}
-          close={() => open(null)}
-          save={(item) => write({ action: "save", item })}
-        />
-      )}
-    </main>
+            {data.hospitalSetup && data.primary === facility && (
+              <HospitalSetup
+                key={"hospital" + facility}
+                facility={facility}
+                revision={data.revision}
+                refresh={refresh}
+              />
+            )}
+            <ClinicalSettings
+              key={"forms" + facility}
+              {...{ data, index, facility, refresh }}
+            />
+            <Screens key={facility} {...{ data, facility, index, refresh }} />
+          </>
+        )}
+        {error && (
+          <div role="alert" className="error">
+            {error}
+          </div>
+        )}
+        {data && (
+          <div className="stack" inert={busy}>
+            {data.revision === 0 ? (
+              <Setup
+                data={data}
+                index={index}
+                initialize={(solo) =>
+                  write({ action: "initialize", solo, preview: data.preview })
+                }
+              />
+            ) : !facility ? (
+              <Empty>
+                No facility assigned. Contact your clinic administrator.
+              </Empty>
+            ) : (
+              <DirectoryList {...{ data, index, facility, select, open }} />
+            )}
+          </div>
+        )}
+        {dialog && (
+          <Editor
+            key={dialog.kind}
+            {...{ index, facility, dialog, invite }}
+            today={data?.today}
+            close={() => open(null)}
+            save={(item) => write({ action: "save", item })}
+          />
+        )}
+      </main>
+    </StaffShell>
   );
 }

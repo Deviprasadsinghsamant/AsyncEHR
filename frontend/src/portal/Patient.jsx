@@ -12,7 +12,7 @@ export function Reports({ p, doctor, write, read, safe, today, refresh }) {
         <h2>Requested reports</h2>
         {!p.reports?.length && (
           <Empty>
-            No report requests. Only your dentist can open a request.
+            No report requests. Your clinician can request a report.
           </Empty>
         )}
         {p.reports?.map((x) => {

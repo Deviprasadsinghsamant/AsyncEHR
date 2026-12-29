@@ -1,3 +1,4 @@
+from datetime import date, timedelta
 from uuid import uuid4
 
 from fastapi import APIRouter, Query, Request
@@ -58,7 +59,13 @@ def facilities(store, staff_cookie):
         def read(tx, tenant, actor, instant, name):
             day = str(instant.date())
             plan, rows = snapshot(tx, tenant, actor, day, name)
-            return page(plan, rows, actor, day, offset, limit, token)
+            result = page(plan, rows, actor, day, offset, limit, token)
+            if not offset:
+                result.update(
+                    clinic=policy(tx.get("live", {}), instant.date())["name"],
+                    wards=bool(plan.get("wardPilot")),
+                )
+            return result
 
         return run(request, read)
 
@@ -70,6 +77,57 @@ def facilities(store, staff_cookie):
                 tx, tenant, actor, command, now, name
             ),
         )
+
+    @router.get("/transition")
+    def transition(request: Request, start: date, days: int = Query(7, ge=1, le=31)):
+        """Bounded read-only reconciliation without returning any patient details."""
+        from backend.scheduling.queue import day_key
+
+        def read(tx, tenant, actor, now, name):
+            require_access(actor, "directory.manage")
+            plan = tx.get(DIRECTORY_KEY, {})
+            live = tx.get("live", empty_live())
+            check(plan.get("revision"), "Initialise the directory first.")
+            check(
+                bool(live.get("outpatientV2")) == bool(plan.get("outpatientV2")),
+                "Directory and queue disagree. Pause and reconcile the migration.",
+            )
+            check(
+                abs((start - now.date()).days) <= 365,
+                "Choose a date within a year of today.",
+                422,
+            )
+            dates = [start + timedelta(days=i) for i in range(days)]
+            tx.prefetch([day_key(d) for d in dates])
+            rows = []
+            for day in dates:
+                record = tx.get(day_key(day), {})
+                appts = [
+                    a
+                    for a in record.get("appointments", [])
+                    if a.get("status") == "Scheduled"
+                ]
+                unresolved = sum(
+                    not plan["items"].get(a.get("assignment"), {}).get("active")
+                    for a in appts
+                )
+                rows.append(
+                    dict(
+                        day=str(day),
+                        bookings=len(appts),
+                        unassigned=unresolved,
+                        legacySlots=len(record.get("online", [])),
+                    )
+                )
+            return dict(
+                multi=bool(plan.get("outpatientV2")),
+                activeLegacy=len(live["active"]),
+                days=rows,
+                asOf=now.isoformat(),
+                revision=plan["revision"],
+            )
+
+        return run(request, read)
 
     @router.post("/outpatient")
     def switch(request: Request, data: OutpatientSwitch):

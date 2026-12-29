@@ -8,7 +8,7 @@ Select **Take a product tour** to follow a fictional patient from booking and ch
 
 [Explore all eight phases](#eight-phases-of-care) · [Run the demo](#run-the-demo) · [See Groq in action](#groq-voice-and-chart-review) · [Architecture](#architecture) · [Verification](#verification)
 
-> **Project status** · All eight phases are available to explore locally. Phases 1–5 cover clinic setup and outpatient care. Phases 6–8 run only in the fictional SQLite clinic. Live hospital use requires partner validation, operational rehearsals and integration testing.
+> **Project status** · All eight phases are available to explore locally. Phases 1–5 cover clinic setup and outpatient care. Phases 6–8 support a fictional local clinic and a separately gated single-facility Cloud Run pilot. Hospital access defaults to off. See the [eight-phase release review](system%20design/20-production-review.md) for remaining validation, recovery and cost checks.
 
 ![AsyncEHR illustrated demo. Two of five sittings are complete. The patient has paid ₹1,500, with ₹3,500 remaining on the plan and ₹500 currently due.](docs/visit.svg)
 
@@ -34,6 +34,8 @@ The walkthroughs use two fictional clinics to show single-chair care, parallel c
 | **[6 · Inpatient foundation](ORGANISATION.md#phase-6--inpatient-foundation)** | Manage admission requests, ward census, timed bed holds, accepted transfers, shift handovers and cleaning. Inspect occupancy, rate changes and the cost of each stay. | [Wards](tests/test_wards.py) |
 | **[7 · Inpatient continuity](ORGANISATION.md#phase-7--inpatient-continuity)** | Chart rounds, fluid balance and nursing tasks. Track pharmacy batches, dispensing, dose outcomes, returns and waste. Sign and release discharge summaries, settle charges at departure and assign follow-up for pending results. | [Continuity](tests/test_inpatient_continuity.py) |
 | **[8 · Partner modules](ORGANISATION.md#phase-8--partner-modules)** | Rehearse ten services with separate role grants, activity histories and intake controls. Managers can pause new work in one service while staff finish open cases. | [Integration scenarios](tests/test_expansion.py) |
+
+The authenticated workspaces share a compact clinic header and role-specific navigation. Use the left sidebar on desktop or the menu on a phone. Sign out from the profile. The public waiting-room screen is separate.
 
 ### Inside the hospital simulation
 
@@ -97,7 +99,7 @@ flowchart LR
     E["Queue display"] --> API
     G["Diagnostics and billing"] --> API
     API["FastAPI"] -->|Cloud Run deployment| DB[("Firestore")]
-    H["Wards, pharmacy and partner modules"] -->|Local demo only| API
+    H["Wards, pharmacy and partner modules"] -->|Scoped pilot| API
     API -->|Local demo| SQL[("SQLite")]
     API -.->|Audio| STT["Groq Whisper"]
     API -.->|Draft extraction and chart review| AI["Groq GPT-OSS 20B"]
@@ -111,7 +113,7 @@ flowchart LR
 | --- | --- | --- |
 | Two visits need the same scanner or room | The calendar reserves the patient, practitioner, room and equipment over the required time interval. | [Resource reservations](backend/scheduling/calendar.py) |
 | A waiting-room TV is visible to everyone | A paired device receives a limited queue view. The display clears expired data and supports revocation. | [Display API](backend/api/displays.py) · [Queue visibility](backend/scheduling/visibility.py) |
-| A hospital worklist grows over time | The simulation loads summaries on demand in pages of up to 32 entries. Filtering runs on the current page, and details load when opened. | [Paged indexes](backend/operations/common.py) · [Hospital workspace](frontend/src/expansion/Hospital.jsx) |
+| A hospital worklist grows over time | The app loads summaries on demand in pages of up to 32 entries. Filtering runs on the current page, and details load when opened. | [Paged indexes](backend/operations/common.py) · [Hospital workspace](frontend/src/expansion/Hospital.jsx) |
 | A chart changes while Groq is processing it | FastAPI checks the dentist session and patient permission before sending and again before returning the result. A changed chart revision invalidates the review. | [Voice API](backend/api/voice.py) · [Draft state](frontend/src/clinical/ChartAssistant.jsx) |
 | Two staff members act on the same queue | Transactions check the current revision. Request IDs distinguish retries from a different command reusing the same ID. | [Queue](backend/scheduling/queue.py) · [Concurrency tests](tests/test_clinic.py) |
 | Typing a medicine name could trigger repeated reads | The browser indexes active catalogue entries in memory. A version check avoids resending an unchanged catalogue. | [Search](frontend/src/clinical/search.js) · [Catalogue API](backend/clinical/service.py) |
@@ -184,13 +186,14 @@ npm.cmd --prefix frontend test
 
 The [API suites](tests) cover conflicting bookings, duplicate requests, clinic boundaries, report permissions, billing corrections, signed documents and session revocation. Each [phase](#eight-phases-of-care) links to its focused tests. For example, run `.\.venv\Scripts\python.exe -m unittest -q tests.test_expansion` for the four Phase 8 integration scenarios.
 
-For the [selected Firestore emulator suites](tests/emulator_tests.py), install Java and the Firebase Firestore emulator JAR, then run `.\.venv\Scripts\python.exe -m tests.emulator_tests`. The local hospital simulations use SQLite. Their results do not establish Firestore performance or concurrency under hospital workloads.
+For the [Firestore emulator suites](tests/emulator_tests.py), install Java and the Firebase Firestore emulator JAR, then run `.\.venv\Scripts\python.exe -m tests.emulator_tests`. Add `--phases` for the focused suites or `--load` for the two-room traffic exercise. The [release review](system%20design/20-production-review.md) includes the measured read counts and lower-read queue settings. Repeat under real site conditions before increasing capacity.
 
 ## Project guide
 
 | Area | Start here |
 | --- | --- |
 | Product and decisions | [System design](system%20design/README.md) · [Clinical walkthrough](WORKFLOWS.md) · [Clinic onboarding](ORGANISATION.md) |
+| Product direction | [90-day pilot and one-year roadmap](system%20design/21-product-roadmap.md) |
 | Multispecialty pilot | [Multispecialty and hospital review](system%20design/13-hospital-review.md) · [Implementation roadmap](system%20design/18-implementation-plan.md) |
 | Care workflows | [Scheduling](backend/scheduling) · [Diagnostics](backend/operations) · [Billing](backend/billing) · [Inpatient care](backend/wards) · [Partner services](backend/expansion) |
 | Staff interfaces | [Waiting-room display](frontend/src/display) · [Diagnostics and finance](frontend/src/operations) · [Wards and pharmacy](frontend/src/wards) · [Hospital services](frontend/src/expansion) |

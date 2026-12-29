@@ -1,5 +1,6 @@
 """Transition tables are the API and drive the role-specific action menu."""
 
+from backend.admin.subscription import check_intake
 from backend.auth.permissions import allow
 from backend.billing import accounts
 from backend.clinical.records import check, integer, phone_index, ref, uid
@@ -130,6 +131,12 @@ def scope(c, u, wards):
         return False
     if c["module"] == "theatre":
         return u["id"] in (c["owner"], c["nurse"])
+    if (
+        c["module"] == "specialty"
+        and "_packs" in u
+        and c.get("specialty") not in u["_packs"]
+    ):
+        return False
     if c["module"] in ("specialty", "exchange"):
         return u["id"] == c["owner"]
     if c["module"] == "network":
@@ -175,6 +182,7 @@ def row(c):
             "start",
             "room",
             "owner",
+            "specialty",
             "nurse",
             "receiver",
             "ward",
@@ -206,10 +214,23 @@ def read(tx, config, u, a, d, now):
                 name=title,
                 description=description,
                 allowed=access(config, u, k),
-                **{f: v for f, v in config["modules"][k].items() if f != "grants"},
+                **{
+                    f: v
+                    for f, v in config["modules"][k].items()
+                    if f
+                    in (
+                        "active",
+                        "clinical",
+                        "operations",
+                        "training",
+                        "recovery",
+                        "revision",
+                    )
+                },
             )
             for k, (title, roles, description) in MODULES.items()
-            if admin or access(config, u, k)
+            if (admin or access(config, u, k))
+            and ("_packs" not in u or config["modules"][k].get("evidence"))
         }
         require(modules)
         return dict(staff=u, manager=admin, modules=modules, now=now.isoformat())
@@ -242,7 +263,13 @@ def read(tx, config, u, a, d, now):
         entries["items"] = [x for x in entries["items"] if scope(x, u, wards)]
         extra = {}
         if m == "specialty":
-            extra["packs"] = specialties.PACKS
+            extra["packs"] = {
+                k: v
+                for k, v in specialties.PACKS.items()
+                if k in u.get("_packs", specialties.PACKS)
+            }
+        if m == "device":
+            extra["device"] = config["modules"][m].get("resource", "DEMO-MONITOR")
         if m == "emergency" and u["role"] == D:
             book = tx.get(directory.KEY)
             extra["wards"] = {
@@ -280,6 +307,8 @@ def read(tx, config, u, a, d, now):
         return listing(tx, "hospital-events-" + c["id"], page)
     check(a == "detail", "Unknown view.", 422)
     view = row(c) if u["role"] == R else dict(c)
+    if m == "exchange" and c["status"] != "Prepared":
+        view.pop("packet", None)
     if c.get("patient"):
         view["suffix"] = c["patient"][-6:].upper()
     if m == "claims":
@@ -312,6 +341,10 @@ def command(tx, config, u, a, d, now):
         return dict(id=config["site"], version=settings["revision"])
     if a == "create":
         require(u["role"] in OPENERS[m])
+        if m in ("specialty", "theatre", "network", "exchange"):
+            check_intake(tx.get("live", {}), now.date())
+        if m == "specialty":
+            require(d.get("specialty") in u.get("_packs", specialties.PACKS))
         check(settings["active"], "New work paused. Existing cases remain available.")
         c = dict(id=uid(), module=m, version=0, created=now.isoformat(), owner=u["id"])
         if m not in ("blood", "emergency"):
@@ -331,6 +364,9 @@ def command(tx, config, u, a, d, now):
             "theatre": acute.theatre,
             "network": adapters.network,
         }[m](tx, c, a, d, u, now, config)
+    elif m in ("device", "exchange"):
+        handler = adapters.device if m == "device" else adapters.exchange
+        handler(tx, c, a, d, u, now, settings)
     elif m == "claims":
         finance.apply(tx, c, a, d, u, now, config["site"])
     else:
@@ -339,8 +375,6 @@ def command(tx, config, u, a, d, now):
             "icu": units.inpatient,
             "maternity": units.inpatient,
             "blood": units.blood,
-            "device": adapters.device,
-            "exchange": adapters.exchange,
         }[m](tx, c, a, d, u, now)
     c.update(version=c["version"] + 1, updated=now.isoformat())
     event = dict(

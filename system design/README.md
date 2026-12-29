@@ -2,6 +2,10 @@
 
 ## Current expansion plan
 
+See the [product roadmap](21-product-roadmap.md) for the next pilot, outcome measures and longer-term priorities.
+
+For the current rollout status and measured read budget, see the [eight-phase production review](20-production-review.md).
+
 Start with the [system review](13-hospital-review.md) and [phased implementation plan](18-implementation-plan.md). Phase 1 adds the [facility and practitioner directory](../ORGANISATION.md#phase-1--team-and-services). [Phase 2](../ORGANISATION.md#phase-2--parallel-outpatient-care) enables parallel bookings, independent queues and private encounter drafts per clinic. [Phase 3](../ORGANISATION.md#phase-3--waiting-room-and-patient-queue) adds paired displays, patient queue status, recall and printable slips. [Phase 4](../ORGANISATION.md#phase-4--specialty-encounters-and-nursing-intake) adds nursing intake, versioned consultations, prescriptions and referrals. [Phase 5](../ORGANISATION.md#phase-5--diagnostics-and-billing) adds diagnostic results, accounts, payments and shift closing. [Phase 6](../ORGANISATION.md#phase-6--inpatient-foundation) simulates admissions, ward occupancy, transfers and handovers with fictional patients. [Phase 7](../ORGANISATION.md#phase-7--inpatient-continuity) extends the same simulation through bedside care, dispensing, clinical discharge, patient follow-up and financial settlement.
 
 | Decision | Design |

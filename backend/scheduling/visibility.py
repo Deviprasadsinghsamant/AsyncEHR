@@ -102,7 +102,12 @@ def personal(tx, actor, instant):
                     "revision": projection["revision"],
                 }
             )
-    return {"enabled": enabled, "asOf": instant.isoformat(), "tickets": results}
+    return {
+        "enabled": enabled,
+        "asOf": instant.isoformat(),
+        "tickets": results,
+        "manual": bool(plan.get("economicalQueue")),
+    }
 
 
 def public_board(tx, device, now):

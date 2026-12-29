@@ -147,7 +147,7 @@ dd .report {
 .records .chair {
   min-height: 150px;
 }
-.records .chair .dentalArt {
+.records .chair .careArt {
   width: 200px;
   right: 16%;
 }
@@ -155,7 +155,7 @@ dd .report {
   max-width: 100%;
 }
 @media (max-width: 720px) {
-  .records .chair .dentalArt {
+  .records .chair .careArt {
     right: -4%;
     width: 36%;
   }

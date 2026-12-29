@@ -26,7 +26,7 @@ def decode(tx, c, d, kind, keys):
     return packet
 
 
-def device(tx, c, a, d, u, now):
+def device(tx, c, a, d, u, now, settings):
     if a == "reject":
         c.update(status="Rejected", reason=field(d, "reason"))
         return
@@ -37,8 +37,9 @@ def device(tx, c, a, d, u, now):
         )
         observed = point(msg["observed"], now).isoformat()
         check(
-            observed >= r["admitted"] and field(msg, "device", 60) == "DEMO-MONITOR",
-            "Use a reading from this stay and the registered simulator.",
+            observed >= r["admitted"]
+            and field(msg, "device", 60) == settings.get("resource", "DEMO-MONITOR"),
+            "Use a reading from this stay and the registered device.",
         )
         msg["observed"] = observed
         append({"values": []}, [msg], u, now)
@@ -55,7 +56,7 @@ def device(tx, c, a, d, u, now):
     c.update(status="Filed", entry=row["id"])
 
 
-def exchange(tx, c, a, d, u, now):
+def exchange(tx, c, a, d, u, now, settings):
     p = tx.get(record_key(c["patient"]))
     if a == "create":
         c.update(
@@ -101,7 +102,7 @@ def exchange(tx, c, a, d, u, now):
                 schema="summary.v1",
                 id=uid(),
                 patient=c["patient"],
-                source="Riverside demo",
+                source=settings.get("resource", "Riverside demo"),
                 summary=field(d, "summary", 1500),
             ),
         )
@@ -116,12 +117,20 @@ def exchange(tx, c, a, d, u, now):
 
 
 def network(tx, c, a, d, u, now, config):
+    if a in ("create", "redirect"):
+        recipient = d.get("receiver")
+        check(
+            isinstance(recipient, str) and recipient != u["id"],
+            "Choose another clinician.",
+        )
+        role = config["modules"]["network"]["grants"].get(recipient)
+        check(role in (D, M), "Choose an authorised clinician.")
+        receiver = staff(tx, config, "network", recipient, role)
     if a == "create":
-        role = M if u["role"] == D else D
         c.update(
             title=field(d, "partner", 100),
             owner=u["id"],
-            receiver=staff(tx, config, "network", d.get("receiver"), role),
+            receiver=receiver,
             authority=field(d, "authority"),
             request=field(d, "request"),
             status="Requested",
@@ -136,10 +145,9 @@ def network(tx, c, a, d, u, now, config):
     elif a == "return":
         c.update(status="Returned", report=field(d, "report", 1500))
     elif a == "redirect":
-        role = M if u["role"] == D else D
         c.update(
             title=field(d, "partner", 100),
-            receiver=staff(tx, config, "network", d.get("receiver"), role),
+            receiver=receiver,
             authority=field(d, "authority"),
             status="Requested",
         )

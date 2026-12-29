@@ -1,6 +1,7 @@
 import { site } from "./paths";
 import { demographics } from "./api";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Brand, Button, Modal, Field, Form, Empty } from "./UI";
 import { useReminderControls, logout } from "./Push";
 import { Icon } from "./Icon";
@@ -12,6 +13,58 @@ import {
   destination,
   staffCanOpen,
 } from "./navigation";
+const Rail = createContext(null);
+export function SidebarItems({ title, items }) {
+  const rail = useContext(Rail);
+  if (!rail) return null;
+  return [rail.desktop, rail.mobile].map(
+    (target, i) =>
+      target &&
+      createPortal(
+        <>
+          {title && <h3>{title}</h3>}
+          {items
+            .filter(Boolean)
+            .map(([label, icon, action, current, disabled]) => (
+              <button
+                type="button"
+                key={label}
+                className="navItem"
+                aria-current={current ? "page" : undefined}
+                disabled={disabled}
+                onClick={() => {
+                  rail.close();
+                  action();
+                }}
+              >
+                <Icon name={icon} />
+                {label}
+              </button>
+            ))}
+        </>,
+        target,
+        String(i),
+      ),
+  );
+}
+export function StaffShell({ data, workspace, children, ...props }) {
+  return (
+    <ClinicShell
+      staff={data?.staff}
+      clinic={data?.clinic}
+      demo={data?.simulation ?? data?.demo}
+      wards={
+        data?.hasWards ??
+        (data?.wards === true || data?.simulation !== undefined)
+      }
+      multi={data?.multi ?? data?.outpatientV2}
+      workspace={workspace}
+      {...props}
+    >
+      {children}
+    </ClinicShell>
+  );
+}
 const personal = {
   "My records": "book",
   "My queue": "queue",
@@ -28,7 +81,8 @@ export function Avatar({ name = "" }) {
     .replace(/^Dr\.?\s+/i, "")
     .trim()
     .split(/\s+/);
-  const initials = words[0]?.[0] + (words.length > 1 ? words.at(-1)[0] : "");
+  const initials =
+    (words[0]?.[0] || "A") + (words.length > 1 ? words.at(-1)[0] : "");
   return (
     <span
       aria-hidden="true"
@@ -90,8 +144,13 @@ function Search({ close, onChart }) {
 export function ClinicShell({
   onChart,
   readingChart = false,
-  staff,
+  staff = {},
   clinic,
+  workspace,
+  multi,
+  wards,
+  signOut = logout,
+  password,
   demo,
   active,
   change,
@@ -101,15 +160,54 @@ export function ClinicShell({
   children,
 }) {
   const [panel, setPanel] = useState("");
+  const [desktop, setDesktop] = useState(null),
+    [mobile, setMobile] = useState(null);
+  const legacy = ["Dentist", "Reception"].includes(staff.role);
+  const hasDesk = legacy || (staff.role === "Doctor" && multi);
+  const canSearch = legacy && !portal;
+  const clinical = ["Dentist", "Doctor"].includes(staff.role);
+  const finance = ["Cashier", "Finance supervisor"].includes(staff.role);
+  const lab = ["Lab operator", "Imaging operator", "Result verifier"].includes(
+    staff.role,
+  );
+  const secondary = (name, path, icon) => (
+    <a
+      key={path}
+      className="navItem"
+      aria-current={workspace === name ? "page" : undefined}
+      href={site(path)}
+    >
+      <Icon name={icon} />
+      {name}
+    </a>
+  );
+  const services = [];
+  if ((multi && clinical) || staff.role === "Nurse")
+    services.push(secondary("Nursing intake", "/nursing", "pulse"));
+  if ((multi && clinical) || lab)
+    services.push(secondary("Orders & results", "/diagnostics", "file"));
+  if (finance)
+    services.push(secondary("Billing & accounts", "/billing", "wallet"));
+  if (staff.role === "Pharmacist")
+    services.push(secondary("Pharmacy", "/pharmacy", "book"));
+  if (wards && (hasDesk || ["Nurse", "Facility admin"].includes(staff.role)))
+    services.push(secondary("Ward census", "/wards", "bed"));
+  if (
+    wards &&
+    !["Imaging operator", "Pharmacist", "Cashier"].includes(staff.role)
+  )
+    services.push(secondary("Hospital services", "/hospital", "clinic"));
+  if (hasDesk || staff.role === "Facility admin")
+    services.push(secondary("Team & services", "/desk/settings", "settings"));
+
   const close = () => setPanel("");
-  const reminderControls = useReminderControls(staff);
+  const reminderControls = useReminderControls(workspace ? {} : staff);
   const assigned = staff.role === "Doctor";
   const doctor = staff.role === "Dentist";
   useEffect(() => {
     const onKey = (e) => {
       if (
-        !portal &&
-        !assigned &&
+        canSearch &&
         (e.ctrlKey || e.metaKey) &&
         e.key.toLowerCase() === "k" &&
         !document.querySelector("dialog[open]")
@@ -120,7 +218,7 @@ export function ClinicShell({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [canSearch]);
   const shortcuts = portal
     ? [
         "My records",
@@ -134,7 +232,9 @@ export function ClinicShell({
         .slice(0, 4)
     : ["Overview", "Queue", "Appointments", assigned ? "History" : "Patients"];
   function link(name, short = false) {
-    const local = portal || Boolean(desk) === Object.hasOwn(deskPages, name);
+    const local =
+      (!workspace || workspace === "Visit") &&
+      (portal || Boolean(desk) === Object.hasOwn(deskPages, name));
     const label =
       short === true
         ? {
@@ -178,7 +278,7 @@ export function ClinicShell({
       </a>
     );
   }
-  const nav = (
+  const nav = (mobileView) => (
     <nav className="mainNav" aria-label="Main">
       {portal ? (
         <>
@@ -187,18 +287,28 @@ export function ClinicShell({
         </>
       ) : (
         <>
-          <h3>Workspace</h3>
-          {["Overview", "Queue", "Appointments", "Patients", "History"]
-            .filter((k) => !assigned || k !== "Patients")
-            .map((name) => link(name))}
-          <h3>Clinic</h3>
-          {["Inbox", "Availability", "Catalogue", "Ledger", "KPIs"]
-            .filter((k) => !assigned && staffCanOpen(k, doctor))
-            .map((name) => link(name))}
-          <a className="navItem" href={site("/desk/settings")}>
-            <Icon name="clinic" />
-            Team &amp; services
-          </a>
+          {hasDesk && (
+            <>
+              <h3>Workspace</h3>
+              {["Overview", "Queue", "Appointments", "Patients", "History"]
+                .filter((k) => !assigned || k !== "Patients")
+                .map((name) => link(name))}
+            </>
+          )}
+          <div
+            className="railActions"
+            ref={mobileView ? setMobile : setDesktop}
+          />
+          {services.length > 0 && <h3>{hasDesk ? "Services" : "Workspace"}</h3>}
+          {services}
+          {legacy && (
+            <>
+              <h3>Clinic</h3>
+              {["Inbox", "Availability", "Catalogue", "Ledger", "KPIs"]
+                .filter((k) => !assigned && staffCanOpen(k, doctor))
+                .map((name) => link(name))}
+            </>
+          )}
         </>
       )}
     </nav>
@@ -207,17 +317,14 @@ export function ClinicShell({
     <div className="appShell">
       <aside className="sideNav">
         <Brand />
-        {nav}
-        <div className="navBottom">
-          {demo && (
+        {nav(false)}
+        {demo && (
+          <div className="navBottom">
             <div className="demo">
               <i /> Demo · Fictional data only
             </div>
-          )}
-          <Button icon="logout" onClick={logout}>
-            Sign out
-          </Button>
-        </div>
+          </div>
+        )}
       </aside>
       <div className="appStage">
         <header className="topBar">
@@ -232,10 +339,13 @@ export function ClinicShell({
           <Brand />
           <div className="org">
             <Icon name={portal ? "lock" : "clinic"} />
-            {portal ? "Patient portal" : clinic}
+            <span title={clinic}>
+              {portal ? "Patient portal" : clinic || "AsyncEHR"}
+            </span>
           </div>
+          {demo && <small className="demo mobileDemo">Demo</small>}
           <div className="topTools">
-            {!portal && !assigned && (
+            {canSearch && (
               <button
                 type="button"
                 className="globalSearch"
@@ -253,7 +363,7 @@ export function ClinicShell({
                 href={site("/care#inbox")}
                 aria-label={"Inbox, " + due + " due"}
                 onClick={
-                  !desk
+                  !desk && !workspace
                     ? (e) => {
                         e.preventDefault();
                         change("Inbox");
@@ -271,7 +381,7 @@ export function ClinicShell({
               aria-label="Account and reminders"
               onClick={() => setPanel("account")}
             >
-              <Avatar name={staff.name} />
+              <Avatar name={staff.name || "Account"} />
               <span>
                 {staff.name}
                 <small>{portal ? staff.scope : staff.role}</small>
@@ -280,11 +390,11 @@ export function ClinicShell({
             </button>
           </div>
         </header>
-        {demo && (
-          <small className="demo mobileDemo">Demo · Fictional data only</small>
-        )}
-        {children}
-        {!readingChart && (
+
+        <Rail.Provider value={{ desktop, mobile, close }}>
+          {children}
+        </Rail.Provider>
+        {!workspace && !readingChart && (
           <nav className="quickNav" aria-label="Quick access">
             {shortcuts.map((name) => link(name, true))}
             <button
@@ -299,11 +409,12 @@ export function ClinicShell({
         )}
       </div>
       {panel === "nav" && (
-        <Modal title={portal ? "My care" : clinic} close={close}>
-          {nav}
-          <Button icon="logout" onClick={logout}>
-            Sign out
-          </Button>
+        <Modal
+          className="navDrawer"
+          title={portal ? "My care" : clinic || "Navigation"}
+          close={close}
+        >
+          {nav(true)}
         </Modal>
       )}
       {panel === "account" && (
@@ -317,7 +428,17 @@ export function ClinicShell({
               </div>
             </div>
             {reminderControls}
-            <Button icon="logout" onClick={logout}>
+            {password && (
+              <Button
+                onClick={() => {
+                  close();
+                  password();
+                }}
+              >
+                Change password
+              </Button>
+            )}
+            <Button icon="logout" onClick={signOut}>
               Sign out
             </Button>
           </div>

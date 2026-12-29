@@ -6,6 +6,12 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from google.api_core.exceptions import (
+    Aborted,
+    DeadlineExceeded,
+    ResourceExhausted,
+    ServiceUnavailable,
+)
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -62,6 +68,20 @@ if not CLOUD:
     )
 
 
+@app.exception_handler(Aborted)
+@app.exception_handler(DeadlineExceeded)
+@app.exception_handler(ServiceUnavailable)
+@app.exception_handler(ResourceExhausted)
+async def unavailable(request, exc):
+    return JSONResponse(
+        {
+            "detail": "Storage temporarily unavailable. Check current records before retrying any change."
+        },
+        503,
+        headers={"Retry-After": "15", "Cache-Control": "no-store"},
+    )
+
+
 @app.exception_handler(RequestValidationError)
 async def invalid_request(request, exc):
     # Avoid returning submitted passwords and patient fields in error details.
@@ -112,11 +132,25 @@ async def protect(request: Request, call_next):
         or request.headers.get("sec-fetch-site", "same-origin") != "same-origin"
     ):
         return JSONResponse({"detail": "Use the clinic app."}, 403)
+    if (
+        CLOUD
+        and request.method == "POST"
+        and request.scope["path"].startswith("/api/")
+        and not request.scope["path"].endswith("/logout")
+        and request.headers.get("x-clinic-protocol") != "2"
+    ):
+        return JSONResponse(
+            {
+                "detail": "Update required. Reload AsyncEHR before continuing. No changes were saved."
+            },
+            426,
+            headers={"Cache-Control": "no-store"},
+        )
     if request.method == "POST":
         limit = (
             4194304
-            if request.url.path.startswith("/api/portal/reports/")
-            or request.url.path == "/api/dictation"
+            if request.scope["path"].startswith("/api/portal/reports/")
+            or request.scope["path"] == "/api/dictation"
             else 850000
         )
         parts = []
@@ -131,7 +165,7 @@ async def protect(request: Request, call_next):
     response.headers.update(
         {
             "Cache-Control": "no-store"
-            if request.url.path.startswith("/api/")
+            if request.scope["path"].startswith("/api/")
             else "no-cache",
             "Content-Security-Policy": "default-src 'self'; connect-src 'self' https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com; img-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'",
             "X-Content-Type-Options": "nosniff",
@@ -180,11 +214,11 @@ if ADMIN:
 @app.get("/hospital")
 @app.get("/wards")
 @app.get("/pharmacy")
-def ward_simulation():
-    from backend.demo_outpatient import CODE as pilot
+def hospital_workspace():
+    from backend.wards.rollout import enabled
 
-    if not DEMO or clinic.get() != pilot:
-        return JSONResponse({"detail": "Ward simulation unavailable."}, 404)
+    if not enabled(DEMO):
+        return JSONResponse({"detail": "Hospital services unavailable."}, 404)
     return FileResponse(WEB / "index.html")
 
 

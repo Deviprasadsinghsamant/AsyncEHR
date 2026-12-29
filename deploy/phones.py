@@ -275,7 +275,7 @@ def update_public():
             requests.post(url + "/internal/reminders", timeout=25).status_code == 404,
             "Internal route exposed",
         )
-        headers = {"Origin": url, "X-Clinic": "1"}
+        headers = {"Origin": url, "X-Clinic": "1", "X-Clinic-Protocol": "2"}
         ensure(
             requests.post(
                 url + "/api/admin", json={"action": "list"}, headers=headers, timeout=25

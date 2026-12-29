@@ -35,6 +35,7 @@ from backend.clinical.records import (
 )
 from backend.clinical.tasks import resolve_task, task
 from backend.documents import reports
+from backend.facilities.directory import DIRECTORY_KEY
 from backend.notifications.reminders import notify
 from backend.scheduling import calendar, encounters
 from backend.scheduling.availability import availability, publish, reserve
@@ -153,6 +154,9 @@ def read(tx, actor, cmd, now):
             consultationLayout=live.get("consultationLayout", "steps"),
             today=str(now.date()),
             multi=bool(live.get("outpatientV2")),
+            wards=bool(
+                live.get("outpatientV2") and tx.get(DIRECTORY_KEY, {}).get("wardPilot")
+            ),
             unfinished=list(tx.get("unfinished-" + actor["id"], {}).values())
             if doctor and live.get("outpatientV2")
             else [],
@@ -181,8 +185,6 @@ def read(tx, actor, cmd, now):
     if action == "view":
         chart = patient_view(tx, p, actor)
         if actor.get("scope") == "Patient":
-            from backend.facilities.directory import DIRECTORY_KEY
-
             chart["queueEnabled"] = bool(
                 tx.get(DIRECTORY_KEY, {}).get("queueVisibility")
             )

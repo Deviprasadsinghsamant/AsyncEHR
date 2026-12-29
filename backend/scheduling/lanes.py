@@ -50,6 +50,9 @@ def write_lane(tx, lane, head):
 
 
 def board(tx, actor, live, day, now, requested, demo):
+    from backend.facilities.directory import DIRECTORY_KEY
+    from backend.wards.rollout import enabled as hospital_enabled
+
     lanes = roster(tx, day, actor)
     key = (
         requested
@@ -91,11 +94,13 @@ def board(tx, actor, live, day, now, requested, demo):
     subscription = policy(live, now.date())
     return dict(
         multi=True,
+        economicalQueue=bool(tx.get(DIRECTORY_KEY, {}).get("economicalQueue")),
         staff=actor,
         clinic=subscription["name"],
         plan=subscription["state"],
         demo=demo,
-        wards=demo and bool(tx.get("ward-directory")),
+        wards=hospital_enabled(demo)
+        and bool(tx.get(DIRECTORY_KEY, {}).get("wardPilot")),
         reminders=reminders,
         day=str(day),
         today=str(now.date()),

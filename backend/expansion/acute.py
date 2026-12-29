@@ -18,7 +18,7 @@ from backend.expansion.common import (
     stay,
 )
 from backend.facilities.bootstrap import practitioner_id, stable
-from backend.infrastructure.tenants import clinic
+from backend.infrastructure.tenants import clinic, default_id
 from backend.scheduling.calendar import claims
 from backend.wards import admissions, directory
 from backend.wards.medicines import point
@@ -152,7 +152,7 @@ def schedule(tx, c, d, now, config):
     )
     room = option(d, "room", ("Theatre 1", "Theatre 2"))
     team = staff(tx, config, "theatre", d.get("nurse"), N)
-    tenant = clinic.get()
+    tenant = clinic.get() or default_id()
     appt = dict(
         id=c["id"],
         patient=c["patient"],

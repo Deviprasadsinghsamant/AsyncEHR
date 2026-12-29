@@ -4,6 +4,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 from backend.auth.staff import provision
+from backend.infrastructure.storage import LocalStore
 from backend.scheduling.queue import day_key, empty_day, empty_live, today
 
 
@@ -140,9 +141,8 @@ def seed_portal(store):
     """One repeatable, isolated portal example for the local demo launcher only."""
     from backend.auth.staff import digest, hasher
     from backend.clinical.records import Batch, issue, register
-    from backend.infrastructure.storage import LocalStore
 
-    if not isinstance(getattr(store,"root",store), LocalStore):
+    if not isinstance(getattr(store, "root", store), LocalStore):
         raise ValueError("Never create sample records in a cloud database.")
 
     def example(get, put):
@@ -200,7 +200,6 @@ def seed_portal(store):
 def seed_suggestions(store):
     """An assessment with no clinical meaning for the local walkthrough."""
     from backend.clinical.records import Batch, catalogue, change_catalogue
-    from backend.infrastructure.storage import LocalStore
 
     if not isinstance(store, LocalStore):
         raise ValueError("Synthetic examples require local storage.")
@@ -257,7 +256,6 @@ def seed_progress(store):
     from backend.billing.ledger import bill
     from backend.clinical import progress, treatment
     from backend.clinical.records import Batch, catalogue, record_key
-    from backend.infrastructure.storage import LocalStore
     from backend.scheduling.queue import Command, execute
 
     if not isinstance(store, LocalStore):
@@ -348,7 +346,6 @@ def seed_progress(store):
 
 def seed_plan(store):
     from backend.clinical.records import Batch, catalogue, change_catalogue
-    from backend.infrastructure.storage import LocalStore
 
     if not isinstance(store, LocalStore):
         raise ValueError("Demo only")

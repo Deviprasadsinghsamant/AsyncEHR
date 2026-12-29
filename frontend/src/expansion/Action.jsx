@@ -39,7 +39,7 @@ function Lookup({ module, onSelect }) {
     </div>
   );
 }
-function Message({ module, patient, item }) {
+function Message({ module, patient, item, device }) {
   const [sample] = useState(() =>
     JSON.stringify(
       module === "device"
@@ -47,7 +47,7 @@ function Message({ module, patient, item }) {
             schema: "observation.v1",
             id: uuid(),
             patient: patient.id,
-            device: "DEMO-MONITOR",
+            device,
             code: "Pulse",
             unit: "beats/min",
             value: null,
@@ -68,7 +68,7 @@ function Message({ module, patient, item }) {
     <>
       <small>
         {module === "device"
-          ? "Enter the fictional reading value and check the observed time."
+          ? "Enter the reading and check the device and observed time."
           : "Paste a summary packet or fill the example below."}
       </small>
       <Field
@@ -115,7 +115,9 @@ export default function Action({
     specialty: Object.keys(list.packs || {}),
     owner: people("Doctor"),
     receiving: people("Nurse"),
-    receiver: people(staff.role === "Doctor" ? "Dentist" : "Doctor"),
+    receiver: [...people("Doctor"), ...people("Dentist")].filter(
+      (option) => option.value !== staff.id,
+    ),
     ward: Object.entries(list.wards || {}).map(([value, x]) => ({
       value,
       label: x.name,
@@ -195,7 +197,13 @@ export default function Action({
             if (k === "identity") return <Identify key={k} />;
             if (k === "payload")
               return (
-                <Message key={k} module={module} patient={p} item={item} />
+                <Message
+                  key={k}
+                  module={module}
+                  patient={p}
+                  item={item}
+                  device={list.device}
+                />
               );
             if (k === "notes")
               return (

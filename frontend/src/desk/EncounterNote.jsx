@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api, uuid, clock } from "../shared/api";
 import { Form, Field, Modal } from "../shared/UI";
 
-export function EncounterNote({ uid, close, cache }) {
+export function EncounterNote({ uid, close, cache, unsaved }) {
   const [note, set] = useState(null),
     [error, fail] = useState(""),
     [dirty, mark] = useState(false),
@@ -42,7 +42,7 @@ export function EncounterNote({ uid, close, cache }) {
   )
     return (
       <main className="nursePage stack">
-        <GeneralVisit note={note} cache={cache} close={close} />
+        <GeneralVisit dirty={unsaved} note={note} cache={cache} close={close} />
       </main>
     );
   return (

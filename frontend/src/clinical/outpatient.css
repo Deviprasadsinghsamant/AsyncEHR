@@ -6,6 +6,18 @@
   min-height: 100dvh;
   align-content: start;
 }
+.nursePage .assignedQueue {
+  gap: 6px;
+  line-height: 1.45;
+}
+.assignedQueue .laneContext {
+  display: none;
+}
+@media (max-width: 700px) {
+  .assignedQueue .laneContext:not(:empty) {
+    display: block;
+  }
+}
 .nursePage > header,
 .visitContext header {
   display: flex;

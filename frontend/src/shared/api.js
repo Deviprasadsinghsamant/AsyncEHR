@@ -28,6 +28,7 @@ export async function api(path, body, extra = {}) {
     method: body === undefined ? "GET" : "POST",
     headers: {
       "X-Clinic": "1",
+      "X-Clinic-Protocol": "2",
       ...extra,
       "Content-Type": file ? body.type : "application/json",
     },

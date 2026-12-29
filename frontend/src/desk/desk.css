@@ -97,7 +97,7 @@
   z-index: -2;
   mask-image: linear-gradient(90deg, transparent 18%, black);
 }
-.chair .dentalArt {
+.chair .careArt {
   width: min(48%, 320px);
   position: absolute;
   right: -1%;
@@ -485,7 +485,7 @@
     padding: 19px;
     min-height: 162px;
   }
-  .chair .dentalArt {
+  .chair .careArt {
     width: 48%;
     right: -4%;
     top: 39%;

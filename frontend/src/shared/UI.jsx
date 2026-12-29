@@ -154,7 +154,7 @@ export function Brand() {
     <span className="brand">
       <img src="/static/icon.svg" alt="" width="34" height="34" />
       <span>
-        Async<span className="wordmarkAccent">Clinic</span>
+        Async<span className="wordmarkAccent">EHR</span>
       </span>
     </span>
   );

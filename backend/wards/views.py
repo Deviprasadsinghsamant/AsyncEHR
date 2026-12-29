@@ -99,7 +99,10 @@ def clinical_context(tx, r):
 def query(tx, book, actor, action, d, now):
     if action == "home":
         manager = dr.manager(actor, book)
-        visible = [k for k in book["wards"] if dr.access(tx, book, actor, k, now)]
+        visible = sorted(
+            (k for k in book["wards"] if dr.access(tx, book, actor, k, now)),
+            key=lambda k: (book["wards"][k]["name"].casefold(), k),
+        )
         ad.allowed(manager or visible)
         return dict(
             staff=actor,

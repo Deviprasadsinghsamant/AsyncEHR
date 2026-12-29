@@ -109,7 +109,7 @@ export function LanePicker({ data, select, busy }) {
     <section className="lanePicker card">
       <span className="laneCode">{lane?.prefix || "–"}</span>
       <label>
-        Outpatient queue
+        <span className="laneCaption">Outpatient queue</span>
         <select
           aria-label="Doctor and room"
           value={data.lane}
@@ -127,11 +127,7 @@ export function LanePicker({ data, select, busy }) {
       </label>
       {lane && (
         <div className="laneDetails">
-          <strong>
-            {lane.roomName} · {lane.serviceName}
-          </strong>
           <small>
-            {lane.facilityName} ·{" "}
             {lane.state === "Active"
               ? lane.opens + "–" + lane.closes + " IST"
               : lane.state}

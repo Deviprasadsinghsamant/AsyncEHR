@@ -4,7 +4,7 @@ import { Intake } from "./Intake";
 import { api, uuid, clock } from "../shared/api";
 import { Button, Check, Empty, Field, Form, Modal, Slot } from "../shared/UI";
 import { deskRoute, destination } from "../shared/navigation";
-import { ClinicShell } from "../shared/ClinicShell";
+import { ClinicShell, SidebarItems } from "../shared/ClinicShell";
 import { StatStrip } from "./StatStrip";
 import { Schedule } from "./Schedule";
 import { DutyForDate, LanePicker } from "../scheduling/Duty";
@@ -25,6 +25,7 @@ export function Desk() {
     [error, fail] = useState(""),
     [busy, lock] = useState(false);
   const catalogue = useRef(null);
+  const unsaved = useRef(false);
   const seq = useRef(0),
     pending = useRef(null);
   function resume(item) {
@@ -55,9 +56,13 @@ export function Desk() {
   }, [day, lane]);
   useEffect(() => {
     const poll = () => {
-      if (!document.hidden && !busy && !form && !note) load(day, data?.version);
+      if (navigator.onLine && !document.hidden && !busy && !form && !note)
+        load(day, data?.version);
     };
-    const timer = setInterval(poll, data?.multi ? 60000 : 30000);
+    const timer = setInterval(
+      poll,
+      data?.economicalQueue ? 120000 : data?.multi ? 60000 : 30000,
+    );
     const disconnected = () =>
       fail(
         "Offline. The queue may be out of date. Check with the clinic team before calling the next patient.",
@@ -200,20 +205,43 @@ export function Desk() {
     move = form?.type === "move";
   if (note)
     return (
-      <EncounterNote
-        cache={catalogue}
-        uid={note}
-        close={() => {
+      <ClinicShell
+        staff={staff}
+        clinic={clinic}
+        demo={data.demo}
+        multi={data.multi}
+        wards={data.wards}
+        active="Queue"
+        workspace="Visit"
+        desk
+        change={(destination) => {
+          if (unsaved.current && !confirm("Discard unsaved changes?")) return;
+          unsaved.current = false;
           openNote("");
-          load(day);
+          switchTo(destination);
+          if (!day) load();
         }}
-      />
+        readingChart
+      >
+        <EncounterNote
+          cache={catalogue}
+          uid={note}
+          unsaved={unsaved}
+          close={() => {
+            unsaved.current = false;
+            openNote("");
+            load(day);
+          }}
+        />
+      </ClinicShell>
     );
   return (
     <ClinicShell
       staff={staff}
       clinic={clinic}
       demo={data.demo}
+      multi={data.multi}
+      wards={data.wards}
       desk
       active={tab}
       change={switchTo}
@@ -239,6 +267,7 @@ export function Desk() {
               })}{" "}
               <span className="sync">
                 <i /> Synced {clock(data.now)}
+                {data.economicalQueue && " · 2 min refresh"}
               </span>
             </small>
           </div>
@@ -257,32 +286,35 @@ export function Desk() {
             </div>
           )}
         </header>
-        {data.multi && (
-          <LanePicker
-            data={data}
-            select={(id) => {
-              fail("");
-              choose(id);
-            }}
-            busy={busy}
-          />
-        )}
-        {data.wards && (
-          <div className="row">
-            <Button href="/hospital">Hospital services</Button>
-            <Button href="/wards" icon="clinic">
-              Ward census & admissions
-            </Button>
-          </div>
-        )}
-        {data.multi && doctor && (
-          <>
-            <div className="row">
-              <Button href="/nursing">Nursing intake</Button>
-              <Button href="/diagnostics">Orders & results</Button>
+        <div className="deskFilters">
+          {data.multi && (
+            <LanePicker
+              data={data}
+              select={(id) => {
+                fail("");
+                choose(id);
+              }}
+              busy={busy}
+            />
+          )}
+          {["Appointments", "History"].includes(tab) && (
+            <div className="row dayTools">
+              <Field
+                aria-label="Select date"
+                name="day"
+                label=""
+                type="date"
+                value={day || today}
+                onChange={(e) => select(e.target.value)}
+              />
+              <Button onClick={() => select("")}>Today</Button>
             </div>
-            <Referrals staff={staff} refresh={() => load(day)} />
-          </>
+          )}
+        </div>
+        {data.multi && doctor && (
+          <SidebarItems
+            items={[["Referrals", "inbox", () => edit({ type: "referrals" })]]}
+          />
         )}
         {active
           .filter(
@@ -336,19 +368,6 @@ export function Desk() {
             >
               Refresh
             </Button>
-          </div>
-        )}
-        {["Appointments", "History"].includes(tab) && (
-          <div className="row">
-            <Field
-              aria-label="Select date"
-              name="day"
-              label="Select date"
-              type="date"
-              value={day || today}
-              onChange={(e) => select(e.target.value)}
-            />
-            <Button onClick={() => select("")}>Today</Button>
           </div>
         )}
         {tab === "Overview" && current && (
@@ -409,87 +428,92 @@ export function Desk() {
           )}
         </div>
         <footer>
-          {data.multi ? "Outpatient care" : "Single chair"} · India Standard
-          Time{" "}
+          {data.multi ? "Outpatient care" : "Clinic desk"} · India Standard Time{" "}
           <Button onClick={() => load(day)} icon="refresh">
             Refresh
           </Button>
         </footer>
       </main>
 
-      {form && (
-        <Modal
-          title={
-            walk
-              ? "Register walk-in"
-              : move
-                ? "Move appointment"
-                : "Book appointment"
-          }
-          close={() => edit(null)}
-        >
-          <Form
-            label={
-              walk ? "Add to queue" : move ? "Reschedule" : "Book appointment"
+      {form?.type === "referrals" ? (
+        <Modal title="Referrals & return reports" close={() => edit(null)}>
+          <Referrals staff={staff} refresh={() => load(day)} />
+        </Modal>
+      ) : (
+        form && (
+          <Modal
+            title={
+              walk
+                ? "Register walk-in"
+                : move
+                  ? "Move appointment"
+                  : "Book appointment"
             }
-            submit={(d) =>
-              command(
-                form.type,
-                walk
-                  ? {
-                      ...d,
-                      age: d.age ? Number(d.age) : undefined,
-                      day: today,
-                      priority: !!d.priority,
-                      urgent: !!d.urgent,
-                    }
-                  : move
+            close={() => edit(null)}
+          >
+            <Form
+              label={
+                walk ? "Add to queue" : move ? "Reschedule" : "Book appointment"
+              }
+              submit={(d) =>
+                command(
+                  form.type,
+                  walk
                     ? {
-                        id: form.item.id,
-                        ...(data.multi
-                          ? {
-                              assignment: d.assignment,
-                              directoryRevision: +d.directoryRevision,
-                              bookingRevision: form.item.revision || 0,
-                            }
-                          : {}),
-                        target: d.day,
-                        time: d.time,
-                        duration: +d.duration,
-                      }
-                    : {
                         ...d,
                         age: d.age ? Number(d.age) : undefined,
-                        duration: +d.duration,
-                      },
-                true,
-              )
-            }
-          >
-            {move ? <strong>{form.item.name}</strong> : <Intake />}
-            {walk ? (
-              <>
-                {data.multi && (
-                  <DutyForDate day={today} preferred={data.lane} walk />
-                )}
-                <Check name="urgent" required={false}>
-                  Urgent case · alert clinician directly
-                </Check>
-                <Check name="priority" required={false}>
-                  Priority case
-                </Check>
-              </>
-            ) : (
-              <Slot
-                day={data.day < today ? today : data.day}
-                today={today}
-                item={form.item}
-                multi={data.multi}
-                preferred={data.lane}
-              />
-            )}
-          </Form>
-        </Modal>
+                        day: today,
+                        priority: !!d.priority,
+                        urgent: !!d.urgent,
+                      }
+                    : move
+                      ? {
+                          id: form.item.id,
+                          ...(data.multi
+                            ? {
+                                assignment: d.assignment,
+                                directoryRevision: +d.directoryRevision,
+                                bookingRevision: form.item.revision || 0,
+                              }
+                            : {}),
+                          target: d.day,
+                          time: d.time,
+                          duration: +d.duration,
+                        }
+                      : {
+                          ...d,
+                          age: d.age ? Number(d.age) : undefined,
+                          duration: +d.duration,
+                        },
+                  true,
+                )
+              }
+            >
+              {move ? <strong>{form.item.name}</strong> : <Intake />}
+              {walk ? (
+                <>
+                  {data.multi && (
+                    <DutyForDate day={today} preferred={data.lane} walk />
+                  )}
+                  <Check name="urgent" required={false}>
+                    Urgent case · alert clinician directly
+                  </Check>
+                  <Check name="priority" required={false}>
+                    Priority case
+                  </Check>
+                </>
+              ) : (
+                <Slot
+                  day={data.day < today ? today : data.day}
+                  today={today}
+                  item={form.item}
+                  multi={data.multi}
+                  preferred={data.lane}
+                />
+              )}
+            </Form>
+          </Modal>
+        )
       )}
     </ClinicShell>
   );

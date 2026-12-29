@@ -305,7 +305,7 @@ function Results({ data }) {
       ["Plans signed", a.signedPlans || 0, "Treatment plans", "history"],
       ["Sittings done", a.sittings || 0, "Completion events", "calendar"],
       [
-        "Avg. chair time",
+        "Avg. visit duration",
         average(t.chairMinutes, t.chairSamples),
         "Timed visits",
         "clock",
@@ -400,7 +400,10 @@ function Results({ data }) {
               rows={[
                 ["Priority visits", t.priority],
                 ["Escalations", t.urgent],
-                ["Avg. time in chair", average(t.chairMinutes, t.chairSamples)],
+                [
+                  "Avg. visit duration",
+                  average(t.chairMinutes, t.chairSamples),
+                ],
                 ["Signed consultations", a.signed],
                 ["Plans signed", a.signedPlans],
                 ["Plan quotes issued", a.planQuotes],
@@ -418,7 +421,7 @@ function Results({ data }) {
           All dates use India Standard Time. Each visit counts once, including
           return visits by the same person. Open visits use arrival day and
           closed visits use closure day. Wait runs from arrival to consultation
-          start. Chair time uses completed visits with a recorded start and
+          start. Visit duration uses completed visits with a recorded start and
           finish. Single-day charts use the hour of arrival, appointment or
           payment for the selected report. Money is counted on the day each
           transaction was posted.

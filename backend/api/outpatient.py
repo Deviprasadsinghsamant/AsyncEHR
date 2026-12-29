@@ -13,6 +13,7 @@ from backend.clinical.service import audit, perform
 from backend.facilities.directory import DIRECTORY_KEY
 from backend.infrastructure.tenants import cookie_name
 from backend.scheduling.queue import empty_live
+from backend.wards.rollout import enabled as hospital_enabled
 
 
 class Mutation(BaseModel):
@@ -48,6 +49,15 @@ def outpatient(store, cookie, demo, clock):
                         recheck(tx, actor, plan, now)
                     return previous["result"]
             result = fn(tx, actor, plan, now)
+            if not command and isinstance(result, dict) and "staff" in result:
+                from backend.admin.subscription import policy
+
+                result.update(
+                    clinic=policy(tx.get("live", {}), now.date())["name"],
+                    multi=True,
+                    hasWards=hospital_enabled(demo()) and bool(plan.get("wardPilot")),
+                    demo=demo(),
+                )
             if command:
                 tx.put(
                     key,
@@ -149,7 +159,7 @@ def outpatient(store, cookie, demo, clock):
             tickets = tx.get("lane-" + key, empty_live())["active"] if key else []
             return dict(
                 staff=actor,
-                wards=demo() and bool(tx.get("ward-directory")),
+                wards=hospital_enabled(demo()) and bool(plan.get("wardPilot")),
                 lanes=[dict(id=x["id"], label=x["label"]) for x in choices.values()],
                 lane=key,
                 tickets=[

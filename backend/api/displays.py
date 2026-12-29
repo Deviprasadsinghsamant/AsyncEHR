@@ -31,6 +31,7 @@ DEVICE_TTL = 30 * 86400
 class Switch(BaseModel):
     revision: int
     enabled: bool
+    economical: bool | None = None
 
 
 class Pairing(BaseModel):
@@ -122,9 +123,17 @@ def displays(store, staff_cookie, portal_cookie, cloud, clock):
                 activate(tx, plan)
             if not data.enabled:
                 tx.put(HUB, {"pending": {}, "devices": {}, "failures": []})
+            if data.economical is not None:
+                plan["economicalQueue"] = data.economical
             plan.update(queueVisibility=data.enabled, revision=plan["revision"] + 1)
             tx.put(DIRECTORY_KEY, plan)
-            audit(tx, actor, now, "queue-visibility", str(data.enabled))
+            audit(
+                tx,
+                actor,
+                now,
+                "queue-visibility",
+                f"{data.enabled}/economical={plan.get('economicalQueue', False)}",
+            )
             return {"revision": plan["revision"]}
 
         return run(update)

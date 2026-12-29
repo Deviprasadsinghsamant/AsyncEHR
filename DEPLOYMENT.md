@@ -80,6 +80,8 @@ Blaze charges for usage beyond shared allowances. Budget alerts do not impose a 
 
 ## Before real patient use
 
+Follow the [eight-phase release review](system%20design/20-production-review.md) for tenant selection, rollout controls, stale installed clients, recovery and queue cost checks. Keep `HOSPITAL_TENANTS` unset until an approved partner rollout.
+
 - Review the separate phone service with MFA and publish only after approval. Keep this service private. Test sign-in, revocation, invite expiry, shared device privacy, authenticator recovery, rate limits and session timeout.
 - Verify Firestore rules, IAM, audit access, legal basis, consent, incident response and retention with the responsible clinic team. Deletion protection and point-in-time recovery were disabled when inspected. Decide on backups, costs, restore tests and downtime procedures before handover.
 - Review the file renderer and its dependencies, sandbox and scan untrusted documents appropriately, and confirm whether clinic policy requires originals. The stored images are compressed visual copies. Verify legibility. The helper uses a subprocess with resource limits on Linux, which is not a full security sandbox.

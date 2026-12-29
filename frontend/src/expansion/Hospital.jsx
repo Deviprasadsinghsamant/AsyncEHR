@@ -1,8 +1,8 @@
+import { StaffShell, SidebarItems } from "../shared/ClinicShell";
 import { useEffect, useRef, useState } from "react";
-import { Brand, Button, Form, Field, Modal } from "../shared/UI";
+import { Button, Form, Field, Modal } from "../shared/UI";
 import { Icon } from "../shared/Icon";
 import { money } from "../shared/api";
-import { logout } from "../shared/Push";
 import { useCommands } from "../operations/client";
 import { Facts, stamp, Pages } from "../wards/Ledger";
 import { read, labels, icons, openLabels, groups, hints } from "./workflows";
@@ -186,8 +186,8 @@ function Panel({ module, home, list, panel, close, save }) {
             <p>Clinical owner · {m.clinical}</p>
             <p>Operations owner · {m.operations}</p>
             <small>
-              Existing cases remain accessible. Record the rehearsal and
-              recovery steps before changing intake.
+              Existing cases remain accessible. Record the training and recovery
+              steps before changing intake.
             </small>
             <Field
               multi
@@ -299,8 +299,7 @@ export default function Hospital() {
     if (panel.setup) await load();
     else await load(module, panel.create ? -1 : list.entries.page, result.id);
   }
-  const staff = home?.staff,
-    m = home?.modules[module],
+  const m = home?.modules[module],
     items = list?.entries.items.filter((x) =>
       [x.title, x.status, x.label, x.room]
         .join(" ")
@@ -308,124 +307,113 @@ export default function Hospital() {
         .includes(filter.toLowerCase()),
     );
   return (
-    <main className="nursePage wardPage stack hospital">
-      <header className="wardLine">
-        <Brand />
-        <div className="row">
-          {staff && (
-            <Button
-              href={
-                staff.role === "Finance supervisor"
-                  ? "/billing"
-                  : ["Result verifier", "Lab operator"].includes(staff.role)
-                    ? "/diagnostics"
-                    : staff.role === "Nurse"
-                      ? "/wards"
-                      : "/"
-              }
-            >
-              Workspace
-            </Button>
-          )}
-          <Button onClick={logout}>Sign out</Button>
-        </div>
-      </header>
-      <section className="hospitalTitle">
-        <small>FICTIONAL DATA ONLY · LOCAL SIMULATION</small>
-        <div className="wardLine">
-          <h1>{m?.name || "Hospital services"}</h1>
-          <div className="row">
-            {m && <Button onClick={() => load()}>All services</Button>}
-            <Button
-              disabled={loading}
-              onClick={() => load(module, list?.entries.page)}
-            >
-              Refresh
-            </Button>
+    <StaffShell workspace="Hospital services" data={home}>
+      <main className="nursePage wardPage stack hospital">
+        {home && (
+          <SidebarItems
+            title="Services"
+            items={Object.entries(home.modules)
+              .filter(([, x]) => x.allowed)
+              .map(([k, x]) => [
+                x.name,
+                icons[k],
+                () => load(k),
+                k === module,
+                loading,
+              ])}
+          />
+        )}
+        <section className="hospitalTitle">
+          <div className="wardLine">
+            <h1>{m?.name || "Hospital services"}</h1>
+            <div className="row">
+              {m && <Button onClick={() => load()}>All services</Button>}
+              <Button
+                disabled={loading}
+                onClick={() => load(module, list?.entries.page)}
+              >
+                Refresh
+              </Button>
+            </div>
           </div>
-        </div>
-        {staff && (
-          <p>
-            {staff.name} · {staff.role}
+        </section>
+        {loading && <p role="status">Updating…</p>}
+        {error && (
+          <p className="error" role="alert">
+            {error}
           </p>
         )}
-      </section>
-      {loading && <p role="status">Updating…</p>}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {home && !m && (
-        <Overview
-          home={home}
-          choose={(k) => load(k)}
-          configure={(setup) => show({ setup })}
-        />
-      )}
-      {list && m && (
-        <section className="wardBox stack">
-          <div className="wardLine">
-            <p>{hints[module]}</p>
-            <small>Updated {stamp(list.asOf)} IST</small>
-          </div>
-          <div className="wardLine">
-            <Field
-              optional
-              name="filter"
-              type="search"
-              label="Filter this page"
-              value={filter}
-              onChange={(e) => search(e.target.value)}
-            />
-            {list.canCreate ? (
-              <Button primary onClick={() => show({ create: true })}>
-                {openLabels[module]}
-              </Button>
-            ) : (
-              !m.active && <b>Intake paused</b>
-            )}
-          </div>
-          {!items.length && <p>No matching records on this page.</p>}
-          {items.map((x) => (
-            <button
-              type="button"
-              key={x.id}
-              className="wardEntry"
-              disabled={loading}
-              onClick={() => open(x.id)}
-            >
-              <span>
-                <b>{x.title}</b>
-                <small>{x.label || "Reference " + x.id.slice(-8)}</small>
-              </span>
-              <span>
-                {x.start ? stamp(x.start) : stamp(x.updated)}
-                <small>
-                  {x.room ||
-                    (x.due &&
-                      x.status !== "Closed" &&
-                      (Date.parse(x.due) <= Date.parse(list.asOf)
-                        ? "Overdue"
-                        : "Review") +
-                        " · " +
-                        stamp(x.due))}
-                </small>
-              </span>
-              <strong>{x.status} →</strong>
-            </button>
-          ))}
-          <Pages {...list.entries} load={(page) => load(module, page)} />
-        </section>
-      )}
-      {panel && (
-        <Panel
-          key={panel.item?.id + ":" + panel.item?.version}
-          {...{ home, list, panel, save }}
-          module={panel.setup || module}
-          close={busy ? null : () => show(null)}
-        />
-      )}
-    </main>
+        {home && !m && (
+          <Overview
+            home={home}
+            choose={(k) => load(k)}
+            configure={(setup) => show({ setup })}
+          />
+        )}
+        {list && m && (
+          <section className="wardBox stack">
+            <div className="wardLine">
+              <p>{hints[module]}</p>
+              <small>Updated {stamp(list.asOf)} IST</small>
+            </div>
+            <div className="wardLine">
+              <Field
+                optional
+                name="filter"
+                type="search"
+                label="Filter this page"
+                value={filter}
+                onChange={(e) => search(e.target.value)}
+              />
+              {list.canCreate ? (
+                <Button primary onClick={() => show({ create: true })}>
+                  {openLabels[module]}
+                </Button>
+              ) : (
+                !m.active && <b>Intake paused</b>
+              )}
+            </div>
+            {!items.length && <p>No matching records on this page.</p>}
+            {items.map((x) => (
+              <button
+                type="button"
+                key={x.id}
+                className="wardEntry"
+                disabled={loading}
+                onClick={() => open(x.id)}
+              >
+                <span>
+                  <b>{x.title}</b>
+                  <small>{x.label || "Reference " + x.id.slice(-8)}</small>
+                </span>
+                <span>
+                  {x.start ? stamp(x.start) : stamp(x.updated)}
+                  <small>
+                    {x.room ||
+                      (x.due &&
+                        x.status !== "Closed" &&
+                        (Date.parse(x.due) <= Date.parse(list.asOf)
+                          ? "Overdue"
+                          : "Review") +
+                          " · " +
+                          stamp(x.due))}
+                  </small>
+                </span>
+                <strong>{x.status} →</strong>
+              </button>
+            ))}
+            <Pages {...list.entries} load={(page) => load(module, page)} />
+          </section>
+        )}
+        {panel && (
+          <Panel
+            key={panel.item?.id + ":" + panel.item?.version}
+            {...{ home, list, panel, save }}
+            module={panel.setup || module}
+            close={busy ? null : () => show(null)}
+          />
+        )}
+      </main>
+    </StaffShell>
   );
 }

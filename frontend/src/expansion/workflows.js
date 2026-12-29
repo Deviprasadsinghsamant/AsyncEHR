@@ -195,8 +195,8 @@ export const caption = {
   compatibility: "Documented compatibility review",
   order: "Order reference",
   trace: "Traceability and follow-up",
-  receiver: "Partner liaison · simulated",
-  partner: "Partner organisation · simulated",
+  receiver: "Partner liaison",
+  partner: "Partner organisation",
   report: "Returned report",
   coverage: "Eligibility and coverage reference",
   amount: "Amount in ₹",
@@ -229,11 +229,11 @@ export const hints = {
   icu: "Use the current inpatient chart. Complete the handover here before a ward transfer.",
   maternity: "Keep the maternal episode and each newborn identifier distinct.",
   blood:
-    "Record the local team’s checks. Compatibility and clinical decisions are made outside this simulation.",
+    "Record the local team’s checks. Compatibility and clinical decisions are made outside this software.",
   claims:
     "Use an existing invoice. The reserved payer share remains unpaid until a remittance is reconciled.",
   device:
-    "Stage a fictional monitor reading for the active stay. Check its origin and time before filing.",
+    "Stage a monitor reading for the active stay. Check its origin and time before filing.",
   exchange:
-    "Use fictional JSON packets only. Record permission and verify the chart before filing or exporting.",
+    "Use the agreed JSON format. Record permission and verify the chart before filing or exporting.",
 };

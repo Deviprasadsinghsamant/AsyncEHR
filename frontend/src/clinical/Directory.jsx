@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { DentalArt } from "../shared/DentalArt";
+import { CareArt } from "../shared/CareArt";
 import { act, demographics } from "../shared/api";
 import { Field, Form, Button, Empty } from "../shared/UI";
 export function Directory({
@@ -27,7 +27,7 @@ export function Directory({
     <>
       {doctor && current && (
         <section className="chair">
-          <DentalArt />
+          <CareArt />
           <div className="chairInfo">
             <small>In consultation · {current.token}</small>
             <header>

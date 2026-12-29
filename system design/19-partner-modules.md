@@ -4,9 +4,9 @@
 
 ## Operating boundary
 
-Use the [hospital services workspace](http://127.0.0.1:8766/c/org-000000000002/hospital) with fictional data. The API checks local demo mode, the designated organisation clinic, SQLite, an enabled facility and the ward pilot. Existing staff sessions identify each operator. A service grant is bound to a staff ID and role. Case access, dated ward coverage, assigned teams and finance or laboratory coverage further constrain work. Managing intake alone grants no access to clinical notes.
+Use the [hospital services workspace](http://127.0.0.1:8766/c/org-000000000002/hospital) with fictional data. Local rehearsal is restricted to the designated demo tenant. The separate [Cloud Run rollout](20-production-review.md) requires Firestore, explicit tenant selection, an active primary facility and a recorded review for each service. Existing staff sessions identify each operator. A service grant is bound to a staff ID and role. Case access, dated ward coverage, assigned teams and finance or laboratory coverage further constrain work. Managing intake alone grants no access to clinical notes.
 
-The demo stores a clinical owner and an operations owner for each module. The seeded doctor and directory manager fill those roles during rehearsal. The table identifies the leads a partner must nominate before evaluating a module. Record names, training results, time, open risks and recovery evidence for that service. In **Manage service** pause intake independently while keeping active work available. Settings revisions retain the operator, time, training and recovery notes. Resuming requires a fresh revision. These controls are for simulation.
+The demo stores a clinical owner and an operations owner for each module. The seeded doctor and directory manager fill those roles during rehearsal. The table identifies the leads a partner must nominate before evaluating a module. Record names, training results, time, open risks and recovery evidence for that service. In **Manage service** pause intake independently while keeping active work available. Settings revisions retain the operator, time, training and recovery notes. Resuming requires a fresh revision. Release records are references to evidence supplied by the facility. External validation remains with the facility and its partners.
 
 ## Scope and acceptance exercises
 

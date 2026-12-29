@@ -1,7 +1,7 @@
+import { StaffShell, SidebarItems } from "../shared/ClinicShell";
 import { useEffect, useRef, useState } from "react";
-import { Button, Brand, Modal, Field, Form } from "../shared/UI";
+import { Button, Modal, Field, Form } from "../shared/UI";
 import { clock, money } from "../shared/api";
-import { logout } from "../shared/Push";
 import { useCommands } from "../operations/client";
 import { Request, Setup, query } from "./Forms";
 import { Pages, stamp } from "./Ledger";
@@ -302,163 +302,161 @@ export default function Wards() {
   const type = panel?.type,
     item = panel?.data;
   return (
-    <main className="nursePage wardPage stack">
-      <div className="wardLine">
-        <Brand />
-        <div className="row">
-          {home && (
-            <Button href={home.staff.role === "Nurse" ? "/nursing" : "/"}>
-              {home.staff.role === "Nurse" ? "Nursing" : "Desk"}
-            </Button>
-          )}
-          <Button href="/hospital">Hospital services</Button>
-          <Button onClick={logout}>Sign out</Button>
-        </div>
-      </div>
-      <div className="wardLine">
-        <div>
-          <small>INPATIENT · FICTIONAL DATA ONLY</small>
-          <h1>Ward census</h1>
-          <p>
-            {home?.staff.name}{" "}
-            {census && " · Checked " + stamp(census.asOf) + " IST"}
-          </p>
-        </div>
-        <div className="row">
-          <Button disabled={loading || busy} onClick={() => refresh()}>
-            Refresh
-          </Button>
-          {home?.manager && (
-            <Button onClick={() => open("setup")}>Settings</Button>
-          )}
-        </div>
-      </div>
-      {loading && <p role="status">Updating…</p>}
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
-      {expired && (
-        <div className="wardLine wardBox" role="status">
-          <span>
-            A hold has reached its expiry. Refresh to check availability.
-          </span>
-          <Button onClick={() => refresh()}>Refresh beds</Button>
-        </div>
-      )}
-      {home?.paused && (
-        <p className="notice">New admission requests are paused.</p>
-      )}
-      {home && !census && (
-        <p>No ward coverage today. Check staff assignments.</p>
-      )}
-      {census && (
-        <>
-          <div className="wardLine">
-            <Field
-              name="ward"
-              label="Current ward"
-              disabled={loading || busy}
-              options={home.visible.map((value) => ({
-                value,
-                label: home.wards[value],
-              }))}
-              value={ward}
-              onChange={(e) => refresh(e.target.value)}
-            />
-            <div className="row">
-              {home.staff.role !== "Reception" && (
-                <>
-                  <Button onClick={() => open("archive")}>Archive</Button>
-                  {home.staff.role !== "Nurse" && (
-                    <Button onClick={() => open("follow")}>Follow-ups</Button>
-                  )}
-                </>
-              )}
-              {!home.paused && home.staff.role !== "Nurse" && (
-                <Button primary onClick={() => open("request")}>
-                  + Request admission
-                </Button>
-              )}
-            </div>
+    <StaffShell workspace="Ward census" data={home}>
+      <main className="nursePage wardPage stack">
+        <SidebarItems
+          title="Inpatient"
+          items={[
+            census &&
+              home?.staff.role !== "Reception" && [
+                "Archive",
+                "history",
+                () => open("archive"),
+              ],
+            census &&
+              ["Doctor", "Dentist"].includes(home?.staff.role) && [
+                "Follow-ups",
+                "calendar",
+                () => open("follow"),
+              ],
+            home?.manager && ["Ward settings", "settings", () => open("setup")],
+          ]}
+        />
+        <div className="wardLine wardHeading">
+          <div>
+            <h1>Ward census</h1>
+            <small>{census && "Checked " + stamp(census.asOf) + " IST"}</small>
           </div>
-          <Board key={ward} home={home} census={census} open={open} />
-        </>
-      )}
-      {panel && (
-        <Modal
-          key={type + (item.revision || 0)}
-          close={busy ? null : close}
-          className="wardModal"
-          title={
-            {
-              request: "Request admission",
-              setup: "Ward settings",
-              bed: "Bed " + item.name,
-              detail: "Admission record",
-              archive: "Closed requests & stays",
-              follow: "Follow-up & pending results",
-            }[type]
-          }
-        >
-          {expired && type === "detail" && (
-            <p role="alert">
-              A bed hold may have expired. Close and refresh before allocation.
-            </p>
-          )}
-          {type === "setup" && <Setup home={home} current={ward} save={save} />}
-          {type === "request" && (
-            <Request
-              home={home}
-              census={census}
-              save={save}
-              visit={item.encounter ? item : null}
-            />
-          )}
-          {type === "bed" && <Bed bed={item} save={save} />}
-          {type === "detail" && (
-            <Stay
-              tab={tab}
-              select={select}
-              home={home}
-              census={census}
-              r={item}
-              save={save}
-            />
-          )}
-          {type === "follow" && (
-            <div className="stack">
-              {!item.items.length && <p>No outstanding follow-ups.</p>}
-              {item.items.map((row) => (
-                <Button
-                  key={row.id}
-                  onClick={() => {
-                    select("Discharge");
-                    open("detail", row);
-                  }}
-                >
-                  {row.label} · {stamp(row.due)} ·{" "}
-                  {home.teams[ward][row.owner]?.name || "Review coverage"} ·{" "}
-                  {row.pending} results
+          <div className="row">
+            <Button
+              icon="refresh"
+              disabled={loading || busy}
+              onClick={() => refresh()}
+            >
+              Refresh
+            </Button>
+          </div>
+        </div>
+        {loading && <p role="status">Updating…</p>}
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        {expired && (
+          <div className="wardLine wardBox" role="status">
+            <span>
+              A hold has reached its expiry. Refresh to check availability.
+            </span>
+            <Button onClick={() => refresh()}>Refresh beds</Button>
+          </div>
+        )}
+        {home?.paused && (
+          <p className="notice">New admission requests are paused.</p>
+        )}
+        {home && !census && (
+          <p>No ward coverage today. Check staff assignments.</p>
+        )}
+        {census && (
+          <>
+            <div className="wardLine wardControls">
+              <Field
+                name="ward"
+                label="Current ward"
+                disabled={loading || busy}
+                options={home.visible.map((value) => ({
+                  value,
+                  label: home.wards[value],
+                }))}
+                value={ward}
+                onChange={(e) => refresh(e.target.value)}
+              />
+              {!home.paused && home.staff.role !== "Nurse" && (
+                <Button icon="plus" primary onClick={() => open("request")}>
+                  Request admission
                 </Button>
-              ))}
+              )}
             </div>
-          )}
-          {type === "archive" && (
-            <div className="stack">
-              <Pages {...item} load={(page) => open("archive", { page })} />
-              {item.items.length === 0 && <p>No closed requests or stays.</p>}
-              {item.items.map((row) => (
-                <Button key={row.id} onClick={() => open("detail", row)}>
-                  {row.label} · {row.suffix} · {row.status} ·{" "}
-                  {stamp(row.requested)}
-                </Button>
-              ))}
-            </div>
-          )}
-        </Modal>
-      )}
-    </main>
+            <Board key={ward} home={home} census={census} open={open} />
+          </>
+        )}
+        {panel && (
+          <Modal
+            key={type + (item.revision || 0)}
+            close={busy ? null : close}
+            className="wardModal"
+            title={
+              {
+                request: "Request admission",
+                setup: "Ward settings",
+                bed: "Bed " + item.name,
+                detail: "Admission record",
+                archive: "Closed requests & stays",
+                follow: "Follow-up & pending results",
+              }[type]
+            }
+          >
+            {expired && type === "detail" && (
+              <p role="alert">
+                A bed hold may have expired. Close and refresh before
+                allocation.
+              </p>
+            )}
+            {type === "setup" && (
+              <Setup home={home} current={ward} save={save} />
+            )}
+            {type === "request" && (
+              <Request
+                home={home}
+                census={census}
+                save={save}
+                visit={item.encounter ? item : null}
+              />
+            )}
+            {type === "bed" && <Bed bed={item} save={save} />}
+            {type === "detail" && (
+              <Stay
+                tab={tab}
+                select={select}
+                home={home}
+                census={census}
+                r={item}
+                save={save}
+              />
+            )}
+            {type === "follow" && (
+              <div className="stack">
+                {!item.items.length && <p>No outstanding follow-ups.</p>}
+                {item.items.map((row) => (
+                  <Button
+                    key={row.id}
+                    onClick={() => {
+                      select("Discharge");
+                      open("detail", row);
+                    }}
+                  >
+                    {row.label} · {stamp(row.due)} ·{" "}
+                    {home.teams[ward][row.owner]?.name || "Review coverage"} ·{" "}
+                    {row.pending} results
+                  </Button>
+                ))}
+              </div>
+            )}
+            {type === "archive" && (
+              <div className="stack">
+                <Pages {...item} load={(page) => open("archive", { page })} />
+                {item.items.length === 0 && <p>No closed requests or stays.</p>}
+                {item.items.map((row) => (
+                  <Button key={row.id} onClick={() => open("detail", row)}>
+                    {row.label} · {row.suffix} · {row.status} ·{" "}
+                    {stamp(row.requested)}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </Modal>
+        )}
+      </main>
+    </StaffShell>
   );
 }

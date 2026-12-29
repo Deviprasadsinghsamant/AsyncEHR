@@ -31,7 +31,7 @@ const groups = {
   ],
 };
 const glyph = {
-  Visits: "tooth",
+  Visits: "pulse",
   Medicines: "pulse",
   Files: "history",
   Billing: "done",

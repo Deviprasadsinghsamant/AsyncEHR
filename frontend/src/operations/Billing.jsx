@@ -1,3 +1,4 @@
+import { SidebarItems } from "../shared/ClinicShell";
 import { useState, useEffect, useRef } from "react";
 import { Button, Check, Field, Form } from "../shared/UI";
 import { clock, dateText, money } from "../shared/api";
@@ -318,18 +319,18 @@ export function Billing({ query, post, busy, staff, today }) {
   }
   return (
     <>
-      <nav className="sectionBar">
-        {["Accounts", "Shifts", ...(supervisor ? ["Tariffs"] : [])].map((x) => (
-          <Button
-            key={x}
-            disabled={busy}
-            primary={x === tab}
-            onClick={() => load(x)}
-          >
-            {x}
-          </Button>
-        ))}
-      </nav>
+      <SidebarItems
+        title="Finance"
+        items={["Accounts", "Shifts", ...(supervisor ? ["Tariffs"] : [])].map(
+          (x, i) => [
+            x,
+            ["wallet", "clock", "rupee"][i],
+            () => load(x),
+            x === tab,
+            busy,
+          ],
+        )}
+      />
       {errorBox(error)}
       {msg && <small role="status">{msg}</small>}
       {tab === "Tariffs" && data && (

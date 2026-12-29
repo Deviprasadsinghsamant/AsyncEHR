@@ -2,9 +2,12 @@
 
 import json
 import os
+import random
 import re
 import sqlite3
+import time
 from contextlib import closing
+from copy import deepcopy
 from pathlib import Path
 
 
@@ -69,25 +72,59 @@ class CloudStore:
 
         @firestore.transactional
         def execute(tx):
+            # Retry-local snapshots. Stage writes until every Firestore read is done.
+            # Copies preserve LocalStore's read-after-put and mutation semantics.
+            cache, writes = {}, {}
+
             def get(key):
-                return self.ref(key).get(transaction=tx).to_dict()
+                ref = self.ref(key)
+                if ref not in cache:
+                    cache[ref] = ref.get(transaction=tx).to_dict()
+                return deepcopy(cache[ref])
 
             def many(keys):
-                refs = {self.ref(key): key for key in keys}
+                refs = {key: self.ref(key) for key in keys}
+                missing = list(
+                    dict.fromkeys(r for r in refs.values() if r not in cache)
+                )
+                if missing:
+                    cache.update(dict.fromkeys(missing))
+                    for doc in self.client.get_all(missing, transaction=tx):
+                        cache[doc.reference] = doc.to_dict()
                 return {
-                    refs[doc.reference]: doc.to_dict()
-                    for doc in self.client.get_all(list(refs), transaction=tx)
-                    if doc.exists
+                    k: deepcopy(cache[r])
+                    for k, r in refs.items()
+                    if cache[r] is not None
                 }
 
             get.many = many
 
             def put(key, body):
-                tx.set(self.ref(key), body)
+                ref = self.ref(key)
+                writes[ref] = cache[ref] = deepcopy(body)
 
-            return callback(get, put)
+            result = callback(get, put)
+            for ref, body in writes.items():
+                tx.set(ref, body)
+            return result
 
-        return execute(self.client.transaction())
+        from google.api_core.exceptions import Aborted
+
+        # The SDK retries commit conflicts, but an aborted transactional read
+        # can escape the decorator. Only retry confirmed aborts, never ambiguous
+        # timeouts or unavailability. Each attempt gets a fresh transaction.
+        for attempt in range(3):
+            try:
+                return execute(self.client.transaction())
+            except Aborted:
+                if attempt == 2:
+                    raise
+                time.sleep(random.uniform(0.04, 0.1) * (2**attempt))
+            except ValueError as exc:
+                # Firestore wraps exhausted commit conflicts in ValueError.
+                if isinstance(exc.__cause__, Aborted):
+                    raise exc.__cause__ from None
+                raise
 
 
 def configured_store():

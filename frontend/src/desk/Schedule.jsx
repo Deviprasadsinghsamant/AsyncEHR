@@ -118,9 +118,6 @@ export function Schedule({
         <Empty>
           <Icon name="calendar" />
           <p>No appointments for this day</p>
-          {!readOnly && (
-            <Button onClick={() => book()}>Book appointment</Button>
-          )}
         </Empty>
       )}
       {[...appointments]

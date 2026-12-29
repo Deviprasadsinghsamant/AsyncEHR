@@ -1,4 +1,10 @@
 const shapes = {
+  bed: (
+    <path d="M3 5v15m18 0v-9a2 2 0 0 0-2-2h-7v6M3 15h18M3 9h5a2 2 0 0 1 2 2v4" />
+  ),
+  settings: (
+    <path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h5m4 0h9M8 4v4m8 2v4m-8 2v4" />
+  ),
   mic: (
     <>
       <rect x="9" y="2" width="6" height="12" rx="3" />

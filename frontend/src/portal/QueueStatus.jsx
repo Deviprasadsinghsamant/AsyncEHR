@@ -13,6 +13,9 @@ export function QueueStatus() {
         </Button>
       </header>
       {mode === "loading" && <p>Checking your visit…</p>}
+      {mode === "manual" && (
+        <p role="status">Tap Refresh to see your latest queue position.</p>
+      )}
       {mode === "expired" && (
         <p role="alert" className="error">
           Couldn’t confirm the queue. Check with reception while we reconnect.
@@ -21,7 +24,11 @@ export function QueueStatus() {
       {data && (
         <>
           <small role="status">
-            {mode === "stale" ? "Update delayed · Last confirmed" : "Updated"}{" "}
+            {data.manual
+              ? "Tap Refresh for changes · Checked"
+              : mode === "stale"
+                ? "Update delayed · Last confirmed"
+                : "Updated"}{" "}
             {new Date(data.asOf).toLocaleTimeString("en-IN", {
               timeZone: "Asia/Kolkata",
             })}{" "}

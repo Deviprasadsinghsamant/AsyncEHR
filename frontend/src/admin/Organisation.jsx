@@ -1,9 +1,11 @@
+import { StaffShell, SidebarItems } from "../shared/ClinicShell";
 const operationalRoles = [
   "Lab operator",
   "Imaging operator",
   "Result verifier",
   "Cashier",
   "Finance supervisor",
+  "Pharmacist",
 ];
 import { useEffect, useState } from "react";
 import { api, dateText } from "../shared/api";
@@ -53,392 +55,420 @@ function Administration({ data, refresh, leave, changed }) {
     }
   }
   return (
-    <main className="orgDesk stack">
-      <header className="row">
-        <Brand />
-        <div className="row">
-          <Button onClick={() => open("password")}>Change password</Button>
-          <Button onClick={leave} icon="logout">
-            Sign out
+    <StaffShell
+      workspace="Administration"
+      staff={{ role: "Owner", name: "Administrator" }}
+      clinic="Organisation console"
+      signOut={leave}
+      password={() => open("password")}
+    >
+      <main className="orgDesk stack">
+        <SidebarItems
+          title="Organisation"
+          items={[
+            [
+              "Clinics",
+              "clinic",
+              () =>
+                document.querySelector('[aria-label="Find clinic"]')?.focus(),
+              true,
+            ],
+            [
+              "Clinic team",
+              "patients",
+              () => document.getElementById("team")?.scrollIntoView(),
+            ],
+            ["New clinic", "plus", () => open("create")],
+          ]}
+        />
+        <header className="row">
+          <div>
+            <small>Organisation</small>
+            <h1>Clinic administration</h1>
+          </div>
+          <Button primary icon="plus" onClick={() => open("create")}>
+            New clinic
           </Button>
-        </div>
-      </header>
-      <header className="row">
-        <div>
-          <small>Organisation</small>
-          <h1>Clinic administration</h1>
-        </div>
-        <Button primary icon="plus" onClick={() => open("create")}>
-          New clinic
-        </Button>
-      </header>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
-      <div className="orgGrid">
-        <section className="card stack">
-          <h2>Clinics · {clinics.length}</h2>
-          <input
-            type="search"
-            aria-label="Find clinic"
-            placeholder="Find a clinic"
-            value={query}
-            onChange={(e) => search(e.target.value)}
-          />
-          <div className="orgList">
-            {clinics
-              .filter((c) => c.name.toLowerCase().includes(query.toLowerCase()))
-              .map((c) => (
-                <button
-                  key={c.id}
-                  aria-pressed={selected === c.id}
-                  onClick={() => choose(c.id)}
-                >
-                  <Avatar name={c.name} />
-                  <span>
-                    {c.name}
-                    <small>
-                      {c.state.replace("_", " ")} · {c.id}
-                    </small>
-                  </span>
-                </button>
-              ))}
-          </div>
-        </section>
-        <section className="card stack">
-          <header className="row">
-            <div>
-              <small>{clinic.id}</small>
-              <h2>{clinic.name}</h2>
+        </header>
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        <div className="orgGrid">
+          <section className="card stack">
+            <h2>Clinics · {clinics.length}</h2>
+            <input
+              type="search"
+              aria-label="Find clinic"
+              placeholder="Find a clinic"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+            <div className="orgList">
+              {clinics
+                .filter((c) =>
+                  c.name.toLowerCase().includes(query.toLowerCase()),
+                )
+                .map((c) => (
+                  <button
+                    key={c.id}
+                    aria-pressed={selected === c.id}
+                    onClick={() => choose(c.id)}
+                  >
+                    <Avatar name={c.name} />
+                    <span>
+                      {c.name}
+                      <small>
+                        {c.state.replace("_", " ")} · {c.id}
+                      </small>
+                    </span>
+                  </button>
+                ))}
             </div>
-            <Button icon="edit" onClick={() => open("update")}>
-              Subscription
-            </Button>
-          </header>
-          <div className="orgMetrics">
-            {[
-              ["Subscription", clinic.state.replace("_", " ")],
-              ["Through", clinic.through ? dateText(clinic.through) : "Open"],
-              ["Active staff", team.filter((m) => m.enabled).length],
-            ].map(([k, v]) => (
-              <div key={k}>
-                <small>{k}</small>
-                <strong>{v}</strong>
+          </section>
+          <section className="card stack">
+            <header className="row">
+              <div>
+                <small>{clinic.id}</small>
+                <h2>{clinic.name}</h2>
               </div>
-            ))}
-          </div>
-          <div className="row">
-            <a
-              href={(data.origin || location.origin) + deskPath(clinic.path)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Staff sign-in ↗
-            </a>
-            <a href={url + "/desk/settings"} target="_blank" rel="noreferrer">
-              Team &amp; services ↗
-            </a>
-            <a href={url + "/portal"} target="_blank" rel="noreferrer">
-              Patient portal ↗
-            </a>
-            {data.directoryRevision > 0 && (
-              <Button
-                onClick={() =>
-                  open(
-                    data.directoryPaused
-                      ? "resume-directory"
-                      : "pause-directory",
-                  )
-                }
-              >
-                {data.directoryPaused ? "Resume directory" : "Pause directory"}
+              <Button icon="edit" onClick={() => open("update")}>
+                Subscription
               </Button>
+            </header>
+            <div className="orgMetrics">
+              {[
+                ["Subscription", clinic.state.replace("_", " ")],
+                ["Through", clinic.through ? dateText(clinic.through) : "Open"],
+                ["Active staff", team.filter((m) => m.enabled).length],
+              ].map(([k, v]) => (
+                <div key={k}>
+                  <small>{k}</small>
+                  <strong>{v}</strong>
+                </div>
+              ))}
+            </div>
+            <div className="row">
+              <a
+                href={(data.origin || location.origin) + deskPath(clinic.path)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Staff sign-in ↗
+              </a>
+              <a href={url + "/desk/settings"} target="_blank" rel="noreferrer">
+                Team &amp; services ↗
+              </a>
+              <a href={url + "/portal"} target="_blank" rel="noreferrer">
+                Patient portal ↗
+              </a>
+              {data.directoryRevision > 0 && (
+                <Button
+                  onClick={() =>
+                    open(
+                      data.directoryPaused
+                        ? "resume-directory"
+                        : "pause-directory",
+                    )
+                  }
+                >
+                  {data.directoryPaused
+                    ? "Resume directory"
+                    : "Pause directory"}
+                </Button>
+              )}
+            </div>
+            <header className="row">
+              <h2 id="team">Clinic team</h2>
+              <Button primary icon="plus" onClick={() => open("invite")}>
+                Invite staff
+              </Button>
+            </header>
+            {!team.length && (
+              <Empty>
+                Invite your team, including a facility administrator, to get
+                started.
+              </Empty>
             )}
-          </div>
-          <header className="row">
-            <h2>Clinic team</h2>
-            <Button primary icon="plus" onClick={() => open("invite")}>
-              Invite staff
-            </Button>
-          </header>
-          {!team.length && (
-            <Empty>
-              Invite your team, including a facility administrator, to get
-              started.
-            </Empty>
-          )}
-          {team.map((m) => (
-            <article key={m.id} className="orgMember">
-              <Avatar name={m.name} />
-              <div className="grow">
-                <strong>{m.name}</strong>
-                <small>
-                  {m.role} · +91 {m.phone}
-                </small>
-                {m.registration && <small>Registration {m.registration}</small>}
-                {m.directoryScope && (
+            {team.map((m) => (
+              <article key={m.id} className="orgMember">
+                <Avatar name={m.name} />
+                <div className="grow">
+                  <strong>{m.name}</strong>
                   <small>
-                    Manages ·{" "}
-                    {scopes.find((s) => s.value === m.directoryScope)?.label ||
-                      "Inactive facility"}
+                    {m.role} · +91 {m.phone}
                   </small>
-                )}
-              </div>
-              <b>
-                {m.enabled
-                  ? "Active"
-                  : m.expires > Date.now() / 1000
-                    ? "Invited"
-                    : m.expires
-                      ? "Expired"
-                      : "Disabled"}
-              </b>
-              <div className="row">
-                {m.role !== "Nurse" && !operationalRoles.includes(m.role) && (
-                  <Button onClick={() => open("directory-access", m)}>
-                    Setup access
-                  </Button>
-                )}
-                {["Doctor", "Dentist"].includes(m.role) && (
-                  <Button onClick={() => open("prescriber", m)}>
-                    Registration
-                  </Button>
-                )}
-                {!m.enabled && (
-                  <Button onClick={() => open("reinvite", m)}>Reinvite</Button>
-                )}
-                {(m.enabled || m.expires) && (
-                  <Button onClick={() => open("disable", m)}>Disable</Button>
-                )}
-              </div>
-            </article>
-          ))}
-        </section>
-      </div>
-      {action === "password" ? (
-        <Modal title="Change password" close={() => setDialog(null)}>
-          <Form
-            label="Change password & sign out"
-            submit={async ({ confirm, ...values }) => {
-              if (confirm !== values.password)
-                throw Error("Passwords do not match.");
-              await api("admin/password", values);
-              changed();
-            }}
-          >
-            <p>
-              Changing your administrator password signs you out on every
-              device.
-            </p>
-            <Field
-              label="Current password"
-              type="password"
-              name="current"
-              autoComplete="current-password"
-              maxLength={128}
-            />
-            <NewPassword />
-          </Form>
-        </Modal>
-      ) : action === "issued" ? (
-        <Modal title="Staff invitation" close={() => setDialog(null)}>
-          <div className="stack">
-            <strong>
-              {clinic.name} · +91 {dialog.phone}
-            </strong>
-            <p>
-              Share this link and the single-use code privately with the named
-              staff member. The code expires in 24 hours.
-            </p>
-            <Field
-              label="Activation link"
-              value={url + "/activate"}
-              readOnly
-              onFocus={(e) => e.target.select()}
-            />
-            <Field
-              label="Invitation code"
-              value={dialog.code}
-              readOnly
-              onFocus={(e) => e.target.select()}
-            />
-            <Button primary onClick={() => setDialog(null)}>
-              Done
-            </Button>
-          </div>
-        </Modal>
-      ) : (
-        dialog && (
-          <Modal title={title[action]} close={() => setDialog(null)}>
+                  {m.registration && (
+                    <small>Registration {m.registration}</small>
+                  )}
+                  {m.directoryScope && (
+                    <small>
+                      Manages ·{" "}
+                      {scopes.find((s) => s.value === m.directoryScope)
+                        ?.label || "Inactive facility"}
+                    </small>
+                  )}
+                </div>
+                <b>
+                  {m.enabled
+                    ? "Active"
+                    : m.expires > Date.now() / 1000
+                      ? "Invited"
+                      : m.expires
+                        ? "Expired"
+                        : "Disabled"}
+                </b>
+                <div className="row">
+                  {m.role !== "Nurse" && !operationalRoles.includes(m.role) && (
+                    <Button onClick={() => open("directory-access", m)}>
+                      Setup access
+                    </Button>
+                  )}
+                  {["Doctor", "Dentist"].includes(m.role) && (
+                    <Button onClick={() => open("prescriber", m)}>
+                      Registration
+                    </Button>
+                  )}
+                  {!m.enabled && (
+                    <Button onClick={() => open("reinvite", m)}>
+                      Reinvite
+                    </Button>
+                  )}
+                  {(m.enabled || m.expires) && (
+                    <Button onClick={() => open("disable", m)}>Disable</Button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </section>
+        </div>
+        {action === "password" ? (
+          <Modal title="Change password" close={() => setDialog(null)}>
             <Form
-              label={
-                action === "prescriber" ? "Save registration" : title[action]
-              }
-              submit={async (values) => {
-                const phone = member?.phone || values.phone;
-                const result = await refresh({
-                  ...values,
-                  phone,
-                  id: member?.id,
-                  action,
-                  clinic: selected,
-                  previous: member?.directoryScope || "",
-                  directoryRevision: data.directoryRevision,
-                  revision: selectedSettings ? clinic.revision : 0,
-                });
-                setDialog(
-                  result.invite
-                    ? { action: "issued", phone, code: result.invite }
-                    : null,
-                );
-                search("");
+              label="Change password & sign out"
+              submit={async ({ confirm, ...values }) => {
+                if (confirm !== values.password)
+                  throw Error("Passwords do not match.");
+                await api("admin/password", values);
+                changed();
               }}
             >
-              {(action === "pause-directory" ||
-                action === "resume-directory") && (
-                <p>
-                  {title[action]} for {clinic.name}? This affects Team &amp;
-                  services access only. Saved settings, patient records and live
-                  clinical operations stay unchanged.
-                </p>
-              )}
-              {(action === "create" || selectedSettings) && (
-                <>
-                  <Field
-                    name="name"
-                    label="Clinic name"
-                    maxLength={80}
-                    defaultValue={selectedSettings ? clinic.name : ""}
-                  />
-                  <Field
-                    name="state"
-                    label="Subscription"
-                    options={states}
-                    defaultValue={
-                      selectedSettings && clinic.state !== "pilot"
-                        ? clinic.state
-                        : "trial"
-                    }
-                  />
-                  <Field
-                    name="through"
-                    label="Valid through"
-                    type="date"
-                    optional
-                    defaultValue={selectedSettings ? clinic.through : ""}
-                  />
-                  <small>
-                    Blank dates use 30 days. After seven days of grace, intake
-                    pauses. Existing charts remain accessible. This does not
-                    charge the clinic.
-                  </small>
-                </>
-              )}
-              {action === "invite" && (
-                <>
-                  <strong>{clinic.name}</strong>
-                  <Field label="Full name" name="name" maxLength={80} />
-                  <Field
-                    label="Mobile number"
-                    name="phone"
-                    type="tel"
-                    placeholder="+91"
-                  />
-                  <Field
-                    label="Role"
-                    name="role"
-                    options={[
-                      "Doctor",
-                      "Nurse",
-                      ...operationalRoles,
-                      "Facility admin",
-                      "Dentist",
-                      "Reception",
-                    ]}
-                    value={role}
-                    onChange={(e) => setRole(e.target.value)}
-                  />
-                  <small>
-                    {operationalRoles.includes(role)
-                      ? "Assign a facility and coverage end date in Team & services after activation."
-                      : role === "Nurse"
-                        ? "Assigned intake and observations only. Set duty coverage in Team & services."
-                        : role === "Doctor"
-                          ? "Assigned outpatient care. Medical registration is required for general medicine signing."
-                          : role === "Facility admin"
-                            ? "Manages setup only, without patient chart access."
-                            : role === "Dentist"
-                              ? "Existing dental workspace with clinical access."
-                              : "Existing reception desk access."}
-                  </small>
-                </>
-              )}
-              {(action === "directory-access" ||
-                (action === "invite" && role === "Facility admin")) && (
-                <>
-                  <Field
-                    label="Manage team and services"
-                    name="directoryScope"
-                    options={
-                      action === "invite"
-                        ? scopes
-                        : [
-                            { value: "", label: "No setup permissions" },
-                            ...scopes,
-                          ]
-                    }
-                    defaultValue={
-                      member?.directoryScope || (action === "invite" ? "*" : "")
-                    }
-                    optional
-                  />
-                  <small>
-                    All facilities allows initial setup, adding sites, inviting
-                    doctors and editing specialties. This does not grant chart
-                    access.
-                  </small>
-                </>
-              )}
-              {member && (
-                <strong>
-                  {member.name} · {clinic.name}
-                </strong>
-              )}
-              {action === "disable" && (
-                <p>This revokes active sessions and outstanding invitations.</p>
-              )}
-              {action === "reinvite" && (
-                <p>
-                  Replace the old code and require a new password and
-                  authenticator.
-                </p>
-              )}
-              {action === "prescriber" && (
-                <>
-                  <p>
-                    This number appears on prescriptions. Doctors need it before
-                    signing. Dentists can enter it on first use.
-                  </p>
-                  <Field
-                    name="registration"
-                    label={
-                      member.role === "Dentist"
-                        ? "Dental council registration number"
-                        : "Medical registration number"
-                    }
-                    optional
-                    maxLength={80}
-                    defaultValue={member.registration || ""}
-                  />
-                </>
-              )}
+              <p>
+                Changing your administrator password signs you out on every
+                device.
+              </p>
+              <Field
+                label="Current password"
+                type="password"
+                name="current"
+                autoComplete="current-password"
+                maxLength={128}
+              />
+              <NewPassword />
             </Form>
           </Modal>
-        )
-      )}
-    </main>
+        ) : action === "issued" ? (
+          <Modal title="Staff invitation" close={() => setDialog(null)}>
+            <div className="stack">
+              <strong>
+                {clinic.name} · +91 {dialog.phone}
+              </strong>
+              <p>
+                Share this link and the single-use code privately with the named
+                staff member. The code expires in 24 hours.
+              </p>
+              <Field
+                label="Activation link"
+                value={url + "/activate"}
+                readOnly
+                onFocus={(e) => e.target.select()}
+              />
+              <Field
+                label="Invitation code"
+                value={dialog.code}
+                readOnly
+                onFocus={(e) => e.target.select()}
+              />
+              <Button primary onClick={() => setDialog(null)}>
+                Done
+              </Button>
+            </div>
+          </Modal>
+        ) : (
+          dialog && (
+            <Modal title={title[action]} close={() => setDialog(null)}>
+              <Form
+                label={
+                  action === "prescriber" ? "Save registration" : title[action]
+                }
+                submit={async (values) => {
+                  const phone = member?.phone || values.phone;
+                  const result = await refresh({
+                    ...values,
+                    phone,
+                    id: member?.id,
+                    action,
+                    clinic: selected,
+                    previous: member?.directoryScope || "",
+                    directoryRevision: data.directoryRevision,
+                    revision: selectedSettings ? clinic.revision : 0,
+                  });
+                  setDialog(
+                    result.invite
+                      ? { action: "issued", phone, code: result.invite }
+                      : null,
+                  );
+                  search("");
+                }}
+              >
+                {(action === "pause-directory" ||
+                  action === "resume-directory") && (
+                  <p>
+                    {title[action]} for {clinic.name}? This affects Team &amp;
+                    services access only. Saved settings, patient records and
+                    live clinical operations stay unchanged.
+                  </p>
+                )}
+                {(action === "create" || selectedSettings) && (
+                  <>
+                    <Field
+                      name="name"
+                      label="Clinic name"
+                      maxLength={80}
+                      defaultValue={selectedSettings ? clinic.name : ""}
+                    />
+                    <Field
+                      name="state"
+                      label="Subscription"
+                      options={states}
+                      defaultValue={
+                        selectedSettings && clinic.state !== "pilot"
+                          ? clinic.state
+                          : "trial"
+                      }
+                    />
+                    <Field
+                      name="through"
+                      label="Valid through"
+                      type="date"
+                      optional
+                      defaultValue={selectedSettings ? clinic.through : ""}
+                    />
+                    <small>
+                      Blank dates use 30 days. After seven days of grace, intake
+                      pauses. Existing charts remain accessible. This does not
+                      charge the clinic.
+                    </small>
+                  </>
+                )}
+                {action === "invite" && (
+                  <>
+                    <strong>{clinic.name}</strong>
+                    <Field label="Full name" name="name" maxLength={80} />
+                    <Field
+                      label="Mobile number"
+                      name="phone"
+                      type="tel"
+                      placeholder="+91"
+                    />
+                    <Field
+                      label="Role"
+                      name="role"
+                      options={[
+                        "Doctor",
+                        "Nurse",
+                        ...operationalRoles,
+                        "Facility admin",
+                        "Dentist",
+                        "Reception",
+                      ]}
+                      value={role}
+                      onChange={(e) => setRole(e.target.value)}
+                    />
+                    <small>
+                      {operationalRoles.includes(role)
+                        ? "Assign a facility and coverage end date in Team & services after activation."
+                        : role === "Nurse"
+                          ? "Assigned intake and observations only. Set duty coverage in Team & services."
+                          : role === "Doctor"
+                            ? "Assigned outpatient care. Medical registration is required for general medicine signing."
+                            : role === "Facility admin"
+                              ? "Manages setup only, without patient chart access."
+                              : role === "Dentist"
+                                ? "Existing dental workspace with clinical access."
+                                : "Existing reception desk access."}
+                    </small>
+                  </>
+                )}
+                {(action === "directory-access" ||
+                  (action === "invite" && role === "Facility admin")) && (
+                  <>
+                    <Field
+                      label="Manage team and services"
+                      name="directoryScope"
+                      options={
+                        action === "invite"
+                          ? scopes
+                          : [
+                              { value: "", label: "No setup permissions" },
+                              ...scopes,
+                            ]
+                      }
+                      defaultValue={
+                        member?.directoryScope ||
+                        (action === "invite" ? "*" : "")
+                      }
+                      optional
+                    />
+                    <small>
+                      All facilities allows initial setup, adding sites,
+                      inviting doctors and editing specialties. This does not
+                      grant chart access.
+                    </small>
+                  </>
+                )}
+                {member && (
+                  <strong>
+                    {member.name} · {clinic.name}
+                  </strong>
+                )}
+                {action === "disable" && (
+                  <p>
+                    This revokes active sessions and outstanding invitations.
+                  </p>
+                )}
+                {action === "reinvite" && (
+                  <p>
+                    Replace the old code and require a new password and
+                    authenticator.
+                  </p>
+                )}
+                {action === "prescriber" && (
+                  <>
+                    <p>
+                      This number appears on prescriptions. Doctors need it
+                      before signing. Dentists can enter it on first use.
+                    </p>
+                    <Field
+                      name="registration"
+                      label={
+                        member.role === "Dentist"
+                          ? "Dental council registration number"
+                          : "Medical registration number"
+                      }
+                      optional
+                      maxLength={80}
+                      defaultValue={member.registration || ""}
+                    />
+                  </>
+                )}
+              </Form>
+            </Modal>
+          )
+        )}
+      </main>
+    </StaffShell>
   );
 }
 function NewPassword() {
