@@ -17,6 +17,7 @@ PROJECT = "asyncclinicehr"
 REGION = "asia-south1"
 PHONE = "asyncclinic-phones"
 PRIVATE = "asyncclinic"
+PUBLIC_URL = "https://healthcare.asyncbros.in"
 BUNDLED = ROOT / ".tools/google-cloud-sdk/bin/gcloud.cmd"
 GCLOUD = str(BUNDLED) if BUNDLED.exists() else "gcloud"
 if os.name == "nt" and BUNDLED.exists():
@@ -144,7 +145,7 @@ def checked_image():
         env["FIRESTORE_PROJECT"] == PROJECT and env["CLINIC_ID"] == "asyncbros",
         "Unexpected clinic",
     )
-    return image, dict(env, PHONE_ACCESS="1")
+    return image, dict(env, PHONE_ACCESS="1", CLINIC_PUBLIC_URL=PUBLIC_URL)
 
 
 def stage(image, env):
@@ -229,7 +230,7 @@ def update_public():
         "Expected an existing live phone service.",
     )
     # Keep existing secret bindings. Pass only the trusted server hostname.
-    flags = "--update-env-vars=ADMIN_LOGIN=1"
+    flags = "--update-env-vars=ADMIN_LOGIN=1,CLINIC_PUBLIC_URL=" + PUBLIC_URL
     if os.getenv("AI_SERVICE_HOST"):
         host=os.environ["AI_SERVICE_HOST"]
         ensure(re.fullmatch(r"api[.][a-z][a-z0-9-]{1,50}[.][a-z]{2,12}",host),"Check the AI service hostname.")

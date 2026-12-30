@@ -24,6 +24,7 @@ from backend.api.outpatient import outpatient
 from backend.api.schedule import schedule
 from backend.api.sessions import sessions
 from backend.api.voice import voice
+from backend.auth.edge import SessionEnvelope
 from backend.auth.guard import external, guard
 from backend.infrastructure.storage import LocalStore, configured_store
 from backend.infrastructure.tenants import CODE, OWNERS, clinic, scope
@@ -257,6 +258,8 @@ def worker():
 
 
 app.add_middleware(GZipMiddleware, minimum_size=1100)
+# Outermost, so tenant paths are still original when cookie paths are matched.
+app.add_middleware(SessionEnvelope)
 
 
 def get_store():
