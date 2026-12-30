@@ -44,7 +44,7 @@ export function optionsFor({
   today,
   general = false,
   context = "auto",
-  groq,
+  ai,
 }) {
   const medicines = [],
     tests = [],
@@ -63,17 +63,17 @@ export function optionsFor({
     add(medicines, { name, reason, source, url, id, kind: "Medicine" });
   const test = (name, kind, reason, source, url) =>
     add(tests, { name, kind, reason, source, url });
-  if (groq && context === "auto") {
-    for (const item of groq.medicines)
+  if (ai && context === "auto") {
+    for (const item of ai.medicines)
       med(
         item.name.toLowerCase() === "acetaminophen" ? "Paracetamol" : item.name,
         item.reason,
-        "Groq",
+        "AI",
       );
-    for (const item of groq.laboratory)
-      test(item.name, "Laboratory", item.reason, "Groq");
-    for (const item of groq.imaging)
-      test(item.name, "Imaging", item.reason, "Groq");
+    for (const item of ai.laboratory)
+      test(item.name, "Laboratory", item.reason, "AI");
+    for (const item of ai.imaging)
+      test(item.name, "Imaging", item.reason, "AI");
   }
   for (const { rule, medicine } of general
     ? []
@@ -95,9 +95,9 @@ export function optionsFor({
   for (const name of note?.imaging || [])
     test(name, "Imaging", "Verify against the original note.", "Dictated");
 
-  if (general) return { medicines, tests, warnings, reviewedByGroq: !!groq };
-  if (groq && context === "auto")
-    return { medicines, tests, warnings, reviewedByGroq: true };
+  if (general) return { medicines, tests, warnings, reviewedByAI: !!ai };
+  if (ai && context === "auto")
+    return { medicines, tests, warnings, reviewedByAI: true };
   const statements = [draft.complaint, draft.assessment, draft.exam].filter(
     Boolean,
   );

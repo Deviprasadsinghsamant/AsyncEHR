@@ -1,0 +1,250 @@
+.mainNav .navItem.actionLink {
+  margin-top: 10px;
+  color: #006a5a;
+  font-weight: 650;
+  background: #f0f8f6;
+  border: 1px solid #d3ebe6;
+  min-height: 42px;
+}
+.mainNav .navItem.actionLink:hover {
+  background: #dff3ee;
+}
+dialog.workDialog[open] {
+  width: min(860px, calc(100vw - 28px));
+  max-width: none;
+  max-height: 90dvh;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: #13333c;
+}
+.workDialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: white;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+  padding: 12px 22px;
+}
+.workDialog > header h2 {
+  margin: 0;
+  font-size: 1.22rem;
+}
+.workBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px 22px 22px;
+}
+.workBody small {
+  display: block;
+  font-size: 0.83rem;
+  line-height: 1.42;
+  color: #526770;
+}
+.workToolbar,
+.workMeta {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.workToolbar strong {
+  display: block;
+  font-size: 1rem;
+}
+.workStats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.workStat {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  align-items: center;
+  border: 1px solid #d9e5e7;
+  border-radius: 12px;
+  text-align: left;
+  background: #f9fbfb;
+  min-height: 80px;
+  color: #36525a;
+  padding: 10px 14px;
+  font: inherit;
+  cursor: pointer;
+}
+.workStat b {
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+  grid-area: 1/1;
+}
+.workStat span {
+  font-size: 0.86rem;
+  font-weight: 600;
+  grid-column: 1/-1;
+}
+.workStat.urgent .icon {
+  color: #b5472e;
+}
+.workStat.late .icon {
+  color: #9b6008;
+}
+.workStat[aria-pressed="true"] {
+  color: #005d52;
+  border-color: #008574;
+  background: #e9f9f4;
+  box-shadow: inset 0 0 0 1px #008574;
+}
+.workTools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 32%);
+  gap: 10px;
+}
+.workTools label {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.workTools label .icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: #59717a;
+  pointer-events: none;
+}
+.workTools input {
+  padding-left: 38px;
+}
+.workTools :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+}
+.workRows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.workItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 28%) auto;
+  align-items: center;
+  gap: 16px;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  line-height: 1.45;
+}
+.workItem .btn {
+  min-height: 44px;
+  gap: 5px;
+  color: #006c60;
+}
+.workMeta {
+  color: #007061;
+  font-size: 0.78rem;
+  font-weight: 650;
+  justify-content: flex-start;
+  gap: 6px;
+}
+.workMeta span {
+  background: #fff0eb;
+  color: #a9381b;
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+.workWhen {
+  font-size: 0.88rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.workWhen small {
+  font-weight: 400;
+}
+.workLate {
+  color: #a33922;
+}
+.workUndated {
+  color: #62737a;
+  font-weight: 400;
+}
+.workEmpty {
+  text-align: center;
+  padding: 28px 12px;
+  display: grid;
+  gap: 7px;
+  justify-items: center;
+}
+.workPages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: #f4f8f8;
+  padding: 10px;
+  border-radius: 10px;
+}
+.workPages small {
+  flex-basis: 100%;
+}
+.workPages .btn {
+  white-space: normal;
+  font-size: 0.82rem;
+}
+@media (max-width: 640px) {
+  dialog.workDialog[open] {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .workDialog > header {
+    padding: calc(8px + env(safe-area-inset-top)) 13px 8px;
+  }
+  .workBody {
+    padding: 12px 14px calc(24px + env(safe-area-inset-bottom));
+    gap: 12px;
+  }
+  .workStats {
+    gap: 6px;
+  }
+  .workStat {
+    padding: 8px 4px;
+    text-align: center;
+    grid-template-columns: 1fr;
+    min-height: 66px;
+    gap: 0;
+  }
+  .workStat .icon {
+    display: none;
+  }
+  .workStat span {
+    font-size: 0.76rem;
+    line-height: 1.15;
+  }
+  .workTools {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+  .workTools :is(input, select) {
+    font-size: 16px;
+  }
+  .workItem {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+  .workSummary {
+    grid-column: 1/-1;
+  }
+  .workWhen {
+    grid-column: 1;
+  }
+  .workItem .btn {
+    grid-column: 2;
+  }
+}

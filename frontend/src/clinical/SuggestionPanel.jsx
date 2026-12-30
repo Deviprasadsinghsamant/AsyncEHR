@@ -14,8 +14,8 @@ export function SuggestionLinks({
 }) {
   return (
     <div className="stack">
-      {options.reviewedByGroq && (
-        <strong>Groq suggestions for clinician review</strong>
+      {options.reviewedByAI && (
+        <strong>AI suggestions for clinician review</strong>
       )}
       {!general && (
         <Field
@@ -55,7 +55,7 @@ export function SuggestionLinks({
       </div>
       {!options.medicines.length && !options.tests.length && (
         <small>
-          {options.reviewedByGroq
+          {options.reviewedByAI
             ? "No eligible options returned. Check the consultation and history."
             : "Enter clinical findings or choose a context for local reference options."}
         </small>

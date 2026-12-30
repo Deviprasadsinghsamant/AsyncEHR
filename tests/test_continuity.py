@@ -125,7 +125,7 @@ class ContinuityTests(TestCase):
         ):
             path = Path(folder) / ".env"
             path.write_text(
-                'groq_api_key = "gsk_' + "x" * 40 + '"\nFIRESTORE_PROJECT=forbidden'
+                'ai_api_key = "gsk_' + "x" * 40 + '"\nFIRESTORE_PROJECT=forbidden'
             )
             with patch.dict(os.environ, K_SERVICE="private"):
                 dictation.configure_demo(path)
@@ -144,14 +144,14 @@ class ContinuityTests(TestCase):
             imaging=["Scan C", "absent"],
         )
         with (
-            patch.dict(os.environ, GROQ_APPROVED="yes", GROQ_API_KEY="test"),
+            patch.dict(os.environ, AI_APPROVED="yes", AI_API_KEY="test"),
             patch.object(
                 dictation,
                 "call",
                 return_value={"choices": [{"message": {"content": json.dumps(draft)}}]},
             ) as provider,
         ):
-            c.op("groq-permission", dict(enabled=True, scope=dictation.scope()))
+            c.op("ai-permission", dict(enabled=True, scope=dictation.scope()))
             r = c.staff.post(
                 "/api/dictation",
                 content=b"Example. Propose Example A, Test B and Scan C.",
@@ -182,7 +182,7 @@ class ContinuityTests(TestCase):
             imaging=[],
         )
         with (
-            patch.dict(os.environ, GROQ_APPROVED="yes", GROQ_API_KEY="test"),
+            patch.dict(os.environ, AI_APPROVED="yes", AI_API_KEY="test"),
             patch.object(
                 dictation,
                 "call",
@@ -191,7 +191,7 @@ class ContinuityTests(TestCase):
                 },
             ) as provider,
         ):
-            c.op("groq-permission", dict(enabled=True, scope=dictation.scope()))
+            c.op("ai-permission", dict(enabled=True, scope=dictation.scope()))
             r = c.staff.post(
                 "/api/dictation",
                 content=b"Test Patient 9000000000. Chief complaint tooth pain. No swelling. Do not take ExampleDrug. Return next Friday.",
@@ -228,14 +228,14 @@ class ContinuityTests(TestCase):
 
         with (
             patch.dict(
-                os.environ, LOCAL_DEMO="1", GROQ_API_KEY="test", GROQ_APPROVED="yes"
+                os.environ, LOCAL_DEMO="1", AI_API_KEY="test", AI_APPROVED="yes"
             ),
             patch.object(dictation, "call") as send,
         ):
             analyze(403)
-            c.op("groq-permission", dict(enabled=True, scope="voice-v1"), 409)
-            c.op("groq-permission", dict(enabled=True, scope="chart-v1"))
-            self.assertTrue(c.view()["groqAllowed"])
+            c.op("ai-permission", dict(enabled=True, scope="voice-v1"), 409)
+            c.op("ai-permission", dict(enabled=True, scope="chart-v1"))
+            self.assertTrue(c.view()["aiAllowed"])
             c.op(
                 "save",
                 dict(
@@ -274,17 +274,17 @@ class ContinuityTests(TestCase):
                 LOCAL_DEMO="0",
                 K_SERVICE="clinic",
                 FIRESTORE_PROJECT="fictional",
-                GROQ_CHART_REVIEW="yes",
+                AI_CHART_REVIEW="yes",
             ):
                 self.assertTrue(dictation.chart_enabled())
                 self.assertEqual(analyze()["imaging"], output["imaging"])
-            c.op("groq-permission", dict(enabled=False))
-            self.assertFalse(c.view()["groqAllowed"])
+            c.op("ai-permission", dict(enabled=False))
+            self.assertFalse(c.view()["aiAllowed"])
             analyze(403)
             self.assertEqual(send.call_count, 3)
             c.login("Reception")
             analyze(403)
-            c.op("groq-permission", dict(enabled=True, scope="chart-v1"), 403)
+            c.op("ai-permission", dict(enabled=True, scope="chart-v1"), 403)
             with patch.dict(os.environ, K_SERVICE="real"):
                 self.assertFalse(dictation.chart_enabled())
 

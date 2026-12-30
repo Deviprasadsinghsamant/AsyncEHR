@@ -25,7 +25,16 @@ class Mutation(BaseModel):
 def outpatient(store, cookie, demo, clock):
     router = APIRouter(prefix="/api/v2")
 
-    def run(request, fn, command=None, resource="", recheck=None):
+    def run(
+        request,
+        fn,
+        command=None,
+        resource="",
+        recheck=None,
+        *,
+        legacy_read=False,
+        guard=None,
+    ):
         def execute(get, put):
             tx = Batch(get)
             actor = authenticate(
@@ -33,8 +42,11 @@ def outpatient(store, cookie, demo, clock):
             )
             now = clock()
             plan = tx.get(DIRECTORY_KEY, {})
-            check(plan.get("outpatientV2"), "Parallel outpatient care is off.")
+            if not legacy_read or command:
+                check(plan.get("outpatientV2"), "Parallel outpatient care is off.")
             if command:
+                if guard:
+                    guard(tx, command, plan, now)
                 key = "opd-event-" + command.request_id.hex
                 sig = digest(
                     actor["id"]
@@ -51,8 +63,16 @@ def outpatient(store, cookie, demo, clock):
             result = fn(tx, actor, plan, now)
             if not command and isinstance(result, dict) and "staff" in result:
                 from backend.admin.subscription import policy
+                from backend.features import policy as features
 
                 result.update(
+                    capabilities=features.caps(
+                        tx.get("live", {}), now, plan.get("primary", "")
+                    ),
+                    siteCapabilities={
+                        k: features.caps(tx.get("live", {}), now, k)
+                        for k in result.get("sites", {})
+                    },
                     clinic=policy(tx.get("live", {}), now.date())["name"],
                     multi=True,
                     hasWards=hospital_enabled(demo()) and bool(plan.get("wardPilot")),
@@ -148,7 +168,9 @@ def outpatient(store, cookie, demo, clock):
             audit(tx, actor, cmd.action, "", now, target)
             return {"revision": plan["revision"]}
 
-        return run(request, save, cmd)
+        from backend.features.guards import coverage
+
+        return run(request, save, cmd, guard=coverage)
 
     @router.get("/intakes")
     def worklist(request: Request, lane: str = ""):
@@ -203,6 +225,17 @@ def outpatient(store, cookie, demo, clock):
     @router.post("/intakes/{uid}/observations")
     def observations(request: Request, uid: str, cmd: Mutation):
         def save(tx, actor, plan, now):
+            lane, _, item, prior = intake.context(tx, actor, uid, now)
+            if (
+                cmd.action == "record"
+                and item["status"] != "Intake"
+                and not prior.get("values")
+            ):
+                from backend.features import policy as features
+
+                features.ensure(
+                    tx.get("live", {}), "intake.vitals", now, lane["facility"]
+                )
             result = intake.update(
                 tx, actor, uid, dict(cmd.data, action=cmd.action), now
             )
@@ -220,7 +253,7 @@ def outpatient(store, cookie, demo, clock):
             allowed = roster(tx, now.date(), actor)
             return {
                 "items": [
-                    r
+                    dict(r, alternatives=referrals.alternatives(tx, actor, r, now))
                     for r in tx.get("referrals-" + actor["id"], {}).values()
                     if r["sender"] == actor["id"]
                     or allowed.get(r["to"], {}).get("state") == "Active"
@@ -250,7 +283,26 @@ def outpatient(store, cookie, demo, clock):
             )
             return result
 
-        return run(request, save, cmd, uid)
+        def recheck(tx, actor, plan, now):
+            r = tx.get("referral-" + ref(uid))
+            check(
+                actor["role"] in CLINICIANS
+                and r
+                and actor["id"] in (r["sender"], r["receiver"]),
+                "Referral unavailable.",
+                403,
+            )
+            if actor["id"] != r["sender"]:
+                from backend.scheduling.roster import roster
+
+                check(
+                    roster(tx, now.date(), actor).get(r["to"], {}).get("state")
+                    == "Active",
+                    "Duty unavailable.",
+                    403,
+                )
+
+        return run(request, save, cmd, uid, recheck)
 
     @router.post("/encounters/{uid}/actions")
     def encounter_action(request: Request, uid: str, cmd: Action):
@@ -262,12 +314,16 @@ def outpatient(store, cookie, demo, clock):
             scoped=ref(uid),
         )
 
+    from backend.actions.dashboard import mount as pending
     from backend.api.expansion import mount as hospital
     from backend.api.operations import mount
     from backend.api.wards import mount as wards
 
-    hospital(router, run, Mutation, store, demo)
+    services_gate = hospital(router, run, Mutation, store, demo)
+    ward_gate = wards(router, run, Mutation, store, demo)
+    pending(router, run, store, demo, ward_gate, services_gate)
+    from backend.api.history import mount as history
 
-    wards(router, run, Mutation, store, demo)
+    history(router, run, Mutation, store, demo, ward_gate, services_gate)
     mount(router, run, Mutation)
     return router

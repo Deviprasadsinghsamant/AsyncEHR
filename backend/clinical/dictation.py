@@ -8,7 +8,9 @@ from pathlib import Path
 import requests
 from fastapi import HTTPException
 
-URL = "https://api.groq.com/openai/v1/"
+from backend.clinical.ai_config import HOST, LEGACY, PERMISSION
+
+URL = f"https://{HOST}/openai/v1/"
 FIELDS = (
     "complaint",
     "history",
@@ -47,6 +49,17 @@ Do not recommend anything. Never include a negated, prior or current treatment, 
 instruction, result, or hypothetical suggestion. Return empty arrays when unclear."""
 
 
+def setting(key):
+    """Accept existing private deployment bindings during the transition."""
+    return os.getenv(
+        "AI_" + key, os.getenv(LEGACY.upper() + "_" + key) if LEGACY else None
+    )
+
+
+def permission(patient):
+    return patient.get("aiPermission", patient.get(PERMISSION, {}))
+
+
 def configure_demo(path=None):
     """Read only the demo provider key. Never import other settings from .env."""
     if (
@@ -54,18 +67,18 @@ def configure_demo(path=None):
         or os.getenv("K_SERVICE")
         or os.getenv("FIRESTORE_PROJECT")
         or os.getenv("PHONE_ACCESS")
-        or os.getenv("GROQ_APPROVED") is not None
+        or setting("APPROVED") is not None
     ):
         return
     path = path or Path(__file__).resolve().parents[2] / ".env"
     value = read_key(path)
     if value:
-        os.environ["GROQ_API_KEY"] = value
-        os.environ["GROQ_APPROVED"] = "yes"
+        os.environ["AI_API_KEY"] = value
+        os.environ["AI_APPROVED"] = "yes"
 
 
 def read_key(path):
-    """Parse one Groq key without importing any other .env settings."""
+    """Parse one AI key without importing any other .env settings."""
     values = []
     try:
         lines = path.read_text(encoding="utf-8-sig").splitlines()
@@ -73,24 +86,30 @@ def read_key(path):
         return
     for line in lines:
         match = re.fullmatch(
-            r"""\s*(?:export\s+)?groq_api_key\s*=\s*(["']?)(gsk_[\w-]{20,})\1\s*(?:#.*)?""",
+            r"""\s*(?:export\s+)?([a-z0-9-]+)_api_key\s*=\s*(["']?)(gsk_[\w-]{20,})\2\s*(?:#.*)?""",
             line,
             re.I | re.ASCII,
         )
-        if match:
-            values.append(match[2])
+        if match and match[1].lower() in ("ai", LEGACY):
+            values.append(match[3])
     return values[0] if len(values) == 1 else None
 
 
 def enabled():
-    return bool(os.getenv("GROQ_API_KEY") and os.getenv("GROQ_APPROVED") == "yes")
+    return bool(
+        (HOST or not os.getenv("K_SERVICE"))
+        and setting("API_KEY")
+        and setting("APPROVED") == "yes"
+    )
 
 
 def call(path, **data):
+    if not HOST:
+        raise HTTPException(503, "The AI service is not configured.")
     try:
         response = requests.post(
             URL + path,
-            headers={"Authorization": "Bearer " + os.environ["GROQ_API_KEY"]},
+            headers={"Authorization": "Bearer " + setting("API_KEY")},
             **data,
             allow_redirects=False,
             timeout=(4, 30),
@@ -98,7 +117,7 @@ def call(path, **data):
         if response.status_code in (401, 403):
             raise HTTPException(
                 503,
-                "Groq declined access. Ask your administrator to check the key and model permissions.",
+                "The AI service declined access. Ask your administrator to check the key and model permissions.",
             )
         if response.status_code == 429:
             raise HTTPException(429, "Voice quota reached. Continue manually.")
@@ -265,7 +284,7 @@ def chart_enabled():
         and not os.getenv("K_SERVICE")
         and not os.getenv("FIRESTORE_PROJECT")
     )
-    return enabled() and (demo or os.getenv("GROQ_CHART_REVIEW") == "yes")
+    return enabled() and (demo or setting("CHART_REVIEW") == "yes")
 
 
 def scope():
@@ -273,4 +292,4 @@ def scope():
 
 
 def permitted(patient):
-    return patient.get("groqPermission", {}).get("scope") == scope()
+    return permission(patient).get("scope") == scope()

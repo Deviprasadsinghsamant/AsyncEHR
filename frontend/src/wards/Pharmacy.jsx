@@ -1,3 +1,4 @@
+import { takeTarget } from "../actions/target";
 import { StaffShell, SidebarItems } from "../shared/ClinicShell";
 import { useState, useEffect } from "react";
 import { Form, Field, Button } from "../shared/UI";
@@ -114,6 +115,7 @@ function Order({ m, data, save }) {
   );
 }
 export default function Pharmacy() {
+  const [target] = useState(takeTarget);
   const [data, set] = useState(),
     [error, fail] = useState(""),
     [tab, change] = useState("Orders"),
@@ -151,55 +153,79 @@ export default function Pharmacy() {
         </div>
         <SidebarItems
           title="Inventory"
-          items={["Orders", "Batches", "Receive", "History"].map((x, i) => [
-            x,
-            ["inbox", "book", "plus", "history"][i],
-            () => change(x),
-            x === tab,
-            busy,
-          ])}
+          items={["Orders", "Batches", "Receive", "History"]
+            .filter(
+              (x) =>
+                x !== "Receive" ||
+                data?.capabilities?.["pharmacy.dispense"] !== false,
+            )
+            .map((x, i) => [
+              x,
+              ["inbox", "book", "plus", "history"][i],
+              () => change(x),
+              x === tab,
+              busy,
+            ])}
         />
         {error && (
           <p role="alert" className="error">
             {error}
           </p>
         )}
-        {tab === "Receive" && data && (
-          <Form
-            className="wardBox stack"
-            label="Receive stock"
-            submit={(d) =>
-              save("receive-stock", {
-                ...d,
-                packs: Number(d.packs),
-                size: Number(d.size),
-                price: rupees(d.price),
-              })
-            }
-          >
-            <Field
-              name="medicine"
-              label="Medicine · include strength and form"
-            />
-            <div className="grid">
-              <Field name="lot" label="Batch / lot" />
-              <Field name="expiry" type="date" label="Expiry" />
-              <Field name="packs" label="Packs" type="number" min={1} />
-              <Field name="size" label="Units per pack" type="number" min={1} />
-              <Field name="unit" label="Base unit" placeholder="tablet" />
-              <Field
-                name="price"
-                label="Price per unit (₹)"
-                inputMode="decimal"
-              />
-            </div>
-          </Form>
+        {data?.capabilities?.["pharmacy.dispense"] === false && (
+          <small>
+            Complete outstanding orders and reconcile stock. New receipts are
+            paused.
+          </small>
         )}
+        {tab === "Receive" &&
+          data &&
+          data.capabilities?.["pharmacy.dispense"] !== false && (
+            <Form
+              className="wardBox stack"
+              label="Receive stock"
+              submit={(d) =>
+                save("receive-stock", {
+                  ...d,
+                  packs: Number(d.packs),
+                  size: Number(d.size),
+                  price: rupees(d.price),
+                })
+              }
+            >
+              <Field
+                name="medicine"
+                label="Medicine · include strength and form"
+              />
+              <div className="grid">
+                <Field name="lot" label="Batch / lot" />
+                <Field name="expiry" type="date" label="Expiry" />
+                <Field name="packs" label="Packs" type="number" min={1} />
+                <Field
+                  name="size"
+                  label="Units per pack"
+                  type="number"
+                  min={1}
+                />
+                <Field name="unit" label="Base unit" placeholder="tablet" />
+                <Field
+                  name="price"
+                  label="Price per unit (₹)"
+                  inputMode="decimal"
+                />
+              </div>
+            </Form>
+          )}
         {tab === "Orders" && data && (
           <div className="careGrid">
-            {Object.values(data.queue).map((m) => (
-              <Order key={m.rx + m.version} m={m} data={data} save={save} />
-            ))}
+            {Object.values(data.queue)
+              .sort(
+                (a, b) =>
+                  Number(b.rx === target.id) - Number(a.rx === target.id),
+              )
+              .map((m) => (
+                <Order key={m.rx + m.version} m={m} data={data} save={save} />
+              ))}
             {!Object.keys(data.queue).length && (
               <p>No outstanding medication orders.</p>
             )}

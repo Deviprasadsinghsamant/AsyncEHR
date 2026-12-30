@@ -1,3 +1,4 @@
+import { PendingActions } from "../actions/PendingActions";
 import { site } from "./paths";
 import { demographics } from "./api";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -50,6 +51,7 @@ export function SidebarItems({ title, items }) {
 export function StaffShell({ data, workspace, children, ...props }) {
   return (
     <ClinicShell
+      capabilities={data?.capabilities}
       staff={data?.staff}
       clinic={data?.clinic}
       demo={data?.simulation ?? data?.demo}
@@ -142,6 +144,7 @@ function Search({ close, onChart }) {
 }
 
 export function ClinicShell({
+  capabilities,
   onChart,
   readingChart = false,
   staff = {},
@@ -156,10 +159,19 @@ export function ClinicShell({
   change,
   desk,
   choices,
+  localRead,
+  chooseClinic,
+  onTask,
   due = 0,
   children,
 }) {
   const [panel, setPanel] = useState("");
+  const [accessNotice, showAccessNotice] = useState("");
+  useEffect(() => {
+    const changed = (e) => showAccessNotice(e.detail);
+    window.addEventListener("feature-denied", changed);
+    return () => window.removeEventListener("feature-denied", changed);
+  }, []);
   const [desktop, setDesktop] = useState(null),
     [mobile, setMobile] = useState(null);
   const legacy = ["Dentist", "Reception"].includes(staff.role);
@@ -201,7 +213,9 @@ export function ClinicShell({
     services.push(secondary("Team & services", "/desk/settings", "settings"));
 
   const close = () => setPanel("");
-  const reminderControls = useReminderControls(workspace ? {} : staff);
+  const reminderControls = useReminderControls(
+    workspace || capabilities?.["push.reminders"] === false ? {} : staff,
+  );
   const assigned = staff.role === "Doctor";
   const doctor = staff.role === "Dentist";
   useEffect(() => {
@@ -280,6 +294,16 @@ export function ClinicShell({
   }
   const nav = (mobileView) => (
     <nav className="mainNav" aria-label="Main">
+      {(staff.role || portal) && (
+        <button
+          type="button"
+          className="navItem actionLink"
+          onClick={() => setPanel("pending")}
+        >
+          <Icon name="check" />
+          Pending actions
+        </button>
+      )}
       {portal ? (
         <>
           <h3>My care</h3>
@@ -305,7 +329,18 @@ export function ClinicShell({
             <>
               <h3>Clinic</h3>
               {["Inbox", "Availability", "Catalogue", "Ledger", "KPIs"]
-                .filter((k) => !assigned && staffCanOpen(k, doctor))
+                .filter(
+                  (k) =>
+                    !assigned &&
+                    staffCanOpen(k, doctor) &&
+                    !(
+                      k === "KPIs" && capabilities?.["analytics.kpi"] === false
+                    ) &&
+                    !(
+                      k === "Availability" &&
+                      capabilities?.["patient.booking"] === false
+                    ),
+                )
                 .map((name) => link(name))}
             </>
           )}
@@ -391,6 +426,17 @@ export function ClinicShell({
           </div>
         </header>
 
+        {accessNotice && (
+          <div className="notice row" role="alert">
+            <span className="grow">
+              {accessNotice} Save any open work before refreshing.
+            </span>
+            <Button onClick={() => location.reload()}>Refresh tools</Button>
+            <Button aria-label="Dismiss" onClick={() => showAccessNotice("")}>
+              Dismiss
+            </Button>
+          </div>
+        )}
         <Rail.Provider value={{ desktop, mobile, close }}>
           {children}
         </Rail.Provider>
@@ -408,6 +454,19 @@ export function ClinicShell({
           </nav>
         )}
       </div>
+      {panel === "pending" && (
+        <PendingActions
+          {...{
+            staff,
+            close,
+            change,
+            choices,
+            localRead,
+            chooseClinic,
+            onTask,
+          }}
+        />
+      )}
       {panel === "nav" && (
         <Modal
           className="navDrawer"

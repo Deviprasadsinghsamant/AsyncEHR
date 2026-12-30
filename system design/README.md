@@ -2,6 +2,8 @@
 
 ## Current expansion plan
 
+The [clinic feature controls](22-clinic-feature-controls.md) cover versioned packages, site exclusions, access checks and safe downgrades.
+
 See the [product roadmap](21-product-roadmap.md) for the next pilot, outcome measures and longer-term priorities.
 
 For the current rollout status and measured read budget, see the [eight-phase production review](20-production-review.md).

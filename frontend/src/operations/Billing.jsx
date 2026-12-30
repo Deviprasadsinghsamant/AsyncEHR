@@ -244,7 +244,7 @@ function Shift({ data, supervisor, staff, submit, load, active, select }) {
     </section>
   );
 }
-export function Billing({ query, post, busy, staff, today }) {
+export function Billing({ initial, query, post, busy, staff, today }) {
   const supervisor = staff.role === "Finance supervisor";
   const [tab, choose] = useState("Accounts"),
     [data, set] = useState(),
@@ -287,8 +287,11 @@ export function Billing({ query, post, busy, staff, today }) {
     }
   }
   useEffect(() => {
-    load();
-  }, []);
+    if (initial?.kind === "account") load("Accounts", -1, initial.id);
+    else if (initial?.kind === "shift") load("Shifts", -1, initial.id);
+    else if (initial?.kind === "tariff" && supervisor) load("Tariffs");
+    else load();
+  }, [initial]);
   async function manage(action, d) {
     const r = await post(action, d);
     if (action === "open") {

@@ -13,6 +13,7 @@ from backend.auth.staff import authenticate, digest
 from backend.clinical.records import Batch
 from backend.facilities.directory import DIRECTORY_KEY
 from backend.facilities.models import Key
+from backend.features import policy as features
 from backend.infrastructure.tenants import clinic, cookie_name
 from backend.scheduling.queue import check
 from backend.scheduling.visibility import (
@@ -119,6 +120,8 @@ def displays(store, staff_cookie, portal_cookie, cloud, clock):
                 and plan["revision"] == data.revision,
                 "Refresh team settings.",
             )
+            if data.enabled:
+                features.ensure(tx.get("live", {}), "queue.display", now)
             if data.enabled and not plan.get("queueIndexed"):
                 activate(tx, plan)
             if not data.enabled:
@@ -145,6 +148,7 @@ def displays(store, staff_cookie, portal_cookie, cloud, clock):
         code = f"{secrets.randbelow(100000000):08}"
 
         def issue(tx, now, stamp):
+            features.ensure(tx.get("live", {}), "queue.display", now)
             plan = tx.get(DIRECTORY_KEY, {})
             check(
                 plan.get("outpatientV2") and plan.get("queueVisibility"),
@@ -179,6 +183,7 @@ def displays(store, staff_cookie, portal_cookie, cloud, clock):
     def approve(request: Request, data: Pairing):
         def pair(tx, now, stamp):
             actor = manager(tx, request, data.facility)
+            features.ensure(tx.get("live", {}), "queue.display", now, data.facility)
             plan = tx.get(DIRECTORY_KEY, {})
             check(
                 plan.get("queueVisibility")
@@ -255,6 +260,10 @@ def displays(store, staff_cookie, portal_cookie, cloud, clock):
             check(row, "Pairing expired.", 401)
             if "device" not in row:
                 return False
+            features.ensure(
+                tx.get("live", {}), "queue.display", now, row["device"]["facility"]
+            )
+            hub["access"] = features.display_policy(tx.get("live", {}))
             hub["devices"][digest(credential)] = row["device"]
             del hub["pending"][key]
             tx.put(HUB, hub)
@@ -323,8 +332,15 @@ def displays(store, staff_cookie, portal_cookie, cloud, clock):
         check(secret and len(secret) == 43, "Pairing required.", 401)
 
         def read(tx, now, stamp):
-            device = tx.get(HUB, {}).get("devices", {}).get(digest(secret))
+            hub = tx.get(HUB, {})
+            device = hub.get("devices", {}).get(digest(secret))
             check(device and device["until"] > stamp, "Pairing required.", 401)
+            features.ensure(
+                hub["access"] if "access" in hub else tx.get("live", {}),
+                "queue.display",
+                now,
+                device["facility"],
+            )
             return public_board(tx, device, now)
 
         return run(read)

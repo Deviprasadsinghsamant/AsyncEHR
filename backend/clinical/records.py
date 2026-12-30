@@ -467,6 +467,8 @@ def issue(tx, p, kind, content, actor, now, release=False):
     meta.update(released=release, status="Issued")
     if kind == "Visit":
         meta["preview"] = content.get("complaint", "")[:140]
+        if content.get("serviceName"):
+            meta["specialty"] = content["serviceName"]
     p["timeline"].insert(0, meta)
     return meta
 
@@ -477,6 +479,19 @@ def document(tx, p, key):
     check(
         original and original["subject"]["id"] == p["id"], "Document unavailable.", 404
     )
+    if original["kind"] == "Consent":
+        # Display a neutral label on historical consent forms without modifying signed evidence.
+        payload = original["content"]
+        from backend.clinical.ai_config import LEGACY
+
+        if LEGACY and payload.get("scope") in (
+            LEGACY.title() + " dictation",
+            LEGACY.title() + " dictation and written chart review",
+        ):
+            original = dict(
+                original,
+                content=dict(payload, scope="AI " + payload["scope"].split(" ", 1)[1]),
+            )
     return {**original, **meta}
 
 

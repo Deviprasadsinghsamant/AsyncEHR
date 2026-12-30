@@ -1,3 +1,4 @@
+import { takeTarget } from "../actions/target";
 import { StaffShell } from "../shared/ClinicShell";
 import { useState, useEffect } from "react";
 import { api, uuid, demographics } from "../shared/api";
@@ -260,7 +261,10 @@ export function Nursing() {
     }
   }
   useEffect(() => {
-    load();
+    const target = takeTarget();
+    load(target.context).then(() => {
+      if (target.kind === "intake") load(target.context, target.id);
+    });
   }, []);
   return (
     <StaffShell workspace="Nursing intake" data={board}>

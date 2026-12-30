@@ -272,4 +272,6 @@ def mount(router, run, mutation):
                 if actor["role"] not in FINANCE:
                     dx.get_order(tx, site, actor, cmd.data.get("id"), now)
 
-        return run(request, invoke, cmd, recheck=recheck)
+        from backend.features.guards import operation
+
+        return run(request, invoke, cmd, recheck=recheck, guard=operation)

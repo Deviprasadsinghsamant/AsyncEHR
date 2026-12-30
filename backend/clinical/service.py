@@ -64,6 +64,8 @@ def visible(item, actor):
     if actor["role"] == "Doctor":
         return item["kind"] in (
             "Visit",
+            "Specialty summary",
+            "Procedure",
             "Summary",
             "Discharge",
             "Referral outcome",
@@ -106,8 +108,8 @@ def patient_view(tx, p, actor):
         )
     if actor["role"] in ("Doctor", DENTIST):
         result["lastTreatment"] = p.get("lastTreatment")
-        result["groqAllowed"] = dictation.permitted(p)
-        result["groqScope"] = dictation.scope()
+        result["aiAllowed"] = dictation.permitted(p)
+        result["aiScope"] = dictation.scope()
         result["reports"] = p.get("reports", [])
     elif actor.get("scope") == "Patient":
         result["delegates"] = privacy.grants(p, today())
@@ -407,7 +409,7 @@ def write(tx, actor, cmd, now, demo):
 
         quote(tx, p, d, actor, now)
         metrics.record_activity(tx, now.date(), "planQuotes")
-    elif action == "groq-permission":
+    elif action == "ai-permission":
         allow = d.get("enabled")
         require(type(allow) is bool, "Choose a permission setting.")
         if allow:
@@ -419,9 +421,10 @@ def write(tx, actor, cmd, now, demo):
         scope = (
             dictation.scope()
             if allow
-            else p.get("groqPermission", {}).get("scope", "voice-v1")
+            else dictation.permission(p).get("scope", "voice-v1")
         )
-        p["groqPermission"] = dict(
+        p.pop(dictation.PERMISSION, None)
+        p["aiPermission"] = dict(
             scope=scope if allow else "", at=now.isoformat(), by=actor["id"]
         )
         issue(
@@ -429,9 +432,9 @@ def write(tx, actor, cmd, now, demo):
             p,
             "Consent",
             dict(
-                scope="Groq dictation and written chart review"
+                scope="AI dictation and written chart review"
                 if scope == "chart-v1"
-                else "Groq dictation",
+                else "AI dictation",
                 decision="Given" if allow else "Withdrawn",
                 evidence="Clinician recorded patient permission"
                 if allow
@@ -569,6 +572,8 @@ def write(tx, actor, cmd, now, demo):
 
 def perform(store, cookie, cmd, portal=False, demo=False, scoped=None):
     now = today()
+    if dictation.LEGACY and cmd.action == dictation.LEGACY + "-permission":
+        cmd.action = "ai-permission"
     # Clients from the previous release may still send this field. Never fingerprint it.
     if cmd.action == "sign":
         cmd.data.pop("confirmation", None)
@@ -595,7 +600,7 @@ def perform(store, cookie, cmd, portal=False, demo=False, scoped=None):
                     "document",
                     "release",
                     "correct",
-                    "groq-permission",
+                    "ai-permission",
                 ),
                 "Unsupported visit action.",
                 403,
@@ -622,6 +627,10 @@ def perform(store, cookie, cmd, portal=False, demo=False, scoped=None):
                     "Choose an issued document from this visit.",
                     403,
                 )
+        from backend.features import guards
+        from backend.features import policy as features
+
+        guards.chart(tx, cmd, actor, now)
         pid = actor.get("patient", cmd.patient)
         if pid:
             ref(pid)
@@ -636,6 +645,31 @@ def perform(store, cookie, cmd, portal=False, demo=False, scoped=None):
             "document",
         ):
             result = read(tx, actor, cmd, now)
+            if cmd.action in ("home", "view"):
+                site = ""
+                if (
+                    cmd.action == "view"
+                    and actor["role"] in ("Doctor", "Dentist")
+                    and cmd.data.get("entry")
+                    and tx.get("live", {}).get("outpatientV2")
+                ):
+                    site = tx.get("encounter-" + ref(cmd.data["entry"]), {}).get(
+                        "facility", ""
+                    )
+                flags = features.caps(tx.get("live", {}), now, site)
+                if portal:
+                    flags = {
+                        k: v
+                        for k, v in flags.items()
+                        if "Patient" in features.REGISTRY[k]["roles"]
+                    }
+                result["capabilities"] = flags
+                if cmd.action == "view":
+                    result["chart"]["capabilities"] = flags
+                    if not flags.get("opd.referrals"):
+                        result["chart"]["targets"] = []
+                else:
+                    result["voice"] = result["voice"] and flags["ai.dictation"]
             if cmd.action == "home":
                 result["demo"] = demo
                 result["reportSession"] = digest("reports:" + cookie)

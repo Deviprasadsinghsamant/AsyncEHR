@@ -63,35 +63,38 @@ export function Reports({ p, doctor, write, read, safe, today, refresh }) {
                   <Check name="reviewed">I reviewed the uploaded pages.</Check>
                 </Form>
               )}
-              {!doctor && pending && x.due >= today && (
-                <Form
-                  label="Submit report"
-                  submit={async (d) => {
-                    if (d.file.size > 4194304)
-                      throw Error("Maximum file size is 4 MiB.");
-                    await api("portal/reports/" + x.id, d.file);
-                    await refresh();
-                  }}
-                >
-                  <Field
-                    name="file"
-                    label="PDF (1–5 pages), JPEG or PNG · Up to 4 MiB"
-                    type="file"
-                    accept="application/pdf,image/jpeg,image/png"
-                  />
-                  <Check name="confirm">
-                    I checked the report and consent to share it with the
-                    clinic. The clinic keeps converted page images. I will keep
-                    the original. This request allows one submission.
-                  </Check>
-                </Form>
-              )}
+              {!doctor &&
+                pending &&
+                p.capabilities?.["patient.upload_requested"] !== false &&
+                x.due >= today && (
+                  <Form
+                    label="Submit report"
+                    submit={async (d) => {
+                      if (d.file.size > 4194304)
+                        throw Error("Maximum file size is 4 MiB.");
+                      await api("portal/reports/" + x.id, d.file);
+                      await refresh();
+                    }}
+                  >
+                    <Field
+                      name="file"
+                      label="PDF (1–5 pages), JPEG or PNG · Up to 4 MiB"
+                      type="file"
+                      accept="application/pdf,image/jpeg,image/png"
+                    />
+                    <Check name="confirm">
+                      I checked the report and consent to share it with the
+                      clinic. The clinic keeps converted page images. I will
+                      keep the original. This request allows one submission.
+                    </Check>
+                  </Form>
+                )}
             </article>
           );
         })}
         {doc && <Document doc={doc} close={() => show(null)} />}
       </section>
-      {doctor && (
+      {doctor && p.capabilities?.["patient.upload_requested"] !== false && (
         <Form
           className="card stack"
           label="Request report"

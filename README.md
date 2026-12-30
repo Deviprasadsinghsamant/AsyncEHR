@@ -6,7 +6,7 @@
 
 Select **Take a product tour** to follow a fictional patient from booking and check-in through clinical documentation, billing and follow-up. No sign-in is required for the tour.
 
-[Explore all eight phases](#eight-phases-of-care) · [Run the demo](#run-the-demo) · [See Groq in action](#groq-voice-and-chart-review) · [Architecture](#architecture) · [Verification](#verification)
+[Explore all eight phases](#eight-phases-of-care) · [Run the demo](#run-the-demo) · [See AI in action](#ai-voice-and-chart-review) · [Architecture](#architecture) · [Verification](#verification)
 
 > **Project status** · All eight phases are available to explore locally. Phases 1–5 cover clinic setup and outpatient care. Phases 6–8 support a fictional local clinic and a separately gated single-facility Cloud Run pilot. Hospital access defaults to off. See the [eight-phase release review](system%20design/20-production-review.md) for remaining validation, recovery and cost checks.
 
@@ -65,7 +65,25 @@ Partner responses and payments are recorded locally. The device and exchange ada
 
 The default clinic uses one chair. The second demo clinic has a dentist and general doctor working in parallel. Scheduling uses India Standard Time, contact numbers use Indian mobile formats, and the ledger stores money in integer paise. Subscription controls manage access. Payment collection for software subscriptions is outside the pilot.
 
-## Groq voice and chart review
+## Pending actions and shared history
+
+Open **Pending actions** in the sidebar or mobile menu to see the work available to your role. Filter by urgency, due date or team, search the loaded items and open the relevant workflow. The list shows when it was fetched. Refresh for updates or load earlier pages on demand. Closing the list never completes work.
+
+- Staff see assigned work across reception, nursing, consultations, diagnostics, finance and enabled hospital services. A clinician can offer time-limited cover for a result. The recipient accepts or declines it. Follow-up remains open until completed. A referring clinician can reroute an unaccepted referral to another eligible clinician with a recorded reason.
+- Patients see requested uploads, appointments, shared next steps and treatment progress within their portal permissions. Organisation admins see subscription reviews and the selected clinic’s onboarding tasks.
+- Treating clinicians can open **Medical history** from the queue, ward or linked hospital case. Search the patient’s hospital timeline by clinician, specialty, date or complaint. Signed records belong to the chart across doctors in the same tenant. Private drafts, author-only entries and other organisations’ charts stay separate. A phone number alone never grants history access.
+
+The [portfolio tour](frontend/src/site/Tour.jsx) includes an eight-step tour with fictional examples. Hospital pilots still require the relevant rollout gates.
+
+## Clinic and hospital feature management
+
+The organisation owner selects a clinic at **/admin → Features** to configure Clinic, Multispecialty or Hospital access. Each package is versioned. Owners can grant time-limited add-ons, exclude specific facilities, set doctor and facility limits, and cap monthly AI requests. A role preview explains who could use each feature. Clinical permissions, active duties and hospital rollout approvals are checked separately.
+
+A change preview counts open work without displaying patient details. Applying a revision requires recent owner authentication, the clinic code, a reference and a reason. A pause on new intake requires another owner’s approval. Existing orders, admissions and patient records retain their authorised completion and access paths.
+
+[Operator guide](ORGANISATION.md#feature-access) · [Policy and downgrade design](system%20design/22-clinic-feature-controls.md)
+
+## AI voice and chart review
 
 During a consultation, the dentist can dictate a note, check the resulting draft and review suggestions alongside the patient's history. The dentist decides what goes into the signed record.
 
@@ -77,12 +95,12 @@ If the dentist has already entered the chief complaint, AsyncEHR keeps it. The d
 
 | Step | What happens |
 | --- | --- |
-| **1 · Capture** | Tap **Voice & AI** to record with a waveform and timer. **Stop** sends the recording to Groq Whisper. **Cancel** discards it. The dentist can also submit a typed note. |
-| **2 · Auto-fill** | The server requests structured fields from GPT-OSS 20B, checks proposed text against the transcript and flags omissions. Only blank fields are filled. |
+| **1 · Capture** | Tap **Voice & AI** to record with a waveform and timer. **Stop** sends the recording to AI speech recognition. **Cancel** discards it. The dentist can also submit a typed note. |
+| **2 · Auto-fill** | The server requests structured fields from the AI service, checks proposed text against the transcript and flags omissions. Only blank fields are filled. |
 | **3 · Review the chart** | With chart review enabled, the app automatically considers the current draft, tooth findings, allergies, medications, prior visits, prescriptions, corrections and written report notes. |
 | **4 · Choose orders** | Medicine, laboratory and imaging suggestions appear with reasons and source labels. Each requires **+ Add**. The dentist selects the product, edits directions and signs the final prescription. A category can be empty. |
 
-**Try it locally.** Follow the [demo setup](#run-the-demo) and [voice configuration guide](VOICE.md#groq-chart-review-in-the-local-demo), then open Mira Example’s consultation. For a walkthrough without an API key or microphone, use the [simulated recording workflow](VOICE.md#recording-and-suggestions).
+**Try it locally.** Follow the [demo setup](#run-the-demo) and [voice configuration guide](VOICE.md#ai-chart-review-in-the-local-demo), then open Mira Example’s consultation. For a walkthrough without an API key or microphone, use the [simulated recording workflow](VOICE.md#recording-and-suggestions).
 
 **Explore the implementation** · [Recording and review](frontend/src/clinical/VoiceNote.jsx) · [Transcript checks](backend/clinical/dictation.py) · [Chart context and suggestions](backend/clinical/chart_review.py) · [Consent and access tests](tests/test_continuity.py)
 
@@ -101,8 +119,8 @@ flowchart LR
     API["FastAPI"] -->|Cloud Run deployment| DB[("Firestore")]
     H["Wards, pharmacy and partner modules"] -->|Scoped pilot| API
     API -->|Local demo| SQL[("SQLite")]
-    API -.->|Audio| STT["Groq Whisper"]
-    API -.->|Draft extraction and chart review| AI["Groq GPT-OSS 20B"]
+    API -.->|Audio| STT["AI speech recognition"]
+    API -.->|Draft extraction and chart review| AI["AI chart review"]
     S["Private reminder service"] --> DB
     S --> F["Firebase Cloud Messaging"]
 ```
@@ -114,7 +132,7 @@ flowchart LR
 | Two visits need the same scanner or room | The calendar reserves the patient, practitioner, room and equipment over the required time interval. | [Resource reservations](backend/scheduling/calendar.py) |
 | A waiting-room TV is visible to everyone | A paired device receives a limited queue view. The display clears expired data and supports revocation. | [Display API](backend/api/displays.py) · [Queue visibility](backend/scheduling/visibility.py) |
 | A hospital worklist grows over time | The app loads summaries on demand in pages of up to 32 entries. Filtering runs on the current page, and details load when opened. | [Paged indexes](backend/operations/common.py) · [Hospital workspace](frontend/src/expansion/Hospital.jsx) |
-| A chart changes while Groq is processing it | FastAPI checks the dentist session and patient permission before sending and again before returning the result. A changed chart revision invalidates the review. | [Voice API](backend/api/voice.py) · [Draft state](frontend/src/clinical/ChartAssistant.jsx) |
+| A chart changes while AI is processing it | FastAPI checks the dentist session and patient permission before sending and again before returning the result. A changed chart revision invalidates the review. | [Voice API](backend/api/voice.py) · [Draft state](frontend/src/clinical/ChartAssistant.jsx) |
 | Two staff members act on the same queue | Transactions check the current revision. Request IDs distinguish retries from a different command reusing the same ID. | [Queue](backend/scheduling/queue.py) · [Concurrency tests](tests/test_clinic.py) |
 | Typing a medicine name could trigger repeated reads | The browser indexes active catalogue entries in memory. A version check avoids resending an unchanged catalogue. | [Search](frontend/src/clinical/search.js) · [Catalogue API](backend/clinical/service.py) |
 | A patient needs different instructions from the clinic default | The dentist edits a copy of the preset. Signing captures the selected medicines, directions, investigations and follow-up details in a document. | [Prescription editor](frontend/src/clinical/Prescription.jsx) · [Document generation](backend/clinical/records.py) |
@@ -193,6 +211,7 @@ For the [Firestore emulator suites](tests/emulator_tests.py), install Java and t
 | Area | Start here |
 | --- | --- |
 | Product and decisions | [System design](system%20design/README.md) · [Clinical walkthrough](WORKFLOWS.md) · [Clinic onboarding](ORGANISATION.md) |
+| B2B feature controls | [Per-clinic modules, safe plan changes and rollout](system%20design/22-clinic-feature-controls.md) |
 | Product direction | [90-day pilot and one-year roadmap](system%20design/21-product-roadmap.md) |
 | Multispecialty pilot | [Multispecialty and hospital review](system%20design/13-hospital-review.md) · [Implementation roadmap](system%20design/18-implementation-plan.md) |
 | Care workflows | [Scheduling](backend/scheduling) · [Diagnostics](backend/operations) · [Billing](backend/billing) · [Inpatient care](backend/wards) · [Partner services](backend/expansion) |
@@ -207,6 +226,6 @@ Rebuild with `npm.cmd --prefix frontend run build` after changing React, CSS or 
 
 This repository documents a pilot. Review the [release checklist](DEPLOYMENT.md#before-real-patient-use) before handling real patient data. Keep credentials, patient records and production screenshots out of Git and issue reports.
 
-Groq processing requires an authorised clinician session and recorded patient permission for the selected scope. The server attempts to mask identifiers in text, but recordings and free text can still identify a person. Chart review excludes billing data, private portal notes, images and PDF contents. If the history exceeds 60 clinical documents or the review payload exceeds 40,000 bytes, the app asks for manual review.
+AI processing requires an authorised clinician session and recorded patient permission for the selected scope. The server attempts to mask identifiers in text, but recordings and free text can still identify a person. Chart review excludes billing data, private portal notes, images and PDF contents. If the history exceeds 60 clinical documents or the review payload exceeds 40,000 bytes, the app asks for manual review.
 
 Production keeps the API key in Google Secret Manager. See [deployment and key rotation](VOICE.md#live-setup) and [usage limits](VOICE.md#usage-and-limits). The [medicine reference set](catalogue/README.md) requires local review before activation.

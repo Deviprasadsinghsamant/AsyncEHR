@@ -39,6 +39,8 @@ PHASES = [
     "inpatient_continuity",
     "expansion",
     "rollout",
+    "actions",
+    "features",
 ]
 LEGACY = ["clinic", "records", "notifications", "pilot", "continuity", "organisation"]
 

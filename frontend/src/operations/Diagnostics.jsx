@@ -25,6 +25,11 @@ const labels = {
   release: "Release to patient",
   withdraw: "Withdraw release",
   cover: "Assign cover",
+  "offer-cover": "Offer handover",
+  "accept-cover": "Accept handover",
+  "decline-cover": "Decline handover",
+  "cancel-cover": "Cancel handover",
+  "complete-follow-up": "Complete follow-up",
   contact: "Log direct contact",
   "request-file": "Request upload",
   "link-file": "Link reviewed file",
@@ -33,7 +38,8 @@ const labels = {
 };
 function Command({ action, row, today, submit }) {
   const lab = row.category === "Laboratory",
-    [count, more] = useState(0);
+    [count, more] = useState(0),
+    [outcome, setOutcome] = useState("");
   const input = (name, label, optional = false, maxLength = 100) => (
     <Field {...{ name, label, optional, maxLength }} />
   );
@@ -149,13 +155,15 @@ function Command({ action, row, today, submit }) {
           Urgent finding · contact the responsible clinician now
         </Check>
       )}
-      {action === "cover" && (
+      {["cover", "offer-cover"].includes(action) && (
         <>
           <Field
             name="cover"
             label="Covering clinician"
             options={choices(row.covers).filter(
-              (x) => x.value !== row.requester,
+              (x) =>
+                x.value !==
+                (action === "offer-cover" ? row.selfId : row.requester),
             )}
           />
           <Field
@@ -167,12 +175,43 @@ function Command({ action, row, today, submit }) {
         </>
       )}
       {action === "follow-up" && (
-        <Field
-          name="followUp"
-          multi
-          label="Clinical action or follow-up plan"
-          maxLength={1000}
-        />
+        <>
+          <Field
+            name="outcome"
+            label="Review outcome"
+            value={outcome}
+            onChange={(e) => setOutcome(e.target.value)}
+            options={[
+              { value: "", label: "Select outcome" },
+              "Discussed",
+              "Further action",
+              "No follow-up",
+            ]}
+          />
+          {outcome === "Further action" && (
+            <Field
+              name="followDue"
+              type="date"
+              label="Follow up by · IST"
+              min={today}
+            />
+          )}
+          <Field
+            name="followUp"
+            multi
+            label="Private clinical action or follow-up plan"
+            maxLength={1000}
+          />
+          {row.status === "Final" && (
+            <Field
+              name="patientStep"
+              multi
+              label="Patient next step · visible when released (optional)"
+              optional
+              maxLength={500}
+            />
+          )}
+        </>
       )}
       {[
         "cancel",
@@ -183,6 +222,10 @@ function Command({ action, row, today, submit }) {
         "correct",
         "cover",
         "takeover",
+        "offer-cover",
+        "decline-cover",
+        "cancel-cover",
+        "complete-follow-up",
         "contact",
       ].includes(action) && (
         <Field
@@ -221,14 +264,15 @@ function Command({ action, row, today, submit }) {
       )}
       {action === "release" && (
         <small>
-          Share the verified report with authorised portal recipients.
+          Share the verified report with authorised portal recipients.{" "}
+          {row.patientStep && "Next step · " + row.patientStep}
         </small>
       )}
     </Form>
   );
 }
 
-export function Diagnostics({ query, post, staff, today, busy }) {
+export function Diagnostics({ initial, query, post, staff, today, busy }) {
   const [list, set] = useState(),
     [order, view] = useState(),
     [error, fail] = useState(""),
@@ -254,8 +298,8 @@ export function Diagnostics({ query, post, staff, today, busy }) {
     }
   }
   useEffect(() => {
-    load();
-  }, []);
+    load(initial?.kind === "order" ? initial.id : undefined);
+  }, [initial]);
   function line(r) {
     return (
       <article className="task" key={r.id}>
@@ -325,6 +369,14 @@ export function Diagnostics({ query, post, staff, today, busy }) {
                 Ordered by {r.requestedBy} · {dateText(r.ordered)}{" "}
                 {clock(r.ordered)}
               </small>
+              {r.handover && (
+                <p className="notice">
+                  Handover pending · {r.handover.by} to {r.handover.name}{" "}
+                  through {r.handover.through}. Responsibility stays with the
+                  current reviewer until accepted.
+                </p>
+              )}
+              {r.chase && <p>Follow up by {r.chase}</p>}
               {r.coverName && (
                 <small>
                   Cover · {r.coverName} through {r.through}
@@ -427,7 +479,10 @@ export function Diagnostics({ query, post, staff, today, busy }) {
             ))}
             {r.actionHistory?.map((x) => (
               <p key={x.at}>
-                v{x.version} · {x.by} · {x.action}
+                v{x.version} · {x.by} · {x.outcome} {x.action}
+                {x.patientStep && (
+                  <small>Patient next step · {x.patientStep}</small>
+                )}
               </p>
             ))}
             <div className="chips">
@@ -463,7 +518,7 @@ export function Diagnostics({ query, post, staff, today, busy }) {
                     revision: r.revision,
                     patient: r.patient,
                   });
-                  await load(r.id);
+                  await load(a === "decline-cover" ? "" : r.id);
                 }}
               />
             )}

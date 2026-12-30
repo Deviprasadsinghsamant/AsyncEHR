@@ -1,3 +1,4 @@
+import { takeTarget } from "../actions/target";
 import { StaffShell } from "../shared/ClinicShell";
 import { useEffect, useState } from "react";
 import { Button, Field } from "../shared/UI";
@@ -7,15 +8,19 @@ import { Diagnostics } from "./Diagnostics";
 import { Billing } from "./Billing";
 import "./operations.css";
 
-function Facility({ home, site }) {
+function Facility({ home, site, initial }) {
   const { post, busy } = useCommands(site);
   const query = (action, d = {}) => read(action, { ...d, facility: site });
   const Screen = home.desk === "diagnostics" ? Diagnostics : Billing;
   return (
-    <Screen {...{ query, post, busy, staff: home.staff, today: home.today }} />
+    <Screen
+      initial={initial}
+      {...{ query, post, busy, staff: home.staff, today: home.today }}
+    />
   );
 }
 export function Operations() {
+  const [target, focus] = useState(takeTarget);
   const [home, set] = useState(),
     [site, select] = useState(""),
     [error, fail] = useState("");
@@ -23,7 +28,13 @@ export function Operations() {
     read("home")
       .then((h) => {
         set(h);
-        select(Object.keys(h.sites)[0] || "");
+        select(
+          Object.hasOwn(h.sites, target.context)
+            ? target.context
+            : Object.keys(h.sites)[0] || "",
+        );
+        if (target.context && !Object.hasOwn(h.sites, target.context))
+          fail("Facility access changed. Refresh pending actions.");
       })
       .catch((e) => fail(e.message));
   }, []);
@@ -33,6 +44,18 @@ export function Operations() {
         page === "/billing" ? "Billing & accounts" : "Orders & results"
       }
       data={home}
+      onTask={(row) => {
+        if (
+          !(home?.desk === "diagnostics"
+            ? row.kind === "order"
+            : ["shift", "account", "tariff"].includes(row.kind)) ||
+          !Object.hasOwn(home?.sites || {}, row.facility)
+        )
+          return false;
+        select(row.facility);
+        focus({ ...row, context: row.facility });
+        return true;
+      }}
     >
       <main className="nursePage stack ops">
         <div className="pageHeading">
@@ -65,7 +88,12 @@ export function Operations() {
           ) : page !== "/" + home.desk ? (
             <Button href={"/" + home.desk}>Open assigned workspace</Button>
           ) : (
-            <Facility key={site} home={home} site={site} />
+            <Facility
+              key={site}
+              home={home}
+              site={site}
+              initial={target.context === site ? target : null}
+            />
           ))}
       </main>
     </StaffShell>

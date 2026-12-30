@@ -27,6 +27,9 @@ export async function api(path, body, extra = {}) {
   const res = await fetch(site("/api/" + path), {
     method: body === undefined ? "GET" : "POST",
     headers: {
+      ...(["dictation", "clinical-options"].includes(path)
+        ? { "X-Request-ID": uuid() }
+        : {}),
       "X-Clinic": "1",
       "X-Clinic-Protocol": "2",
       ...extra,
@@ -37,6 +40,12 @@ export async function api(path, body, extra = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.headers.get("X-Feature-Denied")) {
+      clearReports();
+      window.dispatchEvent(
+        new CustomEvent("feature-denied", { detail: data.detail }),
+      );
+    }
     const target = res.headers.get("X-Workspace");
     if (
       ["diagnostics", "billing", "pharmacy"].includes(target) &&

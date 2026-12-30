@@ -23,6 +23,8 @@ from backend.auth.staff import (
 )
 from backend.clinical.records import Batch, as_date, require, string
 from backend.facilities.directory import DIRECTORY_KEY
+from backend.features import management
+from backend.features import policy as features
 from backend.infrastructure.tenants import DIRECTORY, OWNERS, default_id, key, scope
 from backend.scheduling.queue import check, empty_live, phone_number, today
 
@@ -77,8 +79,14 @@ def dashboard(tx, code):
     for item in [default_id(), *clubs]:
         live = tx.get(key(item, "live"), empty_live())
         details = policy(live, today().date())
+        limits = features.current(live, today())["limits"]
         clinics.append(
-            dict(details, id=item, path="" if item == default_id() else "/c/" + item)
+            dict(
+                details,
+                doctorLimit=limits.get("doctors"),
+                id=item,
+                path="" if item == default_id() else "/c/" + item,
+            )
         )
     roster = tx.get(key(code, ROSTER), {})
     directory = tx.get(key(code, DIRECTORY_KEY), {})
@@ -111,6 +119,7 @@ def manage(tx, actor, data):
     now = today()
     result = {}
     target = ""
+    cover = ""
     if action in ("create", "update"):
         name = string(data.get("name"), 80)
         state = data.get("state", "trial")
@@ -129,6 +138,8 @@ def manage(tx, actor, data):
             directory["codes"].append(code)
             tx.put(DIRECTORY, directory)
         live = tx.get(key(code, "live"), empty_live())
+        if action == "create":
+            live.update(managedFeatures=True, entitlements=management.initial())
         previous = live.get("subscription", {})
         check(
             previous.get("revision", 0) == data.get("revision", 0),
@@ -142,6 +153,12 @@ def manage(tx, actor, data):
             revision=previous.get("revision", 0) + 1,
         )
         live.update(subscription=settings, version=live["version"] + 1)
+        hub = tx.get(key(code, "display-devices-v1"))
+        if hub:
+            tx.put(
+                key(code, "display-devices-v1"),
+                dict(hub, access=features.display_policy(live)),
+            )
         tx.put(key(code, "live"), live)
         tx.put(
             key(code, "subscription-" + uuid4().hex),
@@ -170,6 +187,31 @@ def manage(tx, actor, data):
             user = staff_account(data.get("name"), data.get("role"))
         else:
             check(user and user["id"] == data.get("id"), "Refresh this staff member.")
+        if (
+            user["role"] in features.CLINICAL
+            and action in ("invite", "reinvite")
+            and not user.get("enabled")
+        ):
+            features.seats(tx.get(key(code, "live"), {}), roster, now)
+        if (
+            action in ("disable", "reinvite")
+            and user.get("enabled")
+            and user["role"] in features.CLINICAL
+        ):
+            limit = features.current(tx.get(key(code, "live"), {}), now)["limits"].get(
+                "doctors"
+            )
+            active = {
+                r["id"]
+                for r in roster.values()
+                if r["role"] in features.CLINICAL and r["enabled"]
+            }
+            if limit is not None and len(active) > limit:
+                cover = data.get("cover")
+                check(
+                    isinstance(cover, str) and cover in active - {user["id"]},
+                    "Choose another active doctor to cover outstanding work before reducing seats.",
+                )
         target = user["id"]
         if action == "directory-access" or (
             action == "invite" and user["role"] == "Facility admin"
@@ -214,6 +256,7 @@ def manage(tx, actor, data):
             action=action,
             clinic=code,
             target=target,
+            coverage=cover,
             scope=user.get("directoryScope", "") if target else "",
             at=now.isoformat(),
         ),
@@ -258,6 +301,8 @@ def activate(store, data, *, owner=False):
         current = verify(get)
         check(current == user, "Invitation changed.")
         roster = get(ROSTER) or {}
+        if not owner and current["role"] in features.CLINICAL:
+            features.seats(get("live") or {}, roster, today())
         current.update(
             enabled=True,
             password=encoded,
@@ -345,6 +390,12 @@ def routes(root, store, admin_enabled, cloud):
                     samesite="strict",
                 )
                 result = {"ok": True}
+            elif str(data.get("action", "")).startswith("features"):
+                handle, _, token = request.cookies[COOKIE].partition(".")
+                expiry = tx.get(key(OWNERS, handle))["sessions"][digest(token)]
+                result = management.control(
+                    tx, actor, data, today(), expiry - time.time() > 1500
+                )
             elif data.get("action") == "list":
                 result = dashboard(tx, data.get("clinic") or default_id())
             else:

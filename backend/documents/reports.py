@@ -125,6 +125,9 @@ def upload(store, cookie, key, raw, now, actor_for, audit, add_task, notify):
 
     def authorize(tx, instant):
         actor = actor_for(tx, cookie, instant)
+        from backend.features import policy as features
+
+        features.ensure(tx.get("live", {}), "patient.upload_requested", instant)
         check(
             actor["scope"] == "Patient",
             "Only the patient can submit a requested report.",

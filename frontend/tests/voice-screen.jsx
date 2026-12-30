@@ -72,8 +72,8 @@ function Fixture() {
           name: "Demo patient",
           id: "example",
           version: 1,
-          groqScope: "chart-v1",
-          groqAllowed: allowed,
+          aiScope: "chart-v1",
+          aiAllowed: allowed,
           findings: [],
           timeline: [],
           profile: {},
@@ -81,7 +81,7 @@ function Fixture() {
         catalog={{ medicines: [], procedures: [] }}
         safe={(fn) => fn}
         write={async (action, data) => {
-          if (action === "groq-permission") allow(data.enabled);
+          if (action === "ai-permission") allow(data.enabled);
           return { saved: new Date().toISOString() };
         }}
         today="2026-01-01"

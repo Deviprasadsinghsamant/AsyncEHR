@@ -2,13 +2,14 @@ import { useState, useEffect } from "react";
 import { api, uuid } from "../shared/api";
 import { Button, Form, Field } from "../shared/UI";
 
-export function Referrals({ staff, refresh }) {
+export function Referrals({ staff, refresh, focus }) {
   const [items, set] = useState(null),
     [error, fail] = useState("");
   async function load() {
     fail("");
     try {
-      set((await api("v2/referrals")).items);
+      const rows = (await api("v2/referrals")).items;
+      set(focus ? rows.filter((x) => x.id === focus) : rows);
     } catch (e) {
       fail(e.message);
     }
@@ -16,7 +17,7 @@ export function Referrals({ staff, refresh }) {
   async function update(row, action, data = {}) {
     try {
       await api("v2/referrals/" + row.id, { request_id: uuid(), action, data });
-      await load();
+      if (!focus) await load();
       await refresh();
     } catch (e) {
       fail(e.message);
@@ -44,6 +45,42 @@ export function Referrals({ staff, refresh }) {
           <p>
             {r.reason} · {r.request}
           </p>
+          {staff.id === r.sender &&
+            r.status === "Pending" &&
+            (r.alternatives?.length ? (
+              <details>
+                <summary>Reassign referral</summary>
+                <Form
+                  label="Reassign referral"
+                  submit={(d) =>
+                    update(r, "reassign", {
+                      ...d,
+                      previous: r.receiver,
+                      provider: r.alternatives.find((x) => x.value === d.to)
+                        ?.provider,
+                    })
+                  }
+                >
+                  <Field
+                    label="Receiving clinician"
+                    name="to"
+                    options={[
+                      { value: "", label: "Choose clinician" },
+                      ...r.alternatives,
+                    ]}
+                  />
+                  <Field
+                    name="reason"
+                    label="Reason for reassignment"
+                    maxLength={500}
+                  />
+                </Form>
+              </details>
+            ) : (
+              <small>
+                No other eligible clinician on duty at this facility.
+              </small>
+            ))}
           {r.report && <p>Return report · {r.report}</p>}
           {staff.id === r.receiver && r.status === "Pending" && (
             <Button primary onClick={() => update(r, "accept")}>

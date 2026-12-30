@@ -379,7 +379,8 @@ p {
 }
 .featureStrip {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  row-gap: 16px;
   border-block: 1px solid var(--rule);
   padding: 30px 0;
 }
@@ -393,7 +394,7 @@ p {
   font-weight: 630;
   min-height: 44px;
 }
-.featureStrip button + button {
+.featureStrip button:not(:nth-child(4n + 1)) {
   border-left: 1px solid var(--rule);
 }
 .featureStrip button:hover {
@@ -1035,6 +1036,14 @@ dialog::backdrop {
   .featureStrip button {
     font-size: 12px;
   }
+}
+@media(max-width: 760px) {
+  .featureStrip { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px; }
+  .featureStrip button {gap:6px;justify-content:flex-start;padding-left:6px}
+  .steps {display:grid;grid-template-columns: auto 1fr auto}
+  .steps .dots {grid-row:1;grid-column:1/-1;justify-content:center}
+  .steps .dots button {width:clamp(26px,8vw,40px)}
+  .steps .pill {grid-column:3}
 }
 @media (prefers-reduced-motion: reduce) {
   :root {

@@ -6,7 +6,7 @@ export function useChartAssistant(p, draft, voice, write) {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(false);
-  const allowed = voice && p.groqAllowed;
+  const allowed = voice && p.aiAllowed;
   const headers = p.encounter
     ? {
         "X-Encounter": p.encounter,
@@ -14,7 +14,7 @@ export function useChartAssistant(p, draft, voice, write) {
         "X-Intake": String(p.intakeRevision || 0),
       }
     : {};
-  const chart = allowed && p.groqScope === "chart-v1";
+  const chart = allowed && p.aiScope === "chart-v1";
   function clear() {
     setResult(null);
     setError("");
@@ -36,9 +36,7 @@ export function useChartAssistant(p, draft, voice, write) {
     }
   }
   function change(enabled) {
-    return perform(() =>
-      write("groq-permission", { enabled, scope: p.groqScope }),
-    );
+    return perform(() => write("ai-permission", { enabled, scope: p.aiScope }));
   }
   function review(next = draft) {
     if (!chart) return;

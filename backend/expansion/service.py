@@ -185,6 +185,7 @@ def row(c):
             "specialty",
             "nurse",
             "receiver",
+            "receiving",
             "ward",
             "stay",
         )
@@ -404,6 +405,6 @@ def command(tx, config, u, a, d, now):
     )
     check(len(str(event)) <= 11500, "Event too large.", 422)
     publish(tx, "hospital-events-" + c["id"], event, dict(event))
-    publish(tx, "hospital-list-" + m, c, row(c))
+    publish(tx, "hospital-list-" + m, c, dict(row(c), linked=bool(c.get("patient"))))
     tx.put("hospital-" + c["id"], c)
     return dict(id=c["id"], version=c["version"], status=c["status"])

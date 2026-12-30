@@ -90,7 +90,7 @@ export function Visit({
   const assistant = useChartAssistant(p, draft, voice, write);
   const options = optionsFor({
     general,
-    groq: assistant.data,
+    ai: assistant.data,
     draft,
     catalog,
     note: voiceDraft,
@@ -249,7 +249,9 @@ export function Visit({
       const data = {
         ...draft,
         ...(p.services
-          ? { orderDetails: ordered(draft, p.services, catalog) }
+          ? {
+              orderDetails: ordered(draft, p.services, catalog, p.capabilities),
+            }
           : {}),
         ...(p.form
           ? {
@@ -408,8 +410,8 @@ export function Visit({
                   ? "Chart review unavailable"
                   : assistant.stale
                     ? "Draft changed since analysis"
-                    : options.reviewedByGroq
-                      ? "Suggestions · Groq & clinic"
+                    : options.reviewedByAI
+                      ? "Suggestions · AI & clinic"
                       : "Clinic & dictated options"}
               </small>
               <div>
@@ -485,22 +487,29 @@ export function Visit({
           )}
         </VisitPage>
         <VisitPage flow={flow} id="treatment">
-          {catalog && (
-            <PatientPlan
-              catalog={catalog}
-              draft={draft}
-              today={today}
-              reviewed={reviewed}
-              replace={(next) => {
-                set(next);
-                dirty.current = true;
-                note("Unsaved changes");
-              }}
-              save={safe(async () => {
-                await save();
-                if (!dirty.current) change("Estimate");
-              })}
-            />
+          {p.capabilities?.["care.plans"] === false && !draft.treatment ? (
+            <small>
+              New treatment templates are unavailable. Continue existing courses
+              from Progress.
+            </small>
+          ) : (
+            catalog && (
+              <PatientPlan
+                catalog={catalog}
+                draft={draft}
+                today={today}
+                reviewed={reviewed}
+                replace={(next) => {
+                  set(next);
+                  dirty.current = true;
+                  note("Unsaved changes");
+                }}
+                save={safe(async () => {
+                  await save();
+                  if (!dirty.current) change("Estimate");
+                })}
+              />
+            )
           )}
         </VisitPage>
         <VisitPage flow={flow} id="teeth">
@@ -531,27 +540,42 @@ export function Visit({
         <VisitPage flow={flow} id="investigations">
           <section className="card stack" id="investigations">
             <h2>Investigations</h2>
-            {p.services?.length > 0 && (
-              <details>
-                <summary>Facility services · {p.services.length}</summary>
-                <div className="row">
-                  {p.services.map((x) => (
-                    <Button
-                      key={x.code}
-                      icon="plus"
-                      disabled={tests.includes(x.name)}
-                      onClick={() => addTest(x.name)}
-                    >
-                      {x.name} · {x.category}
-                    </Button>
-                  ))}
-                </div>
-              </details>
+            {p.services && p.capabilities?.["diagnostics.order"] === false ? (
+              <small>
+                New diagnostic orders are paused. Existing results remain
+                available.
+              </small>
+            ) : (
+              <>
+                {" "}
+                {p.services?.length > 0 && (
+                  <details>
+                    <summary>Facility services · {p.services.length}</summary>
+                    <div className="row">
+                      {p.services.map((x) => (
+                        <Button
+                          key={x.code}
+                          icon="plus"
+                          disabled={tests.includes(x.name)}
+                          onClick={() => addTest(x.name)}
+                        >
+                          {x.name} · {x.category}
+                        </Button>
+                      ))}
+                    </div>
+                  </details>
+                )}
+                <TestPicker
+                  {...{ catalog, write }}
+                  items={tests}
+                  add={addTest}
+                />
+                <SuggestionPanel {...assist} items={tests} add={addTest} />
+              </>
             )}
-            <TestPicker {...{ catalog, write }} items={tests} add={addTest} />
-            <SuggestionPanel {...assist} items={tests} add={addTest} />
             {p.services ? (
               <OrderFields
+                capabilities={p.capabilities}
                 draft={draft}
                 update={update}
                 catalog={catalog}
@@ -666,7 +690,9 @@ export function Visit({
               <>
                 <h3>Orders on signing</h3>
                 <Details
-                  data={{ orders: ordered(draft, p.services, catalog) }}
+                  data={{
+                    orders: ordered(draft, p.services, catalog, p.capabilities),
+                  }}
                 />
               </>
             )}

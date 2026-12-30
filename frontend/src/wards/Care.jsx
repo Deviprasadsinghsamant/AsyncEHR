@@ -310,7 +310,13 @@ function Medication({ m, r, save, doctor, nurse }) {
     </section>
   );
 }
-function Tests({ r, save, doctor, me }) {
+function Tests({ r, save, doctor, me, capabilities }) {
+  const departments = ["Laboratory", "Imaging"].filter(
+    (x) =>
+      capabilities?.[
+        x === "Laboratory" ? "diagnostics.lab" : "diagnostics.imaging"
+      ] !== false,
+  );
   return (
     <div className="stack">
       {r.care.tests.map((x) => (
@@ -343,17 +349,13 @@ function Tests({ r, save, doctor, me }) {
             )}
         </div>
       ))}
-      {doctor && (
+      {doctor && departments.length > 0 && (
         <Form
           label="Order investigation"
           submit={(d) => save("investigate", d)}
         >
           <Field name="name" label="Test or scan" />
-          <Field
-            name="category"
-            label="Department"
-            options={["Laboratory", "Imaging"]}
-          />
+          <Field name="category" label="Department" options={departments} />
           <Field
             name="priority"
             label="Priority"
@@ -411,7 +413,7 @@ export default function Care({ r, home, census, save, tab, select }) {
       {tab === "Tasks" && <Tasks {...{ r, save, canEdit, me }} />}
       {tab === "Medicines" && (
         <>
-          {doctor && (
+          {doctor && home.capabilities?.["pharmacy.dispense"] !== false && (
             <details>
               <summary>+ Medication order</summary>
               <Prescribe save={save} />
@@ -425,7 +427,9 @@ export default function Care({ r, home, census, save, tab, select }) {
           {!r.meds && <small>No medication orders.</small>}
         </>
       )}
-      {tab === "Tests" && <Tests {...{ r, save, doctor, me }} />}
+      {tab === "Tests" && (
+        <Tests capabilities={home.capabilities} {...{ r, save, doctor, me }} />
+      )}
       {tab === "Discharge" && <Discharge {...{ r, home, census, save }} />}
     </div>
   );

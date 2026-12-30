@@ -1,0 +1,202 @@
+dialog.featureDialog[open] {
+  width: min(910px, calc(100vw - 24px));
+  max-width: none;
+  max-height: 93dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+  color: #173843;
+  overflow-wrap: anywhere;
+}
+.featureDialog > header,
+.fpIntro,
+.fpBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.featureDialog > header {
+  padding: 14px 22px;
+  background: #f5faf9;
+  border-bottom: 1px solid #d9e7e4;
+  margin: 0;
+}
+.featureDialog h2,
+.featureDialog h3,
+.featureDialog p {
+  margin: 0;
+}
+.featureDialog > .fpBody {
+  padding: 18px 22px 0;
+}
+.fpBody {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.fpBody * {
+  min-width: 0;
+}
+.fpBody small {
+  display: block;
+  color: #516875;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+.fpBody input:not([type="checkbox"]),
+.fpBody select,
+.fpBody textarea {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.fpGrid,
+.fpCounts,
+.fpRule,
+.fpDiff {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.fpCounts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: #eef7f5;
+  border-radius: 12px;
+  padding: 14px;
+}
+.fpCounts strong {
+  font-size: 1.25rem;
+}
+.fpSection {
+  border: 1px solid #dbe7e6;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.fpSection.fpBody {
+  padding: 16px;
+  margin-bottom: 15px;
+}
+.fpSection > h3 {
+  font-size: 0.92rem;
+  background: #f1f7f6;
+  color: #14534a;
+  padding: 11px 14px;
+}
+.fpRow,
+.fpDiff {
+  padding: 12px 14px;
+  border-top: 1px solid #e2eceb;
+  align-items: center;
+}
+.fpDiff:first-child {
+  border: 0;
+}
+.fpDiff span {
+  font-size: 0.89rem;
+}
+.fpRow {
+  display: grid;
+  grid-template-columns: 1fr 0.85fr 1.35fr;
+  gap: 14px;
+}
+.fpRow strong,
+.fpDiff strong {
+  font-size: 0.93rem;
+}
+.fpTag {
+  display: inline-flex;
+  background: #dcf5eb;
+  color: #08604c;
+  padding: 4px 9px;
+  border-radius: 99px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.fpTag.off {
+  background: #eef1f5;
+  color: #485664;
+}
+.fpRule {
+  grid-template-columns: minmax(105px, 0.8fr) minmax(0, 1.4fr);
+  gap: 8px;
+}
+.fpRule label:only-child {
+  grid-column: 1/-1;
+}
+.fpRule input {
+  font-size: 0.84rem;
+}
+.fpBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: white;
+  padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid #d6e2e1;
+}
+.featureDialog > .fpBody:has(> article) {
+  padding-bottom: 15px;
+}
+@media (max-width: 800px) {
+  .fpRow {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  .fpRule,
+  .fpRow > .check {
+    grid-column: 1/-1;
+  }
+  .fpCounts {
+    grid-template-columns: 1fr 1fr;
+  }
+  .fpRow > div:nth-child(2) {
+    text-align: right;
+  }
+}
+@media (max-width: 540px) {
+  dialog.featureDialog[open] {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+  }
+  .featureDialog > .fpBody,
+  .featureDialog > header {
+    padding: 13px 14px;
+  }
+  .fpGrid,
+  .fpDiff {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .fpBar .btn {
+    flex: 1;
+    white-space: normal;
+  }
+  .fpRow,
+  .fpDiff {
+    padding: 12px;
+  }
+  .fpIntro {
+    align-items: flex-start;
+  }
+  .fpBody .tabs {
+    overflow-x: auto;
+  }
+  .fpIntro h3 {
+    font-size: 1.02rem;
+  }
+}
+@media (max-width: 390px) {
+  .fpRule {
+    grid-template-columns: 1fr;
+  }
+}

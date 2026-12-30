@@ -20,7 +20,7 @@ export const stages = [
     title: "Live queue",
     heading: "See who needs care next.",
     detail:
-      "Reception can flag a priority visit and see who is waiting. When the doctor starts a visit, the patient’s chart opens immediately.",
+      "Reception can route patients to the right doctor. A waiting-room display shows tokens by room, and patients can check their own position on their phone.",
     screen: "Patient queue",
     rows: [
       ["A06", "Mira Patel", "In consultation"],
@@ -33,7 +33,7 @@ export const stages = [
     title: "Clinical records",
     heading: "Keep the visit in context.",
     detail:
-      "Review prior consultations, allergies and requested reports while writing a note. Check the prescription and follow-up instructions before signing.",
+      "When a patient changes doctors, the treating clinician can review prior visits across the hospital, see who signed each record and open reports before prescribing.",
     screen: "Consultation · Mira Patel",
     rows: [
       ["01", "Visit history", "Reviewed"],
@@ -65,6 +65,45 @@ export const stages = [
       ["01", "Visit summary", "Available"],
       ["02", "Prescription", "Available"],
       ["03", "Follow-up", "In 7 days"],
+    ],
+  },
+  {
+    icon: "check",
+    title: "Pending actions",
+    heading: "Give every follow-up an owner.",
+    detail:
+      "Open a personal worklist, check urgent and overdue items, then go straight to the record. A covering doctor accepts a handover before taking responsibility.",
+    screen: "Pending actions · Dr Shah",
+    rows: [
+      ["01", "Review result", "Urgent"],
+      ["02", "Referral report", "Due today"],
+      ["03", "Handover", "Awaiting reply"],
+    ],
+  },
+  {
+    icon: "pulse",
+    title: "Diagnostics",
+    heading: "Follow an order through review.",
+    detail:
+      "Nurses record vitals. Lab and imaging teams track orders, verify reports and route results to the clinician. The doctor decides what patients can see.",
+    screen: "Orders · Mira Patel",
+    rows: [
+      ["01", "Vitals", "Recorded"],
+      ["02", "Lab report", "Verified"],
+      ["03", "Next steps", "For review"],
+    ],
+  },
+  {
+    icon: "bed",
+    title: "Inpatient pilot",
+    heading: "Keep the next shift informed.",
+    detail:
+      "Participating hospitals can rehearse admissions, bed transfers, pharmacy work and discharge follow-up. Each department opens after local review.",
+    screen: "Ward census · Pilot",
+    rows: [
+      ["01", "Bed 04", "Occupied"],
+      ["02", "Shift handover", "Accepted"],
+      ["03", "Discharge", "In review"],
     ],
   },
 ];
@@ -114,7 +153,8 @@ export function Walkthrough({ initial = 0, close }) {
     <div className="walkthrough">
       <div className="stepCopy" aria-live="polite">
         <div className="overline">
-          {String(stage + 1).padStart(2, "0")} / 05 &nbsp; · &nbsp;{" "}
+          {String(stage + 1).padStart(2, "0")} /{" "}
+          {String(stages.length).padStart(2, "0")} &nbsp; · &nbsp;{" "}
           {active.title}
         </div>
         <h3>{active.heading}</h3>
@@ -143,11 +183,17 @@ export function Walkthrough({ initial = 0, close }) {
         <button
           className="pill solid"
           onClick={() =>
-            stage < 4 ? show(stage + 1) : close ? close() : show(0)
+            stage < stages.length - 1
+              ? show(stage + 1)
+              : close
+                ? close()
+                : show(0)
           }
         >
-          {stage < 4 ? "Next" : close ? "Finish" : "Restart"}{" "}
-          <Icon name={stage === 4 && close ? "check" : "arrow"} />
+          {stage < stages.length - 1 ? "Next" : close ? "Finish" : "Restart"}{" "}
+          <Icon
+            name={stage === stages.length - 1 && close ? "check" : "arrow"}
+          />
         </button>
       </div>
     </div>

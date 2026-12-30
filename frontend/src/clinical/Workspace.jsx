@@ -84,7 +84,15 @@ export function Workspace() {
     const [, kind, id] =
       location.hash.match(/^#(entry|record|draft)-([a-f0-9]{32})$/) || [];
     const route = workspaceRoute(h.staff.role === "Dentist");
-    if (route) choose(route);
+    if (
+      route &&
+      !(route === "KPIs" && h.capabilities?.["analytics.kpi"] === false) &&
+      !(
+        route === "Availability" &&
+        h.capabilities?.["patient.booking"] === false
+      )
+    )
+      choose(route);
     if (route === "Ledger") date(h.today);
     if (kind) history.replaceState(null, "", site("/care"));
     if (kind === "record") await open(id, "Timeline");
@@ -270,7 +278,8 @@ export function Workspace() {
     change,
     entry,
     catalog,
-    voice: home.voice,
+    capabilities: home.capabilities,
+    voice: home.voice && p?.capabilities?.["ai.dictation"] !== false,
     clinicLayout: home.consultationLayout || "steps",
     saveLayout: async (layout) => {
       const result = await act("consultation-layout", {
@@ -308,14 +317,15 @@ export function Workspace() {
         ]
       : [
           "Patients",
-          "KPIs",
-          "Availability",
+          home.capabilities?.["analytics.kpi"] !== false && "KPIs",
+          home.capabilities?.["patient.booking"] !== false && "Availability",
           doctor && "Inbox",
           doctor && "Catalogue",
           "Ledger",
         ];
   return (
     <ClinicShell
+      capabilities={home.capabilities}
       onChart={safe(async (id) => {
         if (
           dirty.current &&
@@ -327,6 +337,7 @@ export function Workspace() {
         history.replaceState(null, "", site("/care"));
         if (!catalog && doctor) await refreshCatalog();
       })}
+      localRead={portal ? () => open() : undefined}
       {...{ staff, clinic: home.clinic, demo, choices, change }}
       multi={home.multi}
       wards={home.wards}
@@ -378,15 +389,18 @@ export function Workspace() {
                 My queue
               </Button>
             )}
-            {portal && owner && tab === "My records" && (
-              <Button
-                primary
-                icon="calendar"
-                onClick={() => change("Appointments")}
-              >
-                Book a visit
-              </Button>
-            )}
+            {portal &&
+              owner &&
+              p?.capabilities?.["patient.booking"] !== false &&
+              tab === "My records" && (
+                <Button
+                  primary
+                  icon="calendar"
+                  onClick={() => change("Appointments")}
+                >
+                  Book a visit
+                </Button>
+              )}
             {p && !portal && (
               <Button icon="back" onClick={() => change("Patients")}>
                 All patients
@@ -431,7 +445,7 @@ export function Workspace() {
             {error}
           </div>
         )}
-        {tab === "KPIs" && (
+        {tab === "KPIs" && home.capabilities?.["analytics.kpi"] !== false && (
           <Dashboard
             key={home.reportSession}
             today={today}
@@ -610,7 +624,9 @@ export function Workspace() {
                     {portal ? "Request a change" : "Manage at desk"}
                   </Button>
                 </section>
-                {owner && <Booking {...ctx} />}
+                {owner && p.capabilities?.["patient.booking"] !== false && (
+                  <Booking {...ctx} />
+                )}
                 {!portal && <SittingBooking {...ctx} />}
               </div>
             )}

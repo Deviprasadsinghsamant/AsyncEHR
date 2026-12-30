@@ -21,6 +21,9 @@ def bind(tx, actor, cookie, data, now):
     devices = tx.get(DEVICES, {})
     # A browser belongs to only one signed-in identity at a time.
     if data.get("enabled") is True:
+        from backend.features import policy as features
+
+        features.ensure(tx.get("live", {}), "push.reminders", now)
         check(delivery.config(), "Web push is not configured.", 503)
         token = string(data.get("token"), 4096)
         require(len(token) >= 30, "Invalid registration.")
@@ -73,6 +76,10 @@ def notify(tx, target, kind, instant):
     if not delivery.config():
         return
     now = int(instant.timestamp())
+    from backend.features import policy as features
+
+    if not features.enabled(tx.get("live", {}), "push.reminders", instant):
+        return
     devices = tx.get(DEVICES, {})
     if devices:
         box = tx.get(BOX, {})
@@ -149,6 +156,12 @@ def dispatch(store, instant):
         devices = tx.get(DEVICES, {})
         if not devices:
             return []
+        from backend.features import policy as features
+
+        if not features.enabled(tx.get("live", {}), "push.reminders", instant):
+            if tx.get(BOX, {}):
+                put(BOX, {})
+            return []
         previous = tx.get(BOX, {})
         box = {k: v.copy() for k, v in previous.items() if v["deadline"] > now}
         collect(tx, instant, box, devices)
@@ -183,6 +196,10 @@ def dispatch(store, instant):
     # Check the current device and grant again after the transaction has committed.
     def verify(get, put):
         tx = Batch(get)
+        from backend.features import policy as features
+
+        if not features.enabled(tx.get("live", {}), "push.reminders", instant):
+            return []
         current = tx.get(DEVICES, {})
         scheduled = {key: job for key, job, _ in jobs if job["scheduled"]}
         if scheduled:

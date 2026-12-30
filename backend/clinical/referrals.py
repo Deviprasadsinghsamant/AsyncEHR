@@ -21,6 +21,9 @@ def save(tx, r):
 def send(tx, row, draft, now):
     if not draft.get("referral"):
         return
+    from backend.features import policy as features
+
+    features.ensure(tx.get("live", {}), "opd.referrals", now, row["facility"])
     d = draft["referral"]
     target = roster(tx, now.date(), {"role": "Reception"}).get(d["to"])
     check(
@@ -38,6 +41,7 @@ def send(tx, row, draft, now):
         d,
         id=uuid4().hex,
         source=row["id"],
+        facility=row["facility"],
         sender=row["owner"],
         receiver=target["providerId"],
         patient=row["patient"],
@@ -50,6 +54,24 @@ def send(tx, row, draft, now):
     row["referral"] = r["id"]
 
 
+def alternatives(tx, actor, r, now):
+    from backend.clinical.forms import template
+    from backend.facilities.directory import DIRECTORY_KEY
+
+    if r["sender"] != actor["id"] or r["status"] != "Pending":
+        return []
+    site = r.get("facility") or tx.get("encounter-" + r["source"], {}).get("facility")
+    lanes = roster(tx, now.date(), {"role": "Reception"})
+    return [
+        dict(value=lane["id"], label=lane["label"], provider=lane["providerId"])
+        for lane in lanes.values()
+        if lane["facility"] == site
+        and lane["state"] == "Active"
+        and lane["providerId"] not in (r["receiver"], r["sender"])
+        and template(tx.get(DIRECTORY_KEY), lane["service"])["kind"] != "unpublished"
+    ]
+
+
 def update(tx, actor, uid, data, now):
     from backend.scheduling.lanes import arrive, write_lane
 
@@ -60,7 +82,42 @@ def update(tx, actor, uid, data, now):
     live = tx.get("live")
     check(not live.get("pausedCare"), "Outpatient changes paused.")
     action = data.get("action")
-    if action == "close":
+    if action == "reassign":
+        check(actor["id"] == r["sender"], "Referring clinician required.", 403)
+        check(
+            r["status"] == "Pending" and data.get("previous") == r["receiver"],
+            "Referral changed. Refresh before reassigning.",
+        )
+        target = next(
+            (
+                x
+                for x in alternatives(tx, actor, r, now)
+                if x["value"] == data.get("to")
+                and x["provider"] == data.get("provider")
+            ),
+            None,
+        )
+        check(target, "Choose a different active clinician at this facility.")
+        previous = r["receiver"]
+        listing = tx.get("referrals-" + previous, {})
+        listing.pop(uid, None)
+        tx.put("referrals-" + previous, listing)
+        tx.put(
+            "referral-transfer-" + data["request_id"].hex,
+            dict(
+                referral=uid,
+                by=actor["id"],
+                previous=previous,
+                receiver=target["provider"],
+                at=now.isoformat(),
+                reason=string(data.get("reason"), 500),
+            ),
+        )
+        r.update(
+            to=target["value"], recipient=target["label"], receiver=target["provider"]
+        )
+        notify(tx, "staff-" + r["receiver"], "incoming", now)
+    elif action == "close":
         check(
             actor["id"] == r["sender"] and r["status"] == "Returned",
             "Sender review required.",

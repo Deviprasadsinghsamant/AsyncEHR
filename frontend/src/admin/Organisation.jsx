@@ -13,6 +13,7 @@ import { site, deskPath } from "../shared/paths";
 import { Brand, Button, Field, Form, Modal, Empty } from "../shared/UI";
 import { Avatar } from "../shared/ClinicShell";
 import "./organisation.css";
+import { Features } from "./features/Features";
 
 const states = ["trial", "active", "past_due", "grace", "restricted", "closed"];
 const title = {
@@ -28,6 +29,7 @@ const title = {
 };
 
 function Administration({ data, refresh, leave, changed }) {
+  const [features, openFeatures] = useState(false);
   const [dialog, setDialog] = useState(null),
     [role, setRole] = useState("Doctor"),
     [query, search] = useState(""),
@@ -59,6 +61,11 @@ function Administration({ data, refresh, leave, changed }) {
       workspace="Administration"
       staff={{ role: "Owner", name: "Administrator" }}
       clinic="Organisation console"
+      localRead={() => refresh({ action: "list", clinic: selected })}
+      chooseClinic={(id) => {
+        search("");
+        choose(id);
+      }}
       signOut={leave}
       password={() => open("password")}
     >
@@ -133,10 +140,20 @@ function Administration({ data, refresh, leave, changed }) {
                 <small>{clinic.id}</small>
                 <h2>{clinic.name}</h2>
               </div>
-              <Button icon="edit" onClick={() => open("update")}>
-                Subscription
-              </Button>
+              <div className="row">
+                <Button onClick={() => openFeatures(true)}>Features</Button>
+                <Button icon="edit" onClick={() => open("update")}>
+                  Subscription
+                </Button>
+              </div>
             </header>
+            {features && (
+              <Features
+                key={selected}
+                clinic={clinic}
+                close={() => openFeatures(false)}
+              />
+            )}
             <div className="orgMetrics">
               {[
                 ["Subscription", clinic.state.replace("_", " ")],
@@ -433,6 +450,38 @@ function Administration({ data, refresh, leave, changed }) {
                     {member.name} · {clinic.name}
                   </strong>
                 )}
+                {["disable", "reinvite"].includes(action) &&
+                  member?.enabled &&
+                  ["Doctor", "Dentist"].includes(member.role) &&
+                  clinic.doctorLimit != null &&
+                  team.filter(
+                    (m) => m.enabled && ["Doctor", "Dentist"].includes(m.role),
+                  ).length > clinic.doctorLimit && (
+                    <>
+                      <Field
+                        name="cover"
+                        label="Clinician covering open work"
+                        options={[
+                          {
+                            value: "",
+                            label: "Select another active clinician",
+                          },
+                          ...team
+                            .filter(
+                              (m) =>
+                                m.enabled &&
+                                m.id !== member.id &&
+                                ["Doctor", "Dentist"].includes(m.role),
+                            )
+                            .map((m) => ({ value: m.id, label: m.name })),
+                        ]}
+                      />
+                      <small>
+                        Complete all clinical handovers first. Recording the
+                        cover name does not transfer cases or grant access.
+                      </small>
+                    </>
+                  )}
                 {action === "disable" && (
                   <p>
                     This revokes active sessions and outstanding invitations.
@@ -501,7 +550,7 @@ export function Organisation() {
     try {
       const { invite, ...result } = await api("admin", payload);
       set(result);
-      return { invite };
+      return { ...result, invite };
     } catch (e) {
       if (e.status === 401) set(null);
       throw e;

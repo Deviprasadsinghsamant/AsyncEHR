@@ -7,7 +7,13 @@ import { money } from "../shared/api";
 import { medicineIndex, searchMedicines } from "./search";
 import { variant } from "./medicineFields";
 import { NewItem } from "./NewItem";
-export function Catalogue({ catalog, write, safe, refreshCatalog }) {
+export function Catalogue({
+  capabilities,
+  catalog,
+  write,
+  safe,
+  refreshCatalog,
+}) {
   const [preset, editPreset] = useState(null);
   const [kind, select] = useState("medicines"),
     [q, set] = useState("");
@@ -105,7 +111,7 @@ export function Catalogue({ catalog, write, safe, refreshCatalog }) {
           "Medicines",
           "Procedures",
           "Tests & imaging",
-          "Treatment plans",
+          capabilities?.["care.plans"] !== false && "Treatment plans",
           pending.length > 0 && "Review",
           "Rules",
         ]}

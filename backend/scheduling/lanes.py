@@ -51,6 +51,7 @@ def write_lane(tx, lane, head):
 
 def board(tx, actor, live, day, now, requested, demo):
     from backend.facilities.directory import DIRECTORY_KEY
+    from backend.features import policy as features
     from backend.wards.rollout import enabled as hospital_enabled
 
     lanes = roster(tx, day, actor)
@@ -94,6 +95,7 @@ def board(tx, actor, live, day, now, requested, demo):
     subscription = policy(live, now.date())
     return dict(
         multi=True,
+        capabilities=features.caps(live, now, lanes.get(key, {}).get("facility", "")),
         economicalQueue=bool(tx.get(DIRECTORY_KEY, {}).get("economicalQueue")),
         staff=actor,
         clinic=subscription["name"],
@@ -157,7 +159,11 @@ def arrive(tx, head, lane, cmd, actor, now):
         eligible=now.isoformat(),
         revision=0,
     )
-    if lane.get("intake"):
+    from backend.features import policy as features
+
+    if lane.get("intake") and features.enabled(
+        tx.get("live", {}), "intake.vitals", now, lane["facility"]
+    ):
         item["status"] = "Intake"
     tokens[item["token"]] = item["id"]
     tx.put("tokens-" + lane["prefix"], tokens)
@@ -187,7 +193,11 @@ def transfer(tx, actor, cmd, now, lane, head, item):
     )
     head["active"].remove(item)
     item.update(snapshot(other), eligible=now.isoformat(), visit=other["serviceName"])
-    if other.get("intake"):
+    from backend.features import policy as features
+
+    if other.get("intake") and features.enabled(
+        tx.get("live", {}), "intake.vitals", now, other["facility"]
+    ):
         item["status"] = "Intake"
     target["active"].append(item)
     write_lane(tx, other, target)
@@ -291,6 +301,11 @@ def change(tx, cmd, actor, now, lane, head):
 
 
 def execute(tx, cmd, actor, now, live):
+    if cmd.action in ("walkin", "book"):
+        from backend.features import policy as features
+
+        site = features.site_for(tx.get(DIRECTORY_KEY), cmd.assignment)
+        features.ensure(live, "opd.parallel", now, site)
     key = "event-" + str(cmd.request_id)
     signature = digest(cmd.model_dump_json())
     previous = tx.get(key)

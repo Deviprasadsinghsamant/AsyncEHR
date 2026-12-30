@@ -7,7 +7,14 @@ export const sides = [
   "Midline",
   "Not applicable",
 ];
-export function ordered(draft, services, catalog) {
+function internal(capabilities, category) {
+  return (
+    capabilities?.[
+      category === "Imaging" ? "diagnostics.imaging" : "diagnostics.lab"
+    ] !== false
+  );
+}
+export function ordered(draft, services, catalog, capabilities) {
   return (draft.tests || []).map((name) => {
     const service = services.find(
       (s) => s.name.toLowerCase() === name.toLowerCase(),
@@ -16,12 +23,13 @@ export function ordered(draft, services, catalog) {
       (s) => s.name.toLowerCase() === name.toLowerCase() && s.active,
     );
     const prior = draft.orderDetails?.find((x) => x.name === name);
+    const category =
+      service?.category ||
+      (match?.category === "Imaging" ? "Imaging" : "Laboratory");
     return {
       name,
-      category:
-        service?.category ||
-        (match?.category === "Imaging" ? "Imaging" : "Laboratory"),
-      destination: "In-house",
+      category,
+      destination: internal(capabilities, category) ? "In-house" : "External",
       priority: "Routine",
       side: "Unspecified",
       instructions: "",
@@ -30,8 +38,14 @@ export function ordered(draft, services, catalog) {
     };
   });
 }
-export function OrderFields({ draft, services, update, catalog }) {
-  const items = ordered(draft, services, catalog);
+export function OrderFields({
+  draft,
+  services,
+  update,
+  catalog,
+  capabilities,
+}) {
+  const items = ordered(draft, services, catalog, capabilities);
   return (
     <>
       {items.map((item) => {
@@ -47,7 +61,13 @@ export function OrderFields({ draft, services, update, catalog }) {
                     ...item,
                     [k]: v,
                     ...(k === "category"
-                      ? { site: "", side: "Unspecified" }
+                      ? {
+                          site: "",
+                          side: "Unspecified",
+                          ...(!internal(capabilities, v)
+                            ? { destination: "External" }
+                            : {}),
+                        }
                       : {}),
                   }
                 : x,
@@ -94,7 +114,20 @@ export function OrderFields({ draft, services, update, catalog }) {
                 field("category", "Type", ["Laboratory", "Imaging"])
               )}
               {field("priority", "Priority", ["Routine", "Urgent"])}
-              {field("destination", "Destination", ["In-house", "External"])}
+              {field(
+                "destination",
+                "Destination",
+                internal(capabilities, item.category) ||
+                  item.destination === "In-house"
+                  ? ["In-house", "External"]
+                  : ["External"],
+              )}
+              {!internal(capabilities, item.category) && (
+                <small>
+                  In-house service unavailable. Review external referral before
+                  signing.
+                </small>
+              )}
               {field("instructions", "Instructions")}
               {item.category === "Imaging" && (
                 <>

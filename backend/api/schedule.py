@@ -10,6 +10,7 @@ from backend.auth.staff import authenticate, digest
 from backend.clinical.records import Batch, check, fields
 from backend.clinical.service import audit
 from backend.facilities.directory import DIRECTORY_KEY
+from backend.features import policy as features
 from backend.infrastructure.tenants import cookie_name
 from backend.notifications.reminders import notify
 from backend.scheduling import calendar, encounters, lanes
@@ -69,6 +70,7 @@ def schedule(store, staff_cookie, demo, clock):
             subscription = policy(live, now.date())
             return dict(
                 data,
+                capabilities=features.caps(live, now),
                 active=live["active"] if chosen == now.date() else [],
                 version=live["version"],
                 staff=staff,
@@ -137,6 +139,9 @@ def schedule(store, staff_cookie, demo, clock):
                     p = tx.get(record_key(row["patient"]))
                     chart = patient_view(tx, p, actor)
                     forms.attach(tx, row, chart, actor, now)
+                    chart["capabilities"] = features.caps(live, now, row["facility"])
+                    if not chart["capabilities"]["opd.referrals"]:
+                        chart["targets"] = []
                 audit(tx, actor, "encounter-open", row["patient"], now, uid)
                 tx.flush(put)
                 return dict(
@@ -154,7 +159,8 @@ def schedule(store, staff_cookie, demo, clock):
                     roomName=row["roomName"],
                     today=str(now.date()),
                     demo=demo(),
-                    voice=dictation.enabled()
+                    voice=features.enabled(live, "ai.dictation", now, row["facility"])
+                    and dictation.enabled()
                     and (row.get("form") or {}).get("voice", False),
                     layout=live.get("consultationLayout", "steps"),
                 )
@@ -235,6 +241,8 @@ def schedule(store, staff_cookie, demo, clock):
             actor, live = authorize(tx, request, staff_cookie)
             now = clock()
             multi = live.get("outpatientV2")
+            if data.action in ("walkin", "book"):
+                features.check_intake(live, now)
             receipt = (
                 lanes.execute(tx, data, actor, now, live)
                 if multi

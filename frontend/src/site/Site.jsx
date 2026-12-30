@@ -120,8 +120,8 @@ function Hero({ tour }) {
           <em>connected.</em>
         </h1>
         <p>
-          One platform for clinics and hospitals to manage appointments,
-          clinical records, billing and patient care.
+          Connect reception, nursing, doctors and billing in one hospital
+          workspace. Follow each patient from check-in to their next visit.
         </p>
         <div className="heroActions">
           <button className="pill solid" onClick={() => tour(0)}>
@@ -183,8 +183,8 @@ const settings = [
   ],
   [
     "patients",
-    "Hospital outpatients",
-    "Coordinate reception, consultation and billing for an outpatient service. Share follow-up instructions with the patient.",
+    "Multispecialty hospitals",
+    "Run parallel queues by doctor and room. Carry the same patient history through nursing, diagnostics and specialist consultations.",
   ],
   [
     "dashboard",
@@ -206,9 +206,9 @@ function Voice() {
             <em>Review the draft.</em>
           </h2>
           <p>
-            With patient permission, clinicians can dictate a note. Groq turns
-            it into a draft and can use written history to suggest medicines,
-            lab tests and imaging for review.
+            With patient permission, clinicians can dictate a note. AI turns it
+            into a draft and can use written history to suggest medicines, lab
+            tests and imaging for review.
           </p>
           <p>
             Existing entries stay in place. The clinician chooses what to add
@@ -255,8 +255,16 @@ function Voice() {
 
 const answers = [
   [
+    "What happens when a patient sees a different doctor?",
+    "A treating doctor can open the same hospital chart to review prior consultations, prescriptions, results and discharge summaries. Separate clinic accounts keep separate charts. Restricted notes stay private.",
+  ],
+  [
+    "How does the team keep track of follow-ups?",
+    "Pending actions shows each team member the work they can act on. A doctor can offer a result handover and see whether the covering clinician accepted it. Patients see released information and requested uploads.",
+  ],
+  [
     "Which healthcare settings does AsyncEHR support?",
-    "The current release supports outpatient care, including general and dental consultations. Each clinic workspace handles one clinician’s appointment schedule at a time. Hospital teams can use it for an outpatient service. Inpatient wards, beds and theatre scheduling are outside this release.",
+    "Clinics can schedule several doctors and specialties, collect vitals, manage orders, and reconcile patient accounts. Ward admissions, bedside care, pharmacy, theatre and discharge workflows are available to approved hospital pilots. Availability depends on your facility’s configuration.",
   ],
   [
     "How do patients access their records?",
@@ -335,9 +343,15 @@ export function Site() {
                 <p>{desc}</p>
                 <button
                   className="textLink"
-                  onClick={() => start([0, 2, 3][i])}
+                  onClick={() => start([0, 2, 5][i])}
                 >
-                  {["Tour scheduling", "Tour the chart", "Tour billing"][i]}{" "}
+                  {
+                    [
+                      "Tour scheduling",
+                      "Tour the chart",
+                      "Tour pending actions",
+                    ][i]
+                  }{" "}
                   <Icon name="arrow" />
                 </button>
               </article>

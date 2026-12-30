@@ -11,6 +11,7 @@ from backend.auth.staff import authenticate, staff_key
 from backend.clinical.records import Batch
 from backend.facilities.directory import DIRECTORY_KEY, commit, page, snapshot
 from backend.facilities.models import Command, DoctorInvitation
+from backend.features import policy as features
 from backend.infrastructure.tenants import clinic, cookie_name, default_id
 from backend.scheduling.queue import check, empty_live, phone_number, today
 from backend.scheduling.roster import allocate, roster
@@ -43,7 +44,25 @@ def facilities(store, staff_cookie):
                 if tx.get(DIRECTORY_KEY)
                 else policy(tx.get("live", {}), now.date())["name"]
             )
+            previous = sum(
+                x["kind"] == "facility" and x["active"]
+                for x in tx.get(DIRECTORY_KEY, {}).get("items", {}).values()
+            )
             result = fn(tx, clinic.get() or default_id(), actor, now, name)
+            if DIRECTORY_KEY in tx.modified:
+                total = sum(
+                    x["kind"] == "facility" and x["active"]
+                    for x in tx.get(DIRECTORY_KEY)["items"].values()
+                )
+                if total > previous:
+                    limit = features.current(tx.get("live", {}), now)["limits"].get(
+                        "facilities"
+                    )
+                    check(
+                        limit is None or total <= limit,
+                        "Active facility limit reached. Contact the organisation owner.",
+                        403,
+                    )
             tx.flush(put)
             return result
 
@@ -64,6 +83,20 @@ def facilities(store, staff_cookie):
                 result.update(
                     clinic=policy(tx.get("live", {}), instant.date())["name"],
                     wards=bool(plan.get("wardPilot")),
+                    capabilities=features.caps(tx.get("live", {}), instant),
+                    featureLabels=[
+                        dict(key=r["key"], title=r["title"], setup=r["setup"])
+                        for r in features.REGISTRY.values()
+                    ]
+                    if actor.get("directoryScope")
+                    else [],
+                    siteFeatures={
+                        s["id"]: features.caps(tx.get("live", {}), instant, s["id"])
+                        for s in plan["items"].values()
+                        if s["kind"] == "facility"
+                        and s["active"]
+                        and actor.get("directoryScope") in ("*", s["id"])
+                    },
                 )
             return result
 
@@ -140,6 +173,7 @@ def facilities(store, staff_cookie):
             )
             live = tx.get("live", empty_live())
             if not plan.get("outpatientV2"):
+                features.ensure(live, "opd.parallel", now)
                 check(
                     not data.pause and not live["active"],
                     "Finish all active queue tickets before switching.",
@@ -185,6 +219,7 @@ def facilities(store, staff_cookie):
                 not tx.get(key) and mobile not in roster,
                 "Staff already exists. Use the organisation console to replace an invitation.",
             )
+            features.seats(tx.get("live", {}), roster, now)
             user = staff_account(data.name, "Doctor")
             token = stage_invitation(user)
             roster[mobile] = summary(user)

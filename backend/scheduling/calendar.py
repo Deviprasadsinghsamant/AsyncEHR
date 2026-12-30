@@ -163,6 +163,8 @@ def schedule(tx, cmd, actor, now, patient=None):
 
 
 def slots(tx, day, actor, now):
+    from backend.features import policy as features
+
     lanes = roster(tx, day, actor)
     plan = tx.get(DIRECTORY_KEY)
     record = tx.get(day_key(day), empty_day())
@@ -227,6 +229,12 @@ def slots(tx, day, actor, now):
             )
         if (
             valid
+            and features.enabled(
+                tx.get("live", {}), "patient.booking", now, lane["facility"]
+            )
+            and features.enabled(
+                tx.get("live", {}), "opd.parallel", now, lane["facility"]
+            )
             and not plan.get("pausedCare")
             and (day > now.date() or start > now.hour * 60 + now.minute)
             and available(record, lane, start, actor.get("patient"))
@@ -258,6 +266,10 @@ def publish(tx, day, data, actor, now):
             string(data.get("assignment"), 32),
             data.get("directoryRevision"),
         )
+        from backend.features import policy as features
+
+        features.ensure(tx.get("live", {}), "patient.booking", now, lane["facility"])
+        features.ensure(tx.get("live", {}), "opd.parallel", now, lane["facility"])
         start, end = (minutes(string(data.get(k), 5)) for k in ("time", "end"))
         length = lane["duration"]
         step = length + lane["setup"] + lane["cleanup"]

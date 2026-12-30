@@ -1,3 +1,4 @@
+import { takeTarget } from "../actions/target";
 import { StaffShell } from "../shared/ClinicShell";
 import { useEffect, useRef, useState } from "react";
 import { api, uuid, dateText } from "../shared/api";
@@ -346,7 +347,7 @@ function DirectoryList({ data, index, facility, select, open }) {
 
 export function DirectorySettings() {
   const [data, set] = useState(null),
-    [selected, select] = useState(""),
+    [selected, select] = useState(() => takeTarget().context || ""),
     [dialog, open] = useState(null),
     [error, fail] = useState(""),
     [busy, lock] = useState(false);
@@ -424,6 +425,32 @@ export function DirectorySettings() {
             </Button>
           </div>
         </section>
+        {data?.siteFeatures?.[facility] && (
+          <details className="card">
+            <summary>Facility features &amp; setup</summary>
+            <p>
+              Clinic access is managed by your organisation. Staff permissions
+              and clinical approvals still apply. Existing care can continue.
+            </p>
+            <div className="stack">
+              {data.featureLabels?.map((r) => (
+                <div key={r.key} className="row">
+                  <div className="grow">
+                    <strong>{r.title}</strong>
+                    {r.setup && (
+                      <small style={{ display: "block" }}>{r.setup}</small>
+                    )}
+                  </div>
+                  <span>
+                    {data.siteFeatures[facility][r.key]
+                      ? "Included"
+                      : "Unavailable"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
         {data?.revision > 0 && (
           <section className="card stack">
             <header>
@@ -444,41 +471,43 @@ export function DirectorySettings() {
             {data.allSites && (
               <TransitionReview key={data.revision} today={data.today} />
             )}
-            {data.allSites && (
-              <Button
-                disabled={busy}
-                onClick={async () => {
-                  const pause = data.outpatientV2 && !data.pausedCare;
-                  if (
-                    !confirm(
-                      pause
-                        ? "Pause all outpatient queue, draft and booking changes?"
-                        : data.outpatientV2
-                          ? "Resume outpatient changes?"
-                          : "Switch to assigned queues permanently? Existing online slots will need to be republished.",
+            {data.allSites &&
+              (data.outpatientV2 ||
+                data.capabilities?.["opd.parallel"] !== false) && (
+                <Button
+                  disabled={busy}
+                  onClick={async () => {
+                    const pause = data.outpatientV2 && !data.pausedCare;
+                    if (
+                      !confirm(
+                        pause
+                          ? "Pause all outpatient queue, draft and booking changes?"
+                          : data.outpatientV2
+                            ? "Resume outpatient changes?"
+                            : "Switch to assigned queues permanently? Existing online slots will need to be republished.",
+                      )
                     )
-                  )
-                    return;
-                  lock(true);
-                  try {
-                    await api("v2/directory/outpatient", {
-                      revision: data.revision,
-                      pause,
-                    });
-                    await refresh();
-                  } catch (e) {
-                    fail(e.message);
-                    lock(false);
-                  }
-                }}
-              >
-                {data.outpatientV2
-                  ? data.pausedCare
-                    ? "Resume changes"
-                    : "Pause changes"
-                  : "Enable parallel care"}
-              </Button>
-            )}
+                      return;
+                    lock(true);
+                    try {
+                      await api("v2/directory/outpatient", {
+                        revision: data.revision,
+                        pause,
+                      });
+                      await refresh();
+                    } catch (e) {
+                      fail(e.message);
+                      lock(false);
+                    }
+                  }}
+                >
+                  {data.outpatientV2
+                    ? data.pausedCare
+                      ? "Resume changes"
+                      : "Pause changes"
+                    : "Enable parallel care"}
+                </Button>
+              )}
           </section>
         )}
         {data?.manage && data.outpatientV2 && facility && (

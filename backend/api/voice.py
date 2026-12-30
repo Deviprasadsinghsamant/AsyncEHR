@@ -6,6 +6,8 @@ from backend.clinical import chart_review, dictation, forms
 from backend.clinical.records import Batch, check, record_key, ref
 from backend.clinical.service import audit
 from backend.facilities.directory import DIRECTORY_KEY
+from backend.features import policy as features
+from backend.features.management import usage_key
 from backend.infrastructure.tenants import cookie_name
 from backend.scheduling import encounters
 from backend.scheduling.queue import today
@@ -44,6 +46,12 @@ def voice(store, cookie):
             tx.encounter = row
         else:
             check(staff["role"] == "Dentist" and not uid, "Dentist required.", 403)
+        features.ensure(
+            tx.get("live", {}),
+            "ai.dictation",
+            today(),
+            getattr(tx, "encounter", {}).get("facility", ""),
+        )
         p = tx.get(record_key(pid))
         check(p, "Chart unavailable.", 404)
         if uid:
@@ -52,7 +60,7 @@ def voice(store, cookie):
                 "Shared history changed. Reconcile before using voice.",
             )
             p = dict(p, draft=row.get("draft"))
-        check(dictation.permitted(p), "Record patient permission for Groq first.", 403)
+        check(dictation.permitted(p), "Record patient permission for AI processing first.", 403)
         check(dictation.enabled(), "Voice processing is disabled.", 503)
         if review:
             check(dictation.chart_enabled(), "History processing is disabled.", 403)
@@ -80,12 +88,32 @@ def voice(store, cookie):
                     403,
                 )
                 case = chart_review.context(tx, p, data, instant)
+            from uuid import UUID, uuid4
+
+            try:
+                rid = UUID(request.headers.get("x-request-id") or str(uuid4())).hex
+            except ValueError:
+                raise HTTPException(422, "Invalid request identifier.")
+            marker = "feature-ai-request-" + rid
+            check(not tx.get(marker), "This request has already been submitted.")
+            month = usage_key(instant)
+            total = tx.get(month, {"count": 0})
+            cap = features.current(tx.get("live", {}), instant)["limits"].get(
+                "aiMonthly"
+            )
+            check(
+                cap is None or total["count"] < cap,
+                "Monthly assistant allowance reached.",
+                429,
+            )
+            tx.put(marker, dict(month=month, at=instant.isoformat()))
+            tx.put(month, dict(count=total["count"] + 1))
             usage["count"] += 1
             tx.put(key, usage)
             audit(
                 tx,
                 staff,
-                "groq-chart-review" if review else "groq-dictation",
+                "ai-chart-review" if review else "ai-dictation",
                 pid,
                 instant,
             )
@@ -93,7 +121,7 @@ def voice(store, cookie):
             return (
                 case,
                 staff["id"],
-                p["groqPermission"]["at"],
+                dictation.permission(p)["at"],
                 {"name": p["name"], "dob": p.get("dob")},
                 getattr(tx, "encounter", {}).get("form", {}),
                 p["version"],
@@ -115,7 +143,7 @@ def voice(store, cookie):
             _, staff, p = access(get, request, pid, review)
             check(
                 owner == staff["id"]
-                and granted == p["groqPermission"]["at"]
+                and granted == dictation.permission(p)["at"]
                 and version == p["version"],
                 "Permission changed. Try again.",
                 403,

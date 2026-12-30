@@ -102,15 +102,15 @@ export function VoiceNote({ mode, demo, p, assistant, onDraft, close }) {
       {!assistant.allowed ? (
         <div className="stack">
           <p>
-            Confirm this patient has authorised Groq to process audio,
+            Confirm this patient has authorised external AI processing of audio,
             transcripts and typed notes.
-            {p.groqScope === "chart-v1" &&
+            {p.aiScope === "chart-v1" &&
               " Suggestions also use this consultation and previous clinical records."}
           </p>
           <small>
-            Confirm the clinic permits this external processing. Audio goes
-            directly to Groq via the clinic server. Leave out names and
-            identifying details. Permission applies to this patient until
+            Confirm the clinic permits this external processing. Audio goes to
+            an external AI service through the clinic server. Leave out names
+            and identifying details. Permission applies to this patient until
             withdrawn.
           </small>
           <Button
@@ -139,7 +139,7 @@ export function VoiceNote({ mode, demo, p, assistant, onDraft, close }) {
               <Recorder onFile={analyse} onError={fallback} onCancel={close} />
               <small>
                 {demo ? "Fictional notes only. " : ""}Stop or 90 seconds sends
-                audio to Groq
+                audio to the AI service
                 {assistant.chart ? " for notes and suggestions" : " for notes"}.
                 Cancel discards it.
               </small>
@@ -184,7 +184,7 @@ export function VoiceNote({ mode, demo, p, assistant, onDraft, close }) {
                 </Button>
               </div>
               <small>
-                {demo ? "Fictional notes only. " : ""}Groq processes notes
+                {demo ? "Fictional notes only. " : ""}AI processes notes
                 {assistant.chart
                   ? " and reviews the chart for suggestions."
                   : " only. Chart sharing is off."}
@@ -257,7 +257,7 @@ export function NoteReview({
         ) : (
           data && (
             <small className="notice" role="status">
-              Groq suggestions · {data.medicines.length} medicine ·{" "}
+              AI suggestions · {data.medicines.length} medicine ·{" "}
               {data.laboratory.length} lab · {data.imaging.length} imaging
             </small>
           )

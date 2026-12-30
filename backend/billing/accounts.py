@@ -57,6 +57,7 @@ def save(tx, a, patient, now):
         name=patient["name"],
         ending=patient["phone"][-4:],
         updated=a["updated"],
+        charges=len(a["charges"]),
         **totals(a),
     )
     publish(tx, "accounts-" + a["facility"], a, summary)
@@ -120,8 +121,9 @@ def save_shift(tx, s):
         "shifts-" + s["facility"],
         s,
         {
-            k: s[k]
+            k: s.get(k)
             for k in (
+                "countedBy",
                 "id",
                 "till",
                 "day",

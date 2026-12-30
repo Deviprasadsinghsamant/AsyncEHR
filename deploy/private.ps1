@@ -23,10 +23,15 @@ foreach ($file in $files) {
     throw "Unexpected source file $file"
   }
 }
+$runtimeSettings = "FIRESTORE_PROJECT=$project,CLINIC_ID=asyncbros,CLINIC_NAME=AsyncBros Sol."
+if ($env:AI_SERVICE_HOST) {
+  if ($env:AI_SERVICE_HOST -cnotmatch '^api[.][a-z][a-z0-9-]{1,50}[.][a-z]{2,12}$') { throw 'Check the AI service hostname.' }
+  $runtimeSettings += ",AI_SERVICE_HOST=$env:AI_SERVICE_HOST"
+}
 & $Gcloud run deploy asyncclinic --project=$project --region=$region --source=. --quiet --no-allow-unauthenticated --invoker-iam-check `
   --build-service-account="projects/$project/serviceAccounts/$builder" --service-account=$runtime `
   --cpu=1 --memory=512Mi --cpu-throttling --min-instances=0 --max-instances=1 --concurrency=3 --timeout=90s `
-  --update-env-vars="FIRESTORE_PROJECT=$project,CLINIC_ID=asyncbros,CLINIC_NAME=AsyncBros Sol."
+  --update-env-vars=$runtimeSettings
 if ($LASTEXITCODE) { throw 'Private deployment failed. Inspect the Cloud Build log.' }
 & $Gcloud run services describe asyncclinic --project=$project --region=$region --format='value(status.url,status.latestReadyRevisionName)'
 & $Gcloud run services get-iam-policy asyncclinic --project=$project --region=$region --format='table(bindings.role,bindings.members)'

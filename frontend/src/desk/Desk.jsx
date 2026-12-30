@@ -1,3 +1,4 @@
+import { takeTarget } from "../actions/target";
 import { useEffect, useState, useRef } from "react";
 import { site } from "../shared/paths";
 import { Intake } from "./Intake";
@@ -14,13 +15,20 @@ import { TokenSlip } from "./TokenSlip";
 import { Queue } from "./Queue";
 
 export function Desk() {
+  const [target] = useState(takeTarget);
   const [data, set] = useState(null),
     [issued, slip] = useState(""),
     [recalled, announce] = useState(""),
-    [lane, choose] = useState(""),
-    [note, openNote] = useState(""),
+    [lane, choose] = useState(target.context || ""),
+    [note, openNote] = useState(target.kind === "draft" ? target.id : ""),
     [day, select] = useState(""),
-    [tab, show] = useState(deskRoute),
+    [tab, show] = useState(() =>
+      target.kind === "appointment"
+        ? "Appointments"
+        : target.kind === "queue"
+          ? "Queue"
+          : deskRoute(),
+    ),
     [form, edit] = useState(null),
     [error, fail] = useState(""),
     [busy, lock] = useState(false);
@@ -206,6 +214,7 @@ export function Desk() {
   if (note)
     return (
       <ClinicShell
+        capabilities={data.capabilities}
         staff={staff}
         clinic={clinic}
         demo={data.demo}
@@ -237,12 +246,25 @@ export function Desk() {
     );
   return (
     <ClinicShell
+      capabilities={data.capabilities}
       staff={staff}
       clinic={clinic}
       demo={data.demo}
       multi={data.multi}
       wards={data.wards}
       desk
+      onTask={(row) => {
+        if (row.kind === "queue" || row.kind === "appointment") {
+          choose(row.lane || "");
+          switchTo(row.kind === "queue" ? "Queue" : "Appointments");
+          if (!day && lane === (row.lane || "")) load();
+          return true;
+        }
+        if (row.kind === "draft" && !row.dental) {
+          openNote(row.id);
+          return true;
+        }
+      }}
       active={tab}
       change={switchTo}
       due={due}
@@ -271,20 +293,22 @@ export function Desk() {
               </span>
             </small>
           </div>
-          {!data.paused && staff.role !== "Doctor" && (
-            <div className="row">
-              <Button icon="calendar" onClick={() => book()}>
-                Book appointment
-              </Button>
-              <Button
-                primary
-                icon="plus"
-                onClick={() => edit({ type: "walkin" })}
-              >
-                Add walk-in
-              </Button>
-            </div>
-          )}
+          {!data.paused &&
+            !(data.multi && data.capabilities?.["opd.parallel"] === false) &&
+            staff.role !== "Doctor" && (
+              <div className="row">
+                <Button icon="calendar" onClick={() => book()}>
+                  Book appointment
+                </Button>
+                <Button
+                  primary
+                  icon="plus"
+                  onClick={() => edit({ type: "walkin" })}
+                >
+                  Add walk-in
+                </Button>
+              </div>
+            )}
         </header>
         <div className="deskFilters">
           {data.multi && (

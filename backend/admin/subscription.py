@@ -55,6 +55,11 @@ def configure(store, name, state, through, grace, reference):
             revision=previous.get("revision", 0) + 1,
         )
         live.update(subscription=settings, version=live["version"] + 1)
+        hub = get("display-devices-v1")
+        if hub:
+            from backend.features.policy import display_policy
+
+            put("display-devices-v1", dict(hub, access=display_policy(live)))
         put("live", live)
         put(
             "subscription-" + uuid4().hex,

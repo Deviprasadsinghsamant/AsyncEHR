@@ -71,6 +71,17 @@ def mount(router, run, mutation, store, demo):
         def invoke(tx, user, plan, now):
             config = gate(tx, plan, user, now)
             result = service.read(tx, config, user, cmd.action, cmd.data, now)
+            if cmd.action == "list":
+                from backend.features import policy as features
+
+                result["entitled"] = features.enabled(
+                    tx.get("live", {}),
+                    "hospital." + cmd.data["module"],
+                    now,
+                    config["site"],
+                )
+                if not result["entitled"]:
+                    result["canCreate"] = False
             if cmd.action == "home":
                 result["simulation"] = demo()
             if cmd.action != "home":
@@ -93,6 +104,9 @@ def mount(router, run, mutation, store, demo):
         def recheck(tx, user, plan, now):
             config = gate(tx, plan, user, now)
             m = service.permit(config, user, cmd.action, cmd.data)
+            from backend.features.guards import hospital
+
+            hospital(tx, m, cmd.action, config["site"], now)
             if not demo():
                 service.require(config["modules"][m].get("evidence"))
                 if cmd.action == "configure":
@@ -107,3 +121,5 @@ def mount(router, run, mutation, store, demo):
             return result
 
         return run(request, invoke, cmd, recheck=recheck)
+
+    return gate

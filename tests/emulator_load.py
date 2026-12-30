@@ -113,6 +113,17 @@ def run():
 
             first = measure(("walkin", lambda: enter(case.second, 0)))
             add([first])
+            for label, user in (
+                ("desk", case.desk),
+                ("clinician", case.a),
+                ("nurse", nurse),
+            ):
+                result = measure(reader("actions_" + label, user, "v2/actions"))
+                if result[2]["writes"] > 1:
+                    raise RuntimeError(
+                        "An action snapshot should only record the access audit"
+                    )
+                add([result])
             for i in range(1, 5):
                 # Keep one patient's queue status visible during simultaneous reads.
                 batch = list(pool.map(measure, reads))

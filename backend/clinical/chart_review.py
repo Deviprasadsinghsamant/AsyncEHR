@@ -289,5 +289,5 @@ def generate(case, form=None):
         )
     except (ValueError, IndexError, TypeError, KeyError, AttributeError):
         raise HTTPException(
-            502, "Groq returned an unreadable review. Continue manually."
+            502, "AI returned an unreadable review. Continue manually."
         ) from None

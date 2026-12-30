@@ -11,7 +11,12 @@ if __package__:
 else:
     from phones import GCLOUD, PHONE, PRIVATE, PROJECT, REGION, ROOT, run
 
-NAME = "asyncclinic-groq"
+if not __package__:
+    sys.path.insert(0,str(ROOT))
+from backend.clinical.ai_config import HOST, LEGACY
+
+NAME = "asyncclinic-" + LEGACY
+PREFIX = LEGACY.upper()
 RUNTIME = "clinic-runtime@asyncclinicehr.iam.gserviceaccount.com"
 
 
@@ -27,7 +32,7 @@ def provision(from_env_file=False):
             raise SystemExit(
                 "Enter the replacement key in a trusted interactive terminal."
             )
-        value = getpass("New Groq API key (hidden): ").strip()
+        value = getpass("New AI API key (hidden): ").strip()
     if not value or len(value) < 24 or any(c.isspace() for c in value):
         raise SystemExit("Invalid key format.")
     run("services", "enable", "secretmanager.googleapis.com")
@@ -67,7 +72,7 @@ def main():
     args.add_argument(
         "--from-env-file",
         action="store_true",
-        help="Store only the project .env Groq key via stdin.",
+        help="Store only the project .env AI key via stdin.",
     )
     args.add_argument("--data-review-complete", action="store_true")
     args.add_argument(
@@ -76,12 +81,13 @@ def main():
         help="Include permissioned clinical history for clinician-reviewed options",
     )
     options = args.parse_args()
+    if not HOST: raise SystemExit("Set AI_SERVICE_HOST or configure .env.ai first.")
     if options.action == "store":
         provision(options.from_env_file)
         return
     flags = [
-        "--remove-env-vars=GROQ_APPROVED,GROQ_CHART_REVIEW",
-        "--remove-secrets=GROQ_API_KEY",
+        f"--remove-env-vars={PREFIX}_APPROVED,{PREFIX}_CHART_REVIEW,AI_APPROVED,AI_CHART_REVIEW",
+        f"--remove-secrets={PREFIX}_API_KEY,AI_API_KEY",
     ]
     if options.action == "enable":
         if (
@@ -93,9 +99,9 @@ def main():
                 "Confirm data review and select an approved secret version first."
             )
         flags = [
-            "--update-env-vars=GROQ_APPROVED=yes,GROQ_CHART_REVIEW="
+            f"--update-env-vars=AI_SERVICE_HOST={HOST},{PREFIX}_APPROVED=yes,{PREFIX}_CHART_REVIEW="
             + ("yes" if options.chart_review else "no"),
-            f"--update-secrets=GROQ_API_KEY={NAME}:{options.version}",
+            f"--update-secrets={PREFIX}_API_KEY={NAME}:{options.version}",
         ]
     run("run", "services", "update", options.service, "--region=" + REGION, *flags)
     print("Voice configuration updated on", options.service)

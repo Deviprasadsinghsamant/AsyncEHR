@@ -76,9 +76,9 @@ assert.equal(network,0);
 assert.equal(visit(painful,{note:{transcript:"Allergic to ibuprofen"}}).medicines.length,1)
 assert.equal(visit(painful,{note:{fields:{current:"warfarin"}}}).medicines.length,0)
 
-const review=visit(painful,{groq:{medicines:[{name:'Example',reason:'History'}],laboratory:[{name:'Lab'}],imaging:[{name:'Scan'}]}})
+const review=visit(painful,{ai:{medicines:[{name:'Example',reason:'History'}],laboratory:[{name:'Lab'}],imaging:[{name:'Scan'}]}})
 assert.deepEqual(review.medicines.map(m=>m.name),['Example'])
-assert.equal(review.medicines[0].source,'Groq')
+assert.equal(review.medicines[0].source,'AI')
 assert.deepEqual(review.tests.map(t=>t.kind),['Laboratory','Imaging'])
 assert.equal(network,0)
 

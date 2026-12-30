@@ -1,3 +1,5 @@
+import { HospitalHistory } from "../clinical/HospitalHistory";
+import { takeTarget } from "../actions/target";
 import { StaffShell, SidebarItems } from "../shared/ClinicShell";
 import { useEffect, useRef, useState } from "react";
 import { Button, Modal, Field, Form } from "../shared/UI";
@@ -247,14 +249,18 @@ export default function Wards() {
       set(c);
       if (detail && (showArchive || c?.queue.some((x) => x.id === detail)))
         await open("detail", { id: detail }, w);
-      if (visit && w) await open("request", { encounter: visit }, w);
+      if (visit && w && h?.capabilities?.["ward.admit"] !== false)
+        await open("request", { encounter: visit }, w);
     });
   }
   useEffect(() => {
+    const target = takeTarget();
     refresh(
-      undefined,
-      undefined,
+      target.context,
+      ["ward", "wardFollow"].includes(target.kind) ? target.id : undefined,
       location.hash.match(/^#visit-([a-f0-9]{32})$/)?.[1],
+      false,
+      target.kind === "wardFollow",
     );
     return () => {
       sequence.current++;
@@ -351,8 +357,11 @@ export default function Wards() {
             <Button onClick={() => refresh()}>Refresh beds</Button>
           </div>
         )}
-        {home?.paused && (
-          <p className="notice">New admission requests are paused.</p>
+        {(home?.paused || home?.capabilities?.["ward.admit"] === false) && (
+          <p className="notice">
+            New admission requests are paused. Continue existing care in the
+            census.
+          </p>
         )}
         {home && !census && (
           <p>No ward coverage today. Check staff assignments.</p>
@@ -371,11 +380,13 @@ export default function Wards() {
                 value={ward}
                 onChange={(e) => refresh(e.target.value)}
               />
-              {!home.paused && home.staff.role !== "Nurse" && (
-                <Button icon="plus" primary onClick={() => open("request")}>
-                  Request admission
-                </Button>
-              )}
+              {!home.paused &&
+                home.capabilities?.["ward.admit"] !== false &&
+                home.staff.role !== "Nurse" && (
+                  <Button icon="plus" primary onClick={() => open("request")}>
+                    Request admission
+                  </Button>
+                )}
             </div>
             <Board key={ward} home={home} census={census} open={open} />
           </>
@@ -414,6 +425,12 @@ export default function Wards() {
               />
             )}
             {type === "bed" && <Bed bed={item} save={save} />}
+            {type === "detail" &&
+              ["Doctor", "Dentist"].includes(home.staff.role) && (
+                <HospitalHistory
+                  context={{ source: "ward", id: item.id, ward }}
+                />
+              )}
             {type === "detail" && (
               <Stay
                 tab={tab}

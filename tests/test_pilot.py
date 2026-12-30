@@ -1,4 +1,4 @@
-"""Private test cases with no live Groq, Cloud Run or Firestore calls."""
+"""Private test cases with no live AI, Cloud Run or Firestore calls."""
 
 import json
 import os
@@ -111,11 +111,11 @@ class PilotTests(TestCase):
         self.assertEqual(c.staff.post("/api/dictation", **payload).status_code, 403)
         payload["headers"]["X-Dictation-Consent"] = "confirmed"
         with (
-            patch.dict(os.environ, GROQ_API_KEY="test-only", GROQ_APPROVED="yes"),
+            patch.dict(os.environ, AI_API_KEY="test-only", AI_APPROVED="yes"),
             patch.object(dictation, "call") as send,
         ):
             self.assertEqual(c.staff.post("/api/dictation", **payload).status_code, 403)
-            c.op("groq-permission", dict(enabled=True, scope=dictation.scope()))
+            c.op("ai-permission", dict(enabled=True, scope=dictation.scope()))
             payload["headers"].pop("X-Dictation-Consent")
             fields = {k: "" for k in dictation.FIELDS}
             draft = dict(

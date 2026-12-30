@@ -228,13 +228,19 @@ def update_public():
         requests.get(url + "/api/access", timeout=25).json().get("staff_mfa") is True,
         "Expected an existing live phone service.",
     )
+    # Keep existing secret bindings. Pass only the trusted server hostname.
+    flags = "--update-env-vars=ADMIN_LOGIN=1"
+    if os.getenv("AI_SERVICE_HOST"):
+        host=os.environ["AI_SERVICE_HOST"]
+        ensure(re.fullmatch(r"api[.][a-z][a-z0-9-]{1,50}[.][a-z]{2,12}",host),"Check the AI service hostname.")
+        flags+=",AI_SERVICE_HOST="+host
     print("Previous revision", old, flush=True)
     result = cloud(
         "services",
         "update",
         PHONE,
         "--image=" + image,
-        "--update-env-vars=ADMIN_LOGIN=1",
+        flags,
     )
     latest = result["status"]["latestReadyRevisionName"]
     try:

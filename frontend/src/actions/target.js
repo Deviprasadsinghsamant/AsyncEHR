@@ -1,0 +1,46 @@
+import { site } from "../shared/paths";
+
+// Carry only opaque references between screens. The destination reauthorises every read.
+export function goToWork(row) {
+  const { kind, id, lane, ward, module, facility, dental } = row;
+  const pages = {
+    order: "/diagnostics",
+    shift: "/billing",
+    tariff: "/billing",
+    account: "/billing",
+    ward: "/wards",
+    wardFollow: "/wards",
+    wardSetup: "/wards",
+    pharmacy: "/pharmacy",
+    hospital: "/hospital",
+    intake: "/nursing",
+    referral: "/desk",
+    queue: "/desk",
+    appointment: "/desk",
+    draft: "/desk",
+    settings: "/desk/settings",
+    inbox: "/care",
+  };
+  const token = [kind, id, lane || ward || module || facility || ""].join(".");
+  const path = site(pages[kind]);
+  const hash =
+    kind === "draft" && dental
+      ? "#draft-" + id
+      : kind === "inbox"
+        ? "#inbox"
+        : "#work-" + token;
+  const url = (kind === "draft" && dental ? site("/care") : path) + hash;
+  if (url.split("#")[0] === location.pathname) {
+    history.replaceState(null, "", url);
+    location.reload();
+  } else location.assign(url);
+}
+
+export function takeTarget() {
+  const match = location.hash.match(
+    /^#work-([a-zA-Z]+)\.([a-f0-9]{32}|setup)\.([a-z0-9-]{0,40})$/,
+  );
+  if (!match) return {};
+  history.replaceState(null, "", location.pathname);
+  return { kind: match[1], id: match[2], context: match[3] };
+}

@@ -87,31 +87,33 @@ export function PlanFields({ p, draft, update, today }) {
   return (
     <section className="card stack">
       <h2>Referral & estimate</h2>
-      <Field
-        name="recipient"
-        label="Refer to another clinician"
-        optional
-        options={[
-          { value: "", label: "No referral" },
-          ...p.targets.map((t) => ({ value: t.id, label: t.label })),
-        ]}
-        value={referral?.to || ""}
-        onChange={(e) =>
-          update(
-            "referral",
-            e.target.value
-              ? {
-                  to: e.target.value,
-                  due: today,
-                  reason: "",
-                  request: "",
-                  recipient: p.targets.find((t) => t.id === e.target.value)
-                    ?.label,
-                }
-              : null,
-          )
-        }
-      />
+      {(p.capabilities?.["opd.referrals"] !== false || referral) && (
+        <Field
+          name="recipient"
+          label="Refer to another clinician"
+          optional
+          options={[
+            { value: "", label: "No referral" },
+            ...p.targets.map((t) => ({ value: t.id, label: t.label })),
+          ]}
+          value={referral?.to || ""}
+          onChange={(e) =>
+            update(
+              "referral",
+              e.target.value
+                ? {
+                    to: e.target.value,
+                    due: today,
+                    reason: "",
+                    request: "",
+                    recipient: p.targets.find((t) => t.id === e.target.value)
+                      ?.label,
+                  }
+                : null,
+            )
+          }
+        />
+      )}
       {referral && (
         <>
           {[

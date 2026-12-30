@@ -21,11 +21,23 @@ These are proposed experiments and decision criteria. No targets below are measu
 | Weeks 9–10 | Operations lead and finance reconcile every source order to a charge, cancellation or approved waiver. Make exceptions visible before closing the day. Build a repeatable onboarding checklist with a preview of imported records, duplicate resolution and rollback rehearsal. | Two consecutive reconciled weeks, zero unexplained duplicate charges, a verified restore drill and a documented clinic setup time. |
 | Weeks 11–13 | Founders review usage, costs and willingness to pay with the partners. Trial per-facility pricing with included staff and explicit usage allowances for optional services. Publish a permissioned case study with denominators. | Expand only if both sites use the workflows on most scheduled clinic days, at least one agrees to a paid continuation and the measured cost per completed visit supports the price. |
 
-### First feature to build
+### Pending actions pilot
 
 A clinician finishing a consultation orders a lab test. Once the verified report arrives, the assigned clinician sees an outstanding review. A covering clinician can accept an audited handover. The review records whether the result was discussed, further action is due or no follow-up is needed. A notification alone never closes the task. Show a patient only the released report and the authorised next step.
 
 Use the existing order and referral identifiers as the source of truth. Update a bounded per-facility worklist transactionally with the underlying event. Resolve permissions when reading and acting, even on a retry. Load the first page on demand, display the last confirmation time, and refresh after an action. Reconcile against open source records before pilot launch. Practice handling unavailable notifications with a staffed fallback.
+
+### Implementation and handover checks
+
+The shared sidebar opens the role-specific worklist. Staff request `GET /api/v2/actions` only on opening, refreshing or paging. The patient and owner screens derive actions from their existing authorised views. Search and urgency filters run locally over loaded rows. Counts apply to the pages loaded so far. Check the timestamp after returning from another workflow.
+
+- The source order, account, shift, queue entry, referral or care task remains authoritative. Reopen or refresh after changes. Opening the task rechecks access. No separate task dismissal can close clinical work.
+- Each diagnostics or finance page contains at most 32 index entries. Fully resolved pages are skipped when marked settled and become visible if work reopens. Older unmarked pages are still accessible. Critical diagnostic alerts are included independently of order pagination. Check outstanding earlier pages before signing off a shift.
+- Pending result cover remains with the sender until acceptance. After acceptance, the covering clinician handles the review through the agreed date. A verifier can arrange contingency cover. Further action stays open until explicitly completed. Rerouting an unaccepted referral requires an active alternative in the same facility and a reason. Accepted referrals remain tied to their original encounter.
+- Medical history resolves the chart from a current care context on each read. The chart key is tenant-local. Shared history includes signed clinical timeline entries with attribution, subject to visibility restrictions. Existing author-only markers are preserved. The historical record excludes private working notes and the contents of unsigned drafts.
+- Verify with fictional data using `tests/test_actions.py` and `frontend/tests/actions.test.js`. Before a real pilot, compare all open source items against each role’s fully paged list. Rehearse expired cover, unavailable notifications, an overdue referral, an independent variance approval and a chart opened by a second clinician. Record discrepancies and assign a human escalation owner for the shift.
+
+See [feature controls](22-clinic-feature-controls.md) for the commercial rollout and downgrade behaviour.
 
 ## What to measure
 

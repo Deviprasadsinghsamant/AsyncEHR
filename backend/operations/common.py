@@ -24,6 +24,20 @@ def publish(tx, key, obj, summary):
     summary["slot"] = page.get(obj["id"], {}).get("slot", len(page))
     page[obj["id"]] = summary
     tx.put(address, page)
+    # Only record fully settled pages. Pre-upgrade pages remain discoverable.
+    if len(page) == PAGE and key.startswith(("orders-", "accounts-", "shifts-")):
+        from backend.actions.projections import finished
+
+        head = tx.get(key)
+        closed = head.setdefault("settled", {})
+        number = str(obj["page"])
+        done = all(finished(key, x) for x in page.values())
+        if done != (number in closed):
+            if done:
+                closed[number] = True
+            else:
+                del closed[number]
+            tx.put(key, head)
 
 
 def listing(tx, key, page):

@@ -1,3 +1,4 @@
+import { HospitalHistory } from "../clinical/HospitalHistory";
 import { useState } from "react";
 import { TokenSlip } from "./TokenSlip";
 import { Avatar } from "../shared/ClinicShell";
@@ -75,6 +76,11 @@ export function Queue({
         <>
           <TokenSlip ticket={x} />
           <strong>Awaiting nursing intake</strong>
+          {doctor && data.multi && (
+            <HospitalHistory
+              context={{ source: "queue", id: x.id, lane: data.lane }}
+            />
+          )}
           {doctor && <Button href="/nursing">Review vitals</Button>}
           {doctor && !visit && doIt("start", "Start & bypass intake")}
           {!x.urgent && doIt("escalate", "Mark urgent")}
@@ -90,6 +96,11 @@ export function Queue({
             doIt("start", "Resume visit")
           )}
           {data.multi && doIt("recall", "Recall token")}
+          {doctor && data.multi && (
+            <HospitalHistory
+              context={{ source: "queue", id: x.id, lane: data.lane }}
+            />
+          )}
           {doIt("return", "Return to queue")}
           {doIt("leave", "Mark left")}
           {doIt("finish", "Finish visit", true)}
@@ -100,6 +111,11 @@ export function Queue({
     return (
       <>
         {data.multi && <TokenSlip ticket={x} />}
+        {doctor && data.multi && (
+          <HospitalHistory
+            context={{ source: "queue", id: x.id, lane: data.lane }}
+          />
+        )}
         {!x.urgent && doIt("escalate", "Mark urgent")}
         {x.urgent &&
           !x.acknowledged &&
@@ -242,6 +258,11 @@ export function Queue({
             {!visit && x.status === "Waiting" && (doctor || x === next) && (
               <div className="row nextUp">
                 {x === next && <b>Next up</b>}
+                {doctor && data.multi && (
+                  <HospitalHistory
+                    context={{ source: "queue", id: x.id, lane: data.lane }}
+                  />
+                )}
                 {doctor && (
                   <Button
                     primary={x === next}

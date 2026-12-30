@@ -57,14 +57,20 @@ export function RecordHistory({ p, doctor, read, onOpen }) {
     [doc, show] = useState(null),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
+  const [author, choose] = useState("");
+  const clinicians = [
+    ...new Set(p.timeline.map((m) => m.author).filter(Boolean)),
+  ].sort();
   const rows = p.timeline.filter(
     (m) =>
+      (!author || author === m.author) &&
       (filter === "All" || filter === group(m)) &&
       [
         labels[m.kind],
         m.kind,
         m.status,
         m.author,
+        m.specialty,
         m.preview,
         dateText(m.at),
         m.at.slice(0, 10),
@@ -112,15 +118,27 @@ export function RecordHistory({ p, doctor, read, onOpen }) {
           ))}
         </div>
       )}
-      <Field
-        label="Search timeline"
-        name="query"
-        type="search"
-        placeholder="Record, clinician, complaint or date"
-        value={q}
-        optional
-        onChange={(e) => set(e.target.value)}
-      />
+      <div className="timelineSearch">
+        <Field
+          label="Search timeline"
+          name="query"
+          type="search"
+          placeholder="Record, clinician, complaint or date"
+          value={q}
+          optional
+          onChange={(e) => set(e.target.value)}
+        />
+        {clinicians.length > 1 && (
+          <Field
+            name="author"
+            label="Recorded by"
+            value={author}
+            optional
+            options={[{ label: "All clinicians", value: "" }, ...clinicians]}
+            onChange={(e) => choose(e.target.value)}
+          />
+        )}
+      </div>
       <Tabs
         choices={[
           "All",
@@ -162,9 +180,14 @@ export function RecordHistory({ p, doctor, read, onOpen }) {
                 {m.preview && <p>{m.preview}</p>}
                 <small>
                   {clock(m.at)} · {m.author}
+                  {m.specialty && " · " + m.specialty}
                   {m.released && !portal && " · Shared"}
                   {m.status !== "Issued" && " · " + m.status}
                 </small>
+                {portal &&
+                  m.released &&
+                  m.nextStep &&
+                  m.status !== "Superseded" && <p>{m.nextStep}</p>}
                 {m.balance != null && <b>Due {money(m.balance)}</b>}
               </span>
               <Icon name="next" />

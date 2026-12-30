@@ -91,7 +91,9 @@ def apply(tx, c, a, d, u, now):
             u,
             now,
         )
-        meta.update(patientOnly=True, authorOnly=u["id"])
+        meta.update(patientOnly=True, specialty=c["specialty"])
+        if c["specialty"] == "Mental health":
+            meta["authorOnly"] = u["id"]
         c.update(document=meta["id"], status="Signed")
     elif a in ("share", "withdraw"):
         identify(c, d)

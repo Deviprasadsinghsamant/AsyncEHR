@@ -101,8 +101,18 @@ def details(tx, encounter, raw, draft):
     draft["orderDetails"] = result
 
 
+def offer_active(row, now):
+    offer = row.get("handover") or {}
+    return offer.get("through", "") >= str(now.date()) and row["review"] in (
+        "Pending",
+        "Acknowledged",
+    )
+
+
 def assigned(row, actor, now, tx=None):
     if actor["role"] in CLINICIANS:
+        if offer_active(row, now) and row["handover"]["to"] == actor["id"]:
+            return True
         link = row.get("wardReview")
         if link and tx and actor["id"] in (link["owner"], link["backup"]):
             from backend.wards import directory
@@ -129,6 +139,14 @@ def save(tx, row, actor, now, action, reason=""):
         at=row["updated"],
         reason=reason,
     )
+    if action in (
+        "offer-cover",
+        "accept-cover",
+        "decline-cover",
+        "cancel-cover",
+        "cover",
+    ):
+        log["recipient"] = row.get("handover", {}).get("to", row.get("cover", ""))
     row.setdefault("events", []).append(log)
     summary = {
         k: row[k]
@@ -151,6 +169,22 @@ def save(tx, row, actor, now, action, reason=""):
             "through",
         )
     }
+    for field in (
+        "operator",
+        "operatorName",
+        "coverName",
+        "acceptedCover",
+        "allowRelease",
+        "handover",
+        "reviewDue",
+        "released",
+        "chase",
+        "contact",
+    ):
+        if field in row:
+            summary[field] = bool(row[field]) if field == "contact" else row[field]
+    if row.get("booking"):
+        summary["scheduled"] = row["booking"]["start"]
     if row.get("wardReview"):
         from backend.wards.transition import changed_result
 
@@ -170,9 +204,23 @@ def save(tx, row, actor, now, action, reason=""):
 
 
 def create(tx, encounter, patient, draft, actor, now):
+    from backend.features import policy as features
+
+    live = tx.get("live", {})
+    site = encounter["facility"]
     draft["requests"] = []
     for item in draft["orderDetails"]:
         external = item["destination"] == "External"
+        features.ensure(live, "diagnostics.order", now, site)
+        if not external:
+            features.ensure(
+                live,
+                "diagnostics.imaging"
+                if item["category"] == "Imaging"
+                else "diagnostics.lab",
+                now,
+                site,
+            )
         status = "External" if external else "Ordered"
         key = uid()
         row = dict(
@@ -184,6 +232,7 @@ def create(tx, encounter, patient, draft, actor, now):
             facility=encounter["facility"],
             requester=actor["id"],
             requestedBy=actor["name"],
+            allowRelease=features.enabled(live, "diagnostics.release", now, site),
             ordered=now.isoformat(),
             status=status,
             revision=0,
@@ -217,22 +266,40 @@ def needs_cover(row, team, now):
     )
 
 
+def handed_over(row, actor, now):
+    return (
+        row.get("acceptedCover")
+        and row.get("cover") != actor["id"]
+        and row.get("through", "") >= str(now.date())
+    )
+
+
 def available(tx, row, actor, now):
     status = row["status"]
     mine = row.get("operator") == actor["id"]
     actions = []
     if actor["role"] in CLINICIANS:
+        if offer_active(row, now) and row["handover"]["to"] == actor["id"]:
+            return ["accept-cover", "decline-cover"]
+        if handed_over(row, actor, now):
+            return []
         if status in PRE:
             actions.append("cancel")
         if status == "External":
             actions.extend(["request-file", "review-file", "link-file"])
-        if row["review"] == "Pending":
-            actions.append("acknowledge")
-        if row["review"] == "Acknowledged":
-            actions.append("follow-up")
+        if row["review"] in ("Pending", "Acknowledged"):
+            actions.append("acknowledge" if row["review"] == "Pending" else "follow-up")
+            if offer_active(row, now):
+                if row["handover"]["from"] == actor["id"]:
+                    actions.append("cancel-cover")
+            else:
+                actions.append("offer-cover")
+        elif row.get("chase"):
+            actions.append("complete-follow-up")
         if status == "Final" and row["review"] == "Action recorded":
             actions.append("withdraw" if row.get("released") else "release")
-        actions.append("cover")
+        if row["review"] not in ("Pending", "Acknowledged"):
+            actions.append("cover")
     elif actor["role"] == VERIFY:
         actions = ["cover"]
         if status == "Preliminary" and row["preliminary"]["author"] != actor["id"]:
@@ -271,7 +338,22 @@ def drill(tx, r, actor, now):
             name=p["name"], dob=p.get("dob"), age=p.get("age"), ending=p["phone"][-4:]
         ),
     )
+    from backend.features import policy as features
+
+    for action, feature in (
+        ("request-file", "patient.upload_requested"),
+        ("release", "diagnostics.release"),
+    ):
+        if action == "release" and r.get("allowRelease", True):
+            continue
+        if action in result["actions"] and not features.enabled(
+            tx.get("live", {}), feature, now, r["facility"]
+        ):
+            result["actions"].remove(action)
     result["covers"] = clinicians(tx, r["facility"], now)
+    result["selfId"] = actor["id"]
+    if not offer_active(r, now):
+        result.pop("handover", None)
     result["needsCover"] = needs_cover(r, result["covers"], now)
     if r["destination"] == "External" and actor["role"] in CLINICIANS:
         result["uploads"] = [
@@ -416,6 +498,9 @@ def verify(tx, r, p, actor, now, d):
     r.pop("acknowledged", None)
     r.pop("acknowledgedBy", None)
     r.pop("contact", None)
+    r.pop("handover", None)
+    r.pop("reviewDue", None)
+    r.pop("patientStep", None)
     r.update(status="Final", review="Pending", released=False, urgent=content["urgent"])
     alert(tx, r, now)
 
@@ -443,6 +528,10 @@ def change(tx, site, actor, now, action, d):
             "cover",
             "contact",
             "takeover",
+            "offer-cover",
+            "decline-cover",
+            "cancel-cover",
+            "complete-follow-up",
         ),
     )
     timestamp = now.isoformat()
@@ -552,7 +641,37 @@ def change(tx, site, actor, now, action, d):
             r["review"] = "Pending"
     elif action == "verify":
         verify(tx, r, p, actor, now, d)
+    elif action == "offer-cover":
+        target = ref(d.get("cover"))
+        through = as_date(d.get("through"))
+        team = clinicians(tx, site, now)
+        check(
+            target in team and target != actor["id"] and through >= now.date(),
+            "Choose another active clinician and valid expiry.",
+        )
+        r["handover"] = {
+            "to": target,
+            "name": team[target],
+            "from": actor["id"],
+            "by": actor["name"],
+            "through": str(through),
+            "at": timestamp,
+        }
+        notify(tx, "staff-" + target, "incoming", now)
+    elif action in ("accept-cover", "decline-cover", "cancel-cover"):
+        proposal = r.pop("handover")
+        if action == "accept-cover":
+            check(actor["id"] in clinicians(tx, site, now), "Coverage expired.", 403)
+            r.update(
+                acceptedCover=True,
+                cover=actor["id"],
+                coverName=actor["name"],
+                through=proposal["through"],
+                coverStart=timestamp,
+            )
+        notify(tx, "staff-" + proposal["from"], "incoming", now)
     elif action == "cover":
+        r.pop("handover", None)
         cover = ref(d.get("cover"))
         through = as_date(d.get("through"))
         available_team = clinicians(tx, site, now)
@@ -563,6 +682,7 @@ def change(tx, site, actor, now, action, d):
             "Choose another active clinician and valid expiry.",
         )
         r.update(
+            acceptedCover=False,
             cover=cover,
             coverName=available_team[cover],
             through=str(through),
@@ -576,19 +696,42 @@ def change(tx, site, actor, now, action, d):
         r.update(
             review="Acknowledged", acknowledged=timestamp, acknowledgedBy=actor["name"]
         )
+    elif action == "complete-follow-up":
+        r.pop("chase")
+        if r["versions"]:
+            find(p["timeline"], r["versions"][-1])["stepComplete"] = True
     elif action == "follow-up":
+        outcome = d.get("outcome", "Action recorded")
+        require(
+            outcome
+            in ("Discussed", "Further action", "No follow-up", "Action recorded"),
+            "Choose a review outcome.",
+        )
+        if outcome == "Further action":
+            due = as_date(d.get("followDue"))
+            require(due >= now.date(), "Choose today or a future follow-up date.")
+            r["chase"] = str(due)
+        r.pop("handover", None)
+        r["patientStep"] = string(d.get("patientStep", ""), 500, True)
         r.update(review="Action recorded", followUp=string(d.get("followUp"), 1000))
         r.setdefault("actionHistory", []).append(
             dict(
                 at=timestamp,
                 by=actor["name"],
                 action=r["followUp"],
+                outcome=outcome,
+                due=r.get("chase"),
+                patientStep=r["patientStep"],
                 version=len(r["versions"]),
             )
         )
     elif action in ("release", "withdraw"):
         meta = find(p["timeline"], r["versions"][-1])
         r["released"] = meta["released"] = action == "release"
+        if r["released"] and r.get("patientStep"):
+            meta["nextStep"] = r["patientStep"]
+        else:
+            meta.pop("nextStep", None)
         notify(tx, p["id"], "update", now)
     elif action == "request-file":
         check(
@@ -642,6 +785,7 @@ def change(tx, site, actor, now, action, d):
     if action in (
         "cancel",
         "verify",
+        "complete-follow-up",
         "release",
         "withdraw",
         "request-file",
@@ -649,5 +793,7 @@ def change(tx, site, actor, now, action, d):
     ):
         p["version"] += 1
         tx.put(record_key(p["id"]), p)
+    if r["review"] == "Pending" and not r.get("reviewDue"):
+        r["reviewDue"] = timestamp if r.get("urgent") else ""
     save(tx, r, actor, now, action, reason)
     return {"id": r["id"], "revision": r["revision"]}

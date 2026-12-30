@@ -143,3 +143,28 @@
     font-size: 1rem;
   }
 }
+
+dialog.hospitalHistory {
+  width: min(850px, 96vw);
+  max-width: 96vw;
+}
+.hospitalHistory header {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.timelineSearch {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.timelineSearch label {
+  min-width: 0;
+  flex: 1 1 190px;
+}
+.timelineSearch label:first-child {
+  flex-grow: 2;
+}
+.timelineSearch select {
+  width: 100%;
+  max-width: 100%;
+}

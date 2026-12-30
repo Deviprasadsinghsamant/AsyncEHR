@@ -49,6 +49,11 @@ def mount(router, run, mutation, store, demo):
                 audit(tx, actor, cmd.action, "", now, book["facility"])
                 if cmd.action == "pharmacy":
                     result["simulation"] = demo()
+                    from backend.features import policy as features
+
+                    result["capabilities"] = features.caps(
+                        tx.get("live", {}), now, book["facility"]
+                    )
                 return result
             result = views.query(tx, book, actor, cmd.action, cmd.data, now)
             if cmd.action == "home":
@@ -75,6 +80,9 @@ def mount(router, run, mutation, store, demo):
 
         def check_access(tx, actor, plan, now):
             book = gate(tx, plan, actor, now)
+            from backend.features.guards import admission
+
+            admission(tx, cmd.action, book["facility"], now)
             if (
                 not demo()
                 and actor["role"] in ("Doctor", "Dentist")
@@ -102,3 +110,5 @@ def mount(router, run, mutation, store, demo):
             return result
 
         return run(request, invoke, cmd, recheck=check_access)
+
+    return gate

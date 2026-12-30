@@ -1,3 +1,5 @@
+import { HospitalHistory } from "../clinical/HospitalHistory";
+import { takeTarget } from "../actions/target";
 import { StaffShell, SidebarItems } from "../shared/ClinicShell";
 import { useEffect, useRef, useState } from "react";
 import { Button, Form, Field, Modal } from "../shared/UI";
@@ -205,6 +207,12 @@ function Panel({ module, home, list, panel, close, save }) {
         ) : (
           <>
             {item && <Summary item={item} list={list} />}
+            {item?.patient &&
+              ["Doctor", "Dentist"].includes(home.staff.role) && (
+                <HospitalHistory
+                  context={{ source: "hospital", module, id: item.id }}
+                />
+              )}
             {action ? (
               <Action
                 key={action}
@@ -272,7 +280,11 @@ export default function Hospital() {
     }
   }
   useEffect(() => {
-    load();
+    const target = takeTarget();
+    load().then(() => {
+      if (target.kind === "hospital" && seq.current === 1)
+        load(target.context, -1, target.id);
+    });
     return () => {
       seq.current++;
     };
@@ -365,7 +377,11 @@ export default function Hospital() {
                 value={filter}
                 onChange={(e) => search(e.target.value)}
               />
-              {list.canCreate ? (
+              {list.entitled === false ? (
+                <small>
+                  Existing cases only · finish care in the list below
+                </small>
+              ) : list.canCreate ? (
                 <Button primary onClick={() => show({ create: true })}>
                   {openLabels[module]}
                 </Button>
