@@ -39,3 +39,9 @@ To upgrade, first close a public phone service. Test locally, run `.\deploy\priv
 ## Operational limits
 
 The login limit is 18 attempts per minute per container across all accounts. The shared API limit is 180 other requests per minute per container on the phone service. Account failures are also tracked in Firestore. Instance replacements reset in-memory limits. These limits do not provide perimeter denial-of-service protection. The single-chair pilot uses a common service identity and database. Avoid exposing this deployment to other clinics. Use device locks and sign out after each session. Authentication cookies expire after eight hours. The clinic remains responsible for access control, audit review, device security and patient support.
+
+## Public address
+
+`https://healthcare.asyncbros.in` is a Firebase Hosting site in project `asyncclinicehr`. [firebase.json](firebase.json) forwards every request to the `asyncclinic-phones` service. The `run.app` address continues to work. Apply a changed forwarding rule with `firebase deploy --only hosting --project asyncclinicehr`. Application releases still use the two scripts above and need no Hosting deployment.
+
+Hosting forwards only a cookie named `__session`. [edge.py](backend/auth/edge.py) carries the app's cookies inside it when a request comes from `CLINIC_PUBLIC_URL`, which `deploy/phones.py` sets on the phone service. Hosting ends requests after 60 seconds. Keep `index.html` out of the `hosting` folder because static files take precedence over the app.

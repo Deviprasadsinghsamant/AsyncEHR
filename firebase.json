@@ -1,0 +1,13 @@
+{
+  "hosting": {
+    "site": "asyncclinicehr",
+    "public": "hosting",
+    "ignore": ["**/*"],
+    "rewrites": [
+      {
+        "source": "**",
+        "run": { "serviceId": "asyncclinic-phones", "region": "asia-south1" }
+      }
+    ]
+  }
+}

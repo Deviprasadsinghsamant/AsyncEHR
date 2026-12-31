@@ -7,6 +7,8 @@ from threading import Lock
 
 from fastapi.responses import JSONResponse
 
+from backend.auth.edge import public_origin
+
 
 def external():
     return os.getenv("PHONE_ACCESS") == "1"
@@ -42,7 +44,11 @@ def guard(request):
         return JSONResponse({"detail": "Unavailable."}, 404)
     if request.method == "POST":
         origin = request.headers.get("origin")
-        if origin != "https://" + request.headers.get("host", ""):
+        # Firebase Hosting forwards the Cloud Run host, so name the public site explicitly.
+        if not origin or origin not in (
+            "https://" + request.headers.get("host", ""),
+            public_origin(),
+        ):
             return JSONResponse({"detail": "Use the secure clinic site."}, 403)
     if path.startswith("/api/"):
         rate = (
