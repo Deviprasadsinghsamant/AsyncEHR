@@ -50,7 +50,13 @@ class Awake(unittest.TestCase):
             self.assertEqual(set(cloud.rows), names)
             self.assertEqual(cloud.changes, before + 1)
         awake.switch(cloud, True)
-        self.assertIn("Keep-awake: ENABLED", self.report(cloud))
+        row = cloud.rows[awake.NAME]
+        row["status"] = dict(code=-1)
+        self.assertIn("first visit within five minutes", self.report(cloud))
+        row["lastAttemptTime"] = "2026-12-31T09:35:00Z"
+        self.assertIn("last visit failed", self.report(cloud))
+        row["status"] = {}
+        self.assertRegex(self.report(cloud), "Keep-awake: ENABLED\n")
 
     def test_a_fourth_job_is_refused(self):
         cloud = Scheduler("a", "b", "c")

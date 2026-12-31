@@ -22,9 +22,29 @@ window.addEventListener("expired", clearReports);
 if (channel)
   channel.onmessage = () => window.dispatchEvent(new Event("expired"));
 export const uuid = () => crypto.randomUUID();
+// Hosting stops a request after 60 seconds, so a longer wait is a lost connection.
+async function reach(url, options) {
+  try {
+    return await fetch(url, {
+      ...options,
+      signal: AbortSignal.timeout?.(75000),
+    });
+  } catch (e) {
+    throw Object.assign(
+      new Error(
+        !navigator.onLine
+          ? "You are offline. Reconnect to the internet, then try again."
+          : options.method === "GET"
+            ? "Unable to connect. Check your internet and try again."
+            : "The connection was lost. Refresh to check whether this was saved before trying again.",
+      ),
+      { cause: e, offline: true },
+    );
+  }
+}
 export async function api(path, body, extra = {}) {
   const file = body instanceof File;
-  const res = await fetch(site("/api/" + path), {
+  const res = await reach(site("/api/" + path), {
     method: body === undefined ? "GET" : "POST",
     headers: {
       ...(["dictation", "clinical-options"].includes(path)

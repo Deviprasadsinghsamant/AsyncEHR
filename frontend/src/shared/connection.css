@@ -1,0 +1,21 @@
+.connection {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  background: #fff4d6;
+  color: #4a3400;
+  border-bottom: 1px solid #e2c36b;
+}
+.connection span {
+  flex: 1 1 240px;
+}
+@media print {
+  .connection {
+    display: none;
+  }
+}

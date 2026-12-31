@@ -5,7 +5,8 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
 from backend.admin.organisation import staff_account, stage_invitation, summary
-from backend.admin.subscription import policy
+from backend.admin.subscription import notice, policy
+from backend.admin.support import manages
 from backend.auth.permissions import require_access
 from backend.auth.staff import authenticate, staff_key
 from backend.clinical.records import Batch
@@ -82,6 +83,9 @@ def facilities(store, staff_cookie):
             if not offset:
                 result.update(
                     clinic=policy(tx.get("live", {}), instant.date())["name"],
+                    planNotice=notice(tx.get("live", {}), instant.date())
+                    if manages(actor)
+                    else None,
                     wards=bool(plan.get("wardPilot")),
                     capabilities=features.caps(tx.get("live", {}), instant),
                     featureLabels=[

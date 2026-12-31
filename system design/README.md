@@ -2,6 +2,8 @@
 
 ## Current expansion plan
 
+[Support, invoices and leaving clinics](34-commercial.md) covers help requests, trial notices, printable invoices and the readable export for a clinic that leaves.
+
 [Cost, speed and capacity](33-capacity.md) records what one clinic uses, how many the service can handle and what to change first.
 
 [Security, account recovery and data retention](32-security.md) covers the access tests, owner recovery, incident steps and what the app keeps.

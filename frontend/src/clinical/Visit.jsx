@@ -486,6 +486,14 @@ export function Visit({
               )}
             {p.form?.kind === "general" &&
               noteFields(["symptomCourse", "systemsReview"])}
+            {p.form?.specialtyForm && (
+              <>
+                <strong>{p.form.specialtyForm}</strong>
+                {noteFields(
+                  p.form.order.filter((k) => !p.form.examFields.includes(k)),
+                )}
+              </>
+            )}
           </section>
         </VisitPage>
         <VisitPage flow={flow} id="assessment">
@@ -493,6 +501,12 @@ export function Visit({
             <h2>Assessment &amp; advice</h2>
             {p.form?.kind === "general" &&
               noteFields(["systemsExam", "problems"])}
+            {p.form?.specialtyForm && (
+              <>
+                <strong>{p.form.specialtyForm} examination</strong>
+                {noteFields(p.form.examFields)}
+              </>
+            )}
             {noteFields(["exam", "assessment", "plan", "advice"])}
             <Field
               label="Follow-up · optional"

@@ -9,6 +9,7 @@ import { createRoot } from "react-dom/client";
 import { api, portal } from "./shared/api";
 import { Brand, Form, Field, Button } from "./shared/UI";
 import { CareArt } from "./shared/CareArt";
+import { Connection } from "./shared/Connection";
 import { base, page, site } from "./shared/paths";
 import { Organisation, Activate } from "./admin/Organisation";
 import { Desk } from "./desk/Desk";
@@ -160,4 +161,9 @@ if (base)
   );
 if ("serviceWorker" in navigator && page !== "/admin")
   navigator.serviceWorker.register("/sw.js").catch(() => {});
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(
+  <>
+    <Connection />
+    <App />
+  </>,
+);

@@ -2,11 +2,15 @@
 
 import unittest
 from copy import copy
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from uuid import uuid4
 
 from backend.infrastructure.storage import CloudStore
 from operations import recovery
+from operations.handover import handover
 from tests import test_operations as ops
 from tests import test_outpatient as opd
 from tests import test_registration as reg
@@ -79,7 +83,14 @@ class Finance(unittest.TestCase):
         password = uuid4().hex
         # Small pages prove that a clinic is read across several requests.
         with patch.object(recovery, "PAGE", 7):
-            return reopen(saved(store, scope, password), scope, password)
+            blob = saved(store, scope, password)
+        with TemporaryDirectory() as folder:
+            counts = handover(
+                BytesIO(blob), scope, password, Path(folder) / "handover"
+            )
+        self.assertGreater(counts["visits"], 0)
+        self.assertGreater(counts["orders"], 0)
+        return reopen(blob, scope, password)
 
     def test_review(self):
         def read():

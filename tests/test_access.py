@@ -187,6 +187,24 @@ class Access(test_outpatient.Outpatient):
                 )
                 self.assertEqual((r.status_code, r.text), replies[0])
 
+    def test_sign_out_everywhere(self):
+        phone = dict(phone="9000000000")
+        lost, here = self.login(**phone), self.login(**phone)
+        others = self.b.get(BASE + "v2/support").status_code
+        path = BASE + "v2/support"
+        # An ordinary sign-out leaves the other devices alone.
+        self.assertEqual(self.a.post(BASE + "logout", json={}).status_code, 200)
+        self.assertEqual(lost.get(path).status_code, 200)
+        r = here.post(BASE + "logout", json={"everywhere": True})
+        self.assertEqual(r.status_code, 200, r.text)
+        for client in (lost, here):
+            self.assertEqual(client.get(path).status_code, 401)
+        self.assertEqual(self.b.get(path).status_code, others)
+        # Without a session it must not claim success.
+        r = lost.post(BASE + "logout", json={"everywhere": True})
+        self.assertEqual(r.status_code, 401)
+        self.assertEqual(lost.post(BASE + "logout").status_code, 200)
+
     def test_owner_recovery(self):
         owners = scope(fx.main.store, OWNERS)
         phone, email = "9000000041", "owner@example.com"

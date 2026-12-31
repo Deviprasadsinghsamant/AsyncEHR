@@ -2,9 +2,11 @@
 
 import json
 import unittest
-from io import BytesIO
+from contextlib import redirect_stdout
+from io import BytesIO, StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -100,6 +102,20 @@ class Offline(unittest.TestCase):
                 reopen(damaged, SCOPE, secret)
         with self.assertRaises(ValueError):
             reopen(whole, "test/another", secret)
+
+    def test_stops_before_a_backup_that_would_cost_money(self):
+        def clinic(count):
+            reads = SimpleNamespace(value=count)
+            query = SimpleNamespace(get=lambda: [[reads]])
+            return SimpleNamespace(docs=SimpleNamespace(count=lambda: query))
+
+        out = StringIO()
+        with redirect_stdout(out):
+            recovery.afford(recovery.size(clinic(40000)), False)
+            with self.assertRaises(SystemExit):
+                recovery.afford(recovery.size(clinic(40001)), False)
+            recovery.afford(recovery.size(clinic(90000)), True)
+        self.assertIn("40,001 records", out.getvalue())
 
     def test_unusable_clinics_are_refused(self):
         for rows in ([], [("a", {}), ("a", {})], [("a", ["not a record"])]):

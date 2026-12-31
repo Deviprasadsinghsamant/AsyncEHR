@@ -48,6 +48,7 @@ PHASES = [
     "interoperability",
     "clinical_quality",
     "business",
+    "support",
     "features",
 ]
 LEGACY = ["clinic", "records", "notifications", "pilot", "continuity", "organisation"]

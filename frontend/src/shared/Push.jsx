@@ -102,7 +102,7 @@ export function useReminderControls(staff) {
     </>
   );
 }
-export async function logout() {
+export async function logout(everywhere = false) {
   try {
     if (localStorage.getItem(pref + ".owner")) {
       await api("push", {
@@ -113,6 +113,9 @@ export async function logout() {
       localStorage.removeItem(pref + ".owner");
     }
   } catch {}
-  await api(portal ? "portal/logout" : "logout", {});
+  await api(
+    portal ? "portal/logout" : "logout",
+    everywhere === true ? { everywhere } : {},
+  );
   location.replace(site(portal ? "/portal" : "/"));
 }

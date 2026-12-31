@@ -4,7 +4,8 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from backend.admin.subscription import policy
+from backend.admin.subscription import notice, policy
+from backend.admin.support import manages
 from backend.auth.permissions import workspace
 from backend.auth.staff import authenticate, digest
 from backend.clinical.records import Batch, check, fields
@@ -80,6 +81,7 @@ def schedule(store, staff_cookie, demo, clock):
                 now=now.isoformat(),
                 clinic=subscription["name"],
                 plan=subscription["state"],
+                planNotice=notice(live, now.date()) if manages(staff) else None,
                 reminders=live.get("reminders", [])
                 if staff["role"] == "Dentist"
                 else [],

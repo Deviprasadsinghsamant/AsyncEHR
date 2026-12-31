@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { Brand, Button, Modal, Field, Form, Empty } from "./UI";
 import { useReminderControls, logout } from "./Push";
 import { Icon } from "./Icon";
+import { PlanNotice, SupportPanel } from "./Support";
 import { act, dateText, portal } from "./api";
 
 import {
@@ -53,6 +54,7 @@ export function StaffShell({ data, workspace, children, ...props }) {
     <ClinicShell
       capabilities={data?.capabilities}
       staff={data?.staff}
+      planNotice={data?.planNotice}
       clinic={data?.clinic}
       demo={data?.simulation ?? data?.demo}
       wards={
@@ -65,6 +67,37 @@ export function StaffShell({ data, workspace, children, ...props }) {
     >
       {children}
     </ClinicShell>
+  );
+}
+function SignOutEverywhere() {
+  const [error, fail] = useState("");
+  return (
+    <>
+      <Button
+        onClick={async () => {
+          if (
+            !confirm(
+              "Sign out on every device, including this one? Unsaved work on them will be lost.",
+            )
+          )
+            return;
+          fail("");
+          try {
+            await logout(true);
+          } catch (e) {
+            fail(e.message);
+          }
+        }}
+      >
+        Sign out on all devices
+      </Button>
+      <small>Use this if a phone or computer is lost.</small>
+      {error && (
+        <div className="error" role="alert">
+          {error}
+        </div>
+      )}
+    </>
   );
 }
 const personal = {
@@ -163,9 +196,16 @@ export function ClinicShell({
   chooseClinic,
   onTask,
   due = 0,
+  planNotice,
   children,
 }) {
   const [panel, setPanel] = useState("");
+  const [topic, setTopic] = useState("");
+  const canAsk = !portal && staff.role && staff.role !== "Owner";
+  const ask = (about = "") => {
+    setTopic(about);
+    setPanel("support");
+  };
   const [accessNotice, showAccessNotice] = useState("");
   useEffect(() => {
     const changed = (e) => showAccessNotice(e.detail);
@@ -446,6 +486,7 @@ export function ClinicShell({
             </Button>
           </div>
         )}
+        {canAsk && <PlanNotice plan={planNotice} open={ask} />}
         <Rail.Provider value={{ desktop, mobile, close }}>
           {children}
         </Rail.Provider>
@@ -496,6 +537,11 @@ export function ClinicShell({
               </div>
             </div>
             {reminderControls}
+            {canAsk && (
+              <Button icon="inbox" onClick={() => ask()}>
+                Help &amp; support
+              </Button>
+            )}
             {password && (
               <Button
                 onClick={() => {
@@ -509,9 +555,11 @@ export function ClinicShell({
             <Button icon="logout" onClick={signOut}>
               Sign out
             </Button>
+            {canAsk && <SignOutEverywhere />}
           </div>
         </Modal>
       )}
+      {panel === "support" && <SupportPanel close={close} topic={topic} />}
       {panel === "search" && <Search close={close} onChart={onChart} />}
     </div>
   );

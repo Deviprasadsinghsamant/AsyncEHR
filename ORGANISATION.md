@@ -19,7 +19,7 @@ The [local demo](http://127.0.0.1:8766/admin) uses mobile `9000000099` and passp
 
 ## Onboard a clinic
 
-1. **New clinic** needs a display name. The default is a 30-day trial. Choose a different subscription state or end date as needed. When restricted or closed, intake stops and existing records remain available. Subscription changes do not collect payments.
+1. **New clinic** needs a display name. The default is a 30-day trial. Choose a different subscription state or end date as needed. When restricted or closed, intake stops and existing records remain available. Subscription changes do not collect payments. The dentist and anyone who manages all facilities see a notice 14 days before a trial ends, 7 days before an active plan ends, and after intake pauses. **Continue after trial** opens a support request to you.
 2. Select a clinic and choose **Invite staff**. Enter a name, Indian mobile and role. Share the activation link and the 24-hour single-use code privately. Confirm the clinic and recipient. Share the code separately from the link.
 3. The recipient sets a personal password, enters the setup key into a time-based authenticator and confirms the current six-digit code. Wait for a fresh code to sign in.
 4. Verify credentials before assigning the Dentist role. Dentists can save their dental council registration number when signing their first prescription. **Registration** lets the administrator correct the number. Disable the account to end access.

@@ -29,7 +29,7 @@ JOB = dict(
 
 def jobs(http):
     response = http.get(
-        JOBS, params={"fields": "jobs(name,state,status(code))"}, timeout=30
+        JOBS, params={"fields": "jobs(name,state,status(code),lastAttemptTime)"}, timeout=30
     )
     # Job definitions can hold secrets, so only these fields are requested.
     if not response.ok:
@@ -57,8 +57,12 @@ def report(http):
     found = jobs(http)
     row = found.get(NAME)
     state = row["state"] if row else "OFF"
-    failed = bool(row and row.get("status", {}).get("code"))
-    print("Keep-awake:", state, "· last run failed" if failed else "")
+    # Google marks a new job as failed until its first visit.
+    if row and not row.get("lastAttemptTime"):
+        state += ", first visit within five minutes"
+    elif row and row.get("status", {}).get("code"):
+        state += ", last visit failed"
+    print("Keep-awake:", state)
     print("Scheduled jobs in this project:", len(found), "of", FREE, "free")
 
 

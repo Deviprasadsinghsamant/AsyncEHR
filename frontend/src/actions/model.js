@@ -178,6 +178,18 @@ export function ownerActions(data, today) {
         urgent: c.state === "restricted",
       });
   }
+  for (const c of data.clinics)
+    if (c.support?.waiting)
+      rows.push({
+        key: "support-" + c.id,
+        kind: "clinic",
+        title: "Answer support requests",
+        subject: c.name,
+        owner: "Administrator",
+        detail: c.support.waiting + " waiting",
+        clinic: c.id,
+        urgent: c.support.urgent,
+      });
   const site = data.clinics.find((x) => x.id === data.selected);
   if (!data.team.some((m) => m.enabled))
     rows.push({

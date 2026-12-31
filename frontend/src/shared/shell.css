@@ -68,7 +68,7 @@
   font-size: 10.5px;
   text-transform: uppercase;
   letter-spacing: 0.125em;
-  color: #78898f;
+  color: var(--muted);
   font-weight: 700;
   margin: 28px 14px 8px;
 }

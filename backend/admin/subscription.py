@@ -25,6 +25,23 @@ def policy(live, day):
     return effective
 
 
+def notice(live, day, always=False):
+    """What the clinic's managers should know about their plan, or None."""
+    plan = policy(live, day)
+    if not plan.get("through"):
+        return None
+    left = (date.fromisoformat(plan["through"]) - day).days
+    if not always and plan["state"] == "active" and left > 7:
+        return None
+    if not always and plan["state"] == "trial" and left > 14:
+        return None
+    # The last day on which new intake still works.
+    ends = date.fromisoformat(plan["through"]) + timedelta(days=plan["grace"])
+    return dict(
+        state=plan["state"], through=plan["through"], days=left, pauses=str(ends)
+    )
+
+
 def check_intake(live, day):
     check(
         policy(live, day)["state"] not in ("restricted", "closed"),

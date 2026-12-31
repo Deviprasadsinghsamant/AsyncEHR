@@ -20,6 +20,8 @@ Confirm the person's identity through a known contact before any reset. Never ac
 | Patient | A dentist verifies identity in the chart, then issues or restores portal access. A doctor can do the same under **Patient portal access** in their own visit with that patient today. The invitation lasts 15 minutes. Only a dentist can change the verified mobile number. |
 | Owner | An operator runs the command below from a trusted computer. |
 
+**Lost phone or computer.** A staff member who can still sign in elsewhere opens **My account → Sign out on all devices**. Every session for that account ends at once and its reminders stop. If they cannot sign in, an owner disables the account or issues a new invitation.
+
 ```powershell
 .\deploy\New-AdminInvite.ps1 -Phone <mobile> -Email <email> -Recover
 .\Get-AdminSetup.ps1

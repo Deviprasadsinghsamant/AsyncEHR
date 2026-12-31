@@ -84,6 +84,7 @@ def dashboard(tx, code):
             dict(
                 details,
                 doctorLimit=limits.get("doctors"),
+                support=live.get("support"),
                 id=item,
                 path="" if item == default_id() else "/c/" + item,
             )
@@ -400,6 +401,10 @@ def routes(root, store, admin_enabled, cloud):
                 from backend.admin.operations import control as operations
 
                 result = operations(tx, actor, data, today())
+            elif str(data.get("action", "")).startswith("support-"):
+                from backend.admin.support import control as assist
+
+                result = assist(tx, actor, data, today())
             elif str(data.get("action", "")).startswith("partners-"):
                 from backend.interop.partners import manage as manage_partners
 

@@ -263,6 +263,7 @@ export function Desk() {
       demo={data.demo}
       multi={data.multi}
       wards={data.wards}
+      planNotice={data.planNotice}
       desk
       onTask={(row) => {
         if (row.kind === "queue" || row.kind === "appointment") {

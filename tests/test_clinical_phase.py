@@ -97,6 +97,108 @@ class ClinicalPhase(unittest.TestCase):
         self.get(self.nurse, path, 403)
         self.get(self.nurse, "encounters/" + uid, 403)
 
+    def test_specialty_headings(self):
+        from backend.clinical import forms
+        from backend.facilities.bootstrap import stable
+
+        staff = self.b.cookies["clinic-" + opd.CODE].partition(".")[0]
+        chosen = {}
+
+        def convert(get, put):
+            plan = get(DIRECTORY_KEY)
+            chosen["service"] = plan["items"][self.second]["service"]
+            item = plan["items"][chosen["service"]]
+            chosen["facility"] = item["facility"]
+            item["specialty"] = stable(opd.CODE, "specialty/Dermatology")
+            put(DIRECTORY_KEY, plan)
+            put(staff, dict(get(staff), directoryScope="*"))
+
+        self.store.run(convert)
+        url = "clinical-config?facility=" + chosen["facility"]
+        config = self.get(self.b, url)
+        self.assertEqual(config["services"][chosen["service"]]["kind"], "unpublished")
+        offered = config["detailed"][chosen["service"]]
+        self.assertEqual(offered["name"], "Dermatology")
+
+        def publish(status=200, client=None, **data):
+            args = dict(service=chosen["service"], voice=False, testsFirst=False)
+            self.post(
+                client or self.b,
+                "v2/clinical-config",
+                status,
+                action="publish",
+                request_id=str(uuid4()),
+                data={"revision": 1, "enabled": True, **args, **data},
+            )
+
+        publish(422, enabled=False, detailed=True)
+        publish(422, detailed="yes")
+        publish(403, client=self.a, detailed=True)
+        publish(detailed=True)
+        form = self.get(self.b, url)["services"][chosen["service"]]
+        shown = [form["fields"][k] for k in form["order"]]
+        self.assertEqual(shown, offered["headings"])
+        self.assertEqual(set(form["order"]), set(form["fields"]))
+        self.assertLess(set(form["examFields"]), set(form["order"]))
+
+        def move(client, action, version, **extra):
+            return self.post(
+                client,
+                "command",
+                request_id=str(uuid4()),
+                day=self.day,
+                action=action,
+                assignment=self.second,
+                directoryRevision=2,
+                version=version,
+                **extra,
+            )
+
+        t = move(self.desk, "walkin", 0, name="Example Skin", phone="9000000106")
+        move(self.b, "start", 1, id=t["record"])
+        path = "encounters/" + t["record"]
+        version = self.get(self.b, path)["chart"]["version"]
+
+        def act(action, status=200, **data):
+            return self.post(
+                self.b,
+                "v2/" + path + "/actions",
+                status,
+                patient=t["patient"],
+                version=version,
+                action=action,
+                request_id=str(uuid4()),
+                data=data,
+            )
+
+        note = dict(
+            complaint="Example", previousDraft="", templateRevision=form["revision"]
+        )
+        act("save", 422, specialtyFields={"rightEye": "Other specialty"}, **note)
+        act("save", 422, specialtyFields={"lesions": "x" * 1201}, **note)
+        saved = act("save", specialtyFields={"lesions": "Fictional finding"}, **note)
+        act("sign", previousDraft=saved["draft"], draft=saved["draft"], reviewed=True)
+        signed = []
+
+        def read(get, put):
+            for meta in get("patient-" + t["patient"])["timeline"]:
+                signed.append((meta["kind"], get("document-" + meta["id"])["content"]))
+
+        self.store.run(read)
+        visit = next(c for kind, c in signed if kind == "Visit")
+        self.assertEqual(visit["specialtyFields"]["lesions"], "Fictional finding")
+        self.assertEqual(visit["signedForm"]["specialtyForm"], "Dermatology")
+        # Internal headings never reach the document a patient can receive.
+        for kind, content in signed:
+            if kind != "Visit":
+                self.assertNotIn("Fictional finding", str(content))
+
+        # Every pack has unique keys that cannot overwrite a standard field.
+        for notes, exam in forms.DETAILED.values():
+            keys = [*notes, *exam]
+            self.assertEqual(len(keys), len(set(keys)))
+            self.assertFalse(set(keys) & (forms.COMMON | set(forms.GENERAL)))
+
     def test_revision_and_reconciliation(self):
         from backend.clinical.records import record_key
 

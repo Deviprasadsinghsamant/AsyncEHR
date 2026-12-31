@@ -89,3 +89,8 @@
     flex: 1;
   }
 }
+.orgList .orgWaiting {
+  color: var(--brand);
+  font-weight: 700;
+  text-transform: none;
+}

@@ -207,7 +207,7 @@
   position: absolute;
   left: 11px;
   width: 16px;
-  color: #7b8992;
+  color: var(--muted);
 }
 .queueSearch input {
   padding: 6px 8px 6px 34px;

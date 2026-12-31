@@ -2,7 +2,8 @@
 
 from datetime import date
 
-from backend.admin.subscription import check_intake, policy
+from backend.admin.subscription import check_intake, notice, policy
+from backend.admin.support import manages
 from backend.auth.staff import digest
 from backend.clinical.records import intake_chart, sync_booking
 from backend.facilities.directory import DIRECTORY_KEY
@@ -100,6 +101,7 @@ def board(tx, actor, live, day, now, requested, demo):
         staff=actor,
         clinic=subscription["name"],
         plan=subscription["state"],
+        planNotice=notice(live, now.date()) if manages(actor) else None,
         demo=demo,
         wards=hospital_enabled(demo)
         and bool(tx.get(DIRECTORY_KEY, {}).get("wardPilot")),

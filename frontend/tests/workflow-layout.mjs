@@ -13,21 +13,23 @@ const chrome =
     ? "C:/Program Files/Google/Chrome/Application/chrome.exe"
     : "google-chrome");
 const root = fileURLToPath(new URL("../", import.meta.url));
-const fixture = process.argv.includes("--operations")
-  ? "operations-layout.jsx"
-  : process.argv.includes("--quality")
-    ? "quality-layout.jsx"
-    : process.argv.includes("--interop")
-      ? "interop-layout.jsx"
-      : process.argv.includes("--pilot")
-        ? "pilot-layout.jsx"
-        : process.argv.includes("--reconciliation")
-          ? "reconciliation-layout.jsx"
-          : process.argv.includes("--summary")
-            ? "summary-layout.jsx"
-            : process.argv.includes("--registration")
-              ? "registration-layout.jsx"
-              : null;
+const fixture = process.argv.includes("--business")
+  ? "business-layout.jsx"
+  : process.argv.includes("--operations")
+    ? "operations-layout.jsx"
+    : process.argv.includes("--quality")
+      ? "quality-layout.jsx"
+      : process.argv.includes("--interop")
+        ? "interop-layout.jsx"
+        : process.argv.includes("--pilot")
+          ? "pilot-layout.jsx"
+          : process.argv.includes("--reconciliation")
+            ? "reconciliation-layout.jsx"
+            : process.argv.includes("--summary")
+              ? "summary-layout.jsx"
+              : process.argv.includes("--registration")
+                ? "registration-layout.jsx"
+                : null;
 const folder = mkdtempSync(join(tmpdir(), "ehr-layout-"));
 try {
   const script = join(folder, "workflow.js");

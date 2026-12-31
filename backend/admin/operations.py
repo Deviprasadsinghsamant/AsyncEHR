@@ -4,6 +4,7 @@ import re
 from copy import deepcopy
 from uuid import uuid4
 
+from backend.admin import invoices
 from backend.auth.staff import digest
 from backend.clinical.records import as_date, integer, ref, require, string
 from backend.facilities.directory import fingerprint
@@ -63,6 +64,7 @@ def control(tx, actor, payload, now):
     )
     ledger = key(OWNERS, "subscription-period-" + code + "-" + period)
     bill = tx.get(ledger)
+    profile = tx.get(invoices.PROFILE)
     if action == "ops-read":
         return {
             **state,
@@ -71,6 +73,8 @@ def control(tx, actor, payload, now):
             "steps": STEPS,
             "categories": CATEGORIES,
             "severities": SEVERITIES,
+            "profile": profile,
+            "states": invoices.STATES,
         }
     token = ref(payload.get("request_id"))
     receipt = key(OWNERS, "business-event-" + token)
@@ -85,7 +89,8 @@ def control(tx, actor, payload, now):
     )
     data = payload.get("data")
     require(isinstance(data, dict), "Select an operation.")
-    evidence = reference(data.get("reference"))
+    details = action in ("ops-profile", "ops-customer")
+    evidence = action if details else reference(data.get("reference"))
     event = {
         "by": actor["id"],
         "at": now.isoformat(),
@@ -136,21 +141,41 @@ def control(tx, actor, payload, now):
                 {**item, "resolution": evidence, "closedAt": now.isoformat()},
                 *state["closed"][:19],
             ]
+    elif action == "ops-customer":
+        state["customer"] = invoices.party(data)
+    elif action == "ops-profile":
+        check(
+            (profile or {}).get("revision", 0) == data.get("profileRevision"),
+            "Business details changed. Refresh before saving.",
+        )
+        tx.put(
+            invoices.PROFILE,
+            dict(invoices.seller(data), revision=data["profileRevision"] + 1),
+        )
     elif action == "ops-issue":
         check(
             not bill or bill["status"] == "Void", "This month already has an invoice."
         )
         due = as_date(data.get("due"))
         require(str(due) >= str(now.date()), "Choose a current or future due date.")
-        amount = integer(data.get("amount"), 100000000)
+        price = integer(data.get("amount"), 100000000)
+        customer = state.get("customer")
+        total, tax = invoices.charges(price, profile, customer)
+        # The payment form has the same limit, so a larger total could never be paid.
+        integer(total, 100000000)
         target = uuid4().hex
         bill = {
             **event,
             "id": target,
             "status": "Outstanding",
-            "amount": amount,
+            "amount": total,
+            "tax": tax,
+            "date": str(now.date()),
             "due": str(due),
-            "number": "AE-" + period.replace("-", "") + "-" + target[:10].upper(),
+            "number": invoices.serial(tx, now.date()),
+            # A copy, so later changes never alter an invoice already sent.
+            "seller": profile,
+            "buyer": customer,
         }
         tx.put(ledger, bill)
     elif action in ("ops-payment", "ops-void", "ops-reverse"):

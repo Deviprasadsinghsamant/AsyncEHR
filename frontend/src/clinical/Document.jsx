@@ -88,7 +88,13 @@ export function Details({ data, labels = data.signedForm?.fields }) {
                 ))
               ) : typeof v === "object" ? (
                 <Details
-                  data={v}
+                  data={
+                    key === "specialtyFields" && data.signedForm?.order
+                      ? Object.fromEntries(
+                          data.signedForm.order.map((k) => [k, v[k]]),
+                        )
+                      : v
+                  }
                   labels={key === "specialtyFields" ? labels : undefined}
                 />
               ) : prices.includes(key) && typeof v === "number" ? (

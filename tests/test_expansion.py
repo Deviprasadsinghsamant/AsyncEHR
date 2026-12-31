@@ -3,6 +3,9 @@
 import json
 import unittest
 from datetime import timedelta
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -397,6 +400,7 @@ class Expansion(unittest.TestCase):
         from copy import copy
 
         from backend.infrastructure.storage import CloudStore
+        from operations.handover import handover
         from tests.test_offline import reopen, saved
 
         store = copy(self.store.root)
@@ -404,6 +408,11 @@ class Expansion(unittest.TestCase):
             store.docs = store.ref((opd.CODE, "live")).parent
         password = uuid4().hex
         scope = "test/" + opd.CODE
-        recovered = reopen(saved(store, scope, password), scope, password)
+        blob = saved(store, scope, password)
+        recovered = reopen(blob, scope, password)
         self.assertEqual(recovered["occupied_beds"], 1)
         self.assertEqual(recovered["ledger_entries"], 3)
+        with TemporaryDirectory() as folder:
+            root = Path(folder) / "handover"
+            counts = handover(BytesIO(blob), scope, password, root)
+            self.assertEqual(counts["patients"], recovered["controls"]["charts"])

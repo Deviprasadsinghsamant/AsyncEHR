@@ -29,6 +29,8 @@ FIRST = b"AsyncClinic-v1\0"
 HEADER = b"AsyncClinic-v2\0"
 SALT = 16
 SIZE = struct.Struct(">I")
+# Google gives the whole project 50,000 free reads a day. Leave some for the clinics.
+FREE_READS = 40000
 PLACE = struct.Struct(">Q?")
 LIVE = "asyncclinicehr/asyncbros"
 
@@ -98,6 +100,21 @@ def records(store, tenant=""):
             break
     if store.docs.count().get(read_time=moment)[0][0].value != seen:
         raise ValueError("Incomplete snapshot.")
+
+
+def afford(total, allow):
+    """Stop before a backup that would go past the free daily reads."""
+    print(f"This backup reads {total:,} records.")
+    if total > FREE_READS and not allow:
+        raise SystemExit(
+            f"Stopped before reading. Up to {FREE_READS:,} reads a day are kept free for "
+            "backups. Save one clinic a day with operations.recovery, or add "
+            "--allow-charges to pay for the extra reads."
+        )
+
+
+def size(store):
+    return store.docs.count().get()[0][0].value
 
 
 def cipher(password, salt):
@@ -345,6 +362,11 @@ def main():
     parser.add_argument(
         "--clinic", help="Exact org-… clinic ID. Defaults to the original clinic."
     )
+    parser.add_argument(
+        "--allow-charges",
+        action="store_true",
+        help="Read past the free daily allowance.",
+    )
     args = parser.parse_args()
     if args.clinic and not CODE.fullmatch(args.clinic):
         raise ValueError("Invalid clinic identifier.")
@@ -369,6 +391,8 @@ def main():
             if args.live
             else LocalStore("data/demo.sqlite3")
         )
+        if args.live:
+            afford(size(store), args.allow_charges)
         with path.open("xb") as f:
             try:
                 archive(store, scope, password, f)

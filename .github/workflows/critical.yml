@@ -40,6 +40,7 @@ jobs:
       - run: node frontend/tests/workflow-layout.mjs --pilot
       - run: node frontend/tests/workflow-layout.mjs --interop
       - run: node frontend/tests/workflow-layout.mjs --quality
+      - run: node frontend/tests/workflow-layout.mjs --business
       - run: node frontend/tests/workflow-layout.mjs --operations
       - run: npx --yes firebase-tools@15 setup:emulators:firestore
       - run: python -m tests.emulator_tests

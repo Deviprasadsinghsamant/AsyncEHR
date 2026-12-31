@@ -24,6 +24,7 @@ from backend.api.outpatient import outpatient
 from backend.api.registration import registration
 from backend.api.schedule import schedule
 from backend.api.sessions import sessions
+from backend.api.support import support
 from backend.api.voice import voice
 from backend.auth.edge import SessionEnvelope
 from backend.auth.guard import external, guard
@@ -283,6 +284,7 @@ app.include_router(
 
 
 app.include_router(voice(get_store, SESSION_COOKIE))
+app.include_router(support(get_store, SESSION_COOKIE))
 app.include_router(sessions(get_store, SESSION_COOKIE, PORTAL_COOKIE, CLOUD))
 app.include_router(registration(get_store, SESSION_COOKIE))
 app.include_router(schedule(get_store, SESSION_COOKIE, lambda: DEMO, lambda: today()))

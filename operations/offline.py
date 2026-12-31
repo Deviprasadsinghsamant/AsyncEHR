@@ -12,7 +12,15 @@ from uuid import uuid4
 from cryptography.fernet import InvalidToken
 
 from backend.infrastructure.tenants import CODE, DIRECTORY, OWNERS
-from operations.recovery import LIVE, CloudStore, archive, cipher, drill
+from operations.recovery import (
+    LIVE,
+    CloudStore,
+    afford,
+    archive,
+    cipher,
+    drill,
+    size,
+)
 
 PROJECT, PRIMARY = LIVE.split("/")
 MANIFEST = "verified.acmanifest"
@@ -69,7 +77,7 @@ def verify(folder, password, encrypted=None):
     return {"verified": True, "namespaces": len(files), "documents": count}
 
 
-def snapshot(root, password):
+def snapshot(root, password, allow=False):
     if os.getenv("FIRESTORE_EMULATOR_HOST"):
         raise ValueError("Unset emulator first")
     store = CloudStore(PROJECT, PRIMARY)
@@ -80,6 +88,8 @@ def snapshot(root, password):
         )
 
     codes = directory()
+    names = [OWNERS, *codes, PRIMARY]
+    afford(sum(size(CloudStore(PROJECT, name)) for name in names), allow)
 
     def export(name, handle):
         if name == PRIMARY and directory() != codes:
@@ -89,7 +99,7 @@ def snapshot(root, password):
     folder = root / (
         "clinic-" + datetime.now(UTC).strftime("%Y%m%d-%H%M%S") + "-" + uuid4().hex[:8]
     )
-    result = save_set(folder, [OWNERS, *codes, PRIMARY], export, password)
+    result = save_set(folder, names, export, password)
     if directory() != codes:
         (folder / MANIFEST).rename(folder / "incomplete.acmanifest")
         raise ValueError("Clinic directory changed")
@@ -100,6 +110,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["snapshot", "verify"])
     parser.add_argument("folder", type=Path)
+    parser.add_argument(
+        "--allow-charges",
+        action="store_true",
+        help="Read past the free daily allowance.",
+    )
     args = parser.parse_args()
     root = args.folder.resolve(strict=True)
     if not root.is_dir() or root.is_relative_to(Path(__file__).resolve().parents[1]):
@@ -110,7 +125,7 @@ def main():
     if args.action == "snapshot":
         if getpass("Repeat passphrase: ") != password:
             raise ValueError("Mismatch")
-        result = snapshot(root, password)
+        result = snapshot(root, password, args.allow_charges)
     else:
         result = verify(root, password)
     print(json.dumps(result))

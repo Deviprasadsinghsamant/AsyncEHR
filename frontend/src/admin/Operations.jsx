@@ -1,6 +1,8 @@
 import { useState, useRef } from "react";
 import { api, uuid, money } from "../shared/api";
 import { Button, Form, Field } from "../shared/UI";
+import { ClinicRequests } from "./Support";
+import { InvoiceDialog } from "./Invoice";
 import "./operations.css";
 
 function Evidence({ label = "Evidence reference" }) {
@@ -62,10 +64,10 @@ function Tickets({ state, save }) {
   );
   return (
     <section className="card stack">
-      <h2>Support & incidents</h2>
+      <h2>Internal incident register</h2>
       <small>
-        For urgent incidents, contact the responsible lead directly. This
-        register does not send alerts.
+        Clinics cannot see these entries. For urgent incidents, contact the
+        responsible lead directly. This register does not send alerts.
       </small>
       {open.map((item) => (
         <details className="opsCheck" key={item.id + item.owner}>
@@ -115,15 +117,127 @@ function Tickets({ state, save }) {
     </section>
   );
 }
+function PartyFields({ value = {}, states = {} }) {
+  return (
+    <>
+      <Field
+        name="name"
+        label="Legal or trading name"
+        maxLength={120}
+        defaultValue={value.name}
+      />
+      <Field
+        multi
+        name="address"
+        label="Address with PIN code"
+        maxLength={300}
+        rows={3}
+        defaultValue={value.address}
+      />
+      <div className="opsColumns">
+        <Field
+          name="state"
+          label="State"
+          options={[
+            { value: "", label: "Choose state" },
+            ...Object.entries(states)
+              .map(([value, label]) => ({ value, label }))
+              .sort((a, b) => a.label.localeCompare(b.label)),
+          ]}
+          defaultValue={value.state}
+        />
+        <Field
+          optional
+          name="gstin"
+          label="GSTIN (leave empty if not registered)"
+          maxLength={15}
+          autoComplete="off"
+          defaultValue={value.gstin}
+        />
+      </div>
+    </>
+  );
+}
+function BusinessDetails({ profile, states, save }) {
+  const [registered, setRegistered] = useState(Boolean(profile?.gstin));
+  return (
+    <details className="opsCheck">
+      <summary>{profile ? "✓ " : ""}Your business details</summary>
+      <Form
+        label="Save business details"
+        onInput={(e) =>
+          e.target.name === "gstin" &&
+          setRegistered(Boolean(e.target.value.trim()))
+        }
+        submit={(d) =>
+          save("profile", {
+            ...d,
+            rate: Number(d.rate || 0),
+            profileRevision: profile?.revision || 0,
+          })
+        }
+      >
+        <small>
+          Printed on invoices for every clinic. Ask your accountant to confirm
+          the tax details before you send the first invoice.
+        </small>
+        <PartyFields value={profile || {}} states={states} />
+        <Field
+          name="service"
+          label="Service description"
+          maxLength={120}
+          defaultValue={profile?.service || "AsyncEHR clinic software"}
+        />
+        {registered && (
+          <div className="opsColumns">
+            <Field
+              name="sac"
+              label="Service code (SAC)"
+              inputMode="numeric"
+              maxLength={8}
+              defaultValue={profile?.sac}
+            />
+            <Field
+              name="rate"
+              label="GST rate (%)"
+              type="number"
+              min={0}
+              max={40}
+              defaultValue={profile?.rate}
+            />
+          </div>
+        )}
+        <Field
+          optional
+          name="upi"
+          label="UPI ID for payments (adds a payment QR code)"
+          maxLength={100}
+          autoComplete="off"
+          defaultValue={profile?.upi}
+        />
+      </Form>
+    </details>
+  );
+}
 function Billing({ state, clinic, month, today, save }) {
+  const [printing, print] = useState(false);
   const bill = state.invoice;
+  const { profile, customer } = state;
   return (
     <section className="card stack">
       <h2>Subscription ledger</h2>
       <small>
-        Record independently verified invoices and payments in INR. This does
-        not collect funds, generate tax invoices or change clinic access.
+        Record invoices and payments in INR. Payments go straight to you, so
+        confirm each one from your bank or UPI app. This does not change clinic
+        access.
       </small>
+      <BusinessDetails {...{ profile, save }} states={state.states} />
+      <details className="opsCheck">
+        <summary>{customer ? "✓ " : ""}Billing details for this clinic</summary>
+        <Form label="Save billing details" submit={(d) => save("customer", d)}>
+          <PartyFields value={customer} states={state.states} />
+        </Form>
+      </details>
       {bill && (
         <div className="opsCheck">
           <strong>
@@ -137,6 +251,21 @@ function Billing({ state, clinic, month, today, save }) {
             {bill.payment &&
               " · Paid " + bill.paidAt.slice(0, 10) + " · " + bill.payment}
           </small>
+          {bill.seller && bill.buyer ? (
+            <Button onClick={() => print(true)}>View invoice</Button>
+          ) : (
+            <small>
+              This record has no business or billing details, so it cannot be
+              printed. Void it and record it again after adding them.
+            </small>
+          )}
+          {printing && (
+            <InvoiceDialog
+              bill={bill}
+              month={month}
+              close={() => print(false)}
+            />
+          )}
         </div>
       )}
       {!bill || bill.status === "Void" ? (
@@ -146,12 +275,23 @@ function Billing({ state, clinic, month, today, save }) {
         >
           <div className="opsColumns">
             <Field
-              label="Invoice total (₹)"
+              label={
+                profile?.gstin ? "Price before GST (₹)" : "Invoice total (₹)"
+              }
               name="amount"
               inputMode="decimal"
             />
             <Field type="date" label="Payment due" name="due" min={today} />
           </div>
+          {profile?.gstin && (
+            <small>GST at {profile.rate}% is added to this price.</small>
+          )}
+          {!(profile && customer) && (
+            <small>
+              Add your business details and this clinic’s billing details first
+              if you need a printable invoice.
+            </small>
+          )}
           <Evidence label="Invoice reference" />
         </Form>
       ) : (
@@ -197,7 +337,7 @@ function Billing({ state, clinic, month, today, save }) {
     </section>
   );
 }
-export function Operations({ clinic, today, back }) {
+export function Operations({ clinic, today, back, changed }) {
   const [month, change] = useState(today.slice(0, 7)),
     [state, set] = useState(),
     [busy, lock] = useState(false),
@@ -315,7 +455,10 @@ export function Operations({ clinic, today, back }) {
             {panel === "Onboarding" ? (
               <Review {...{ state, save }} />
             ) : panel === "Support" ? (
-              <Tickets {...{ state, save }} />
+              <>
+                <ClinicRequests {...{ clinic, changed }} />
+                <Tickets {...{ state, save }} />
+              </>
             ) : (
               <Billing {...{ state, save, clinic, today, month }} />
             )}

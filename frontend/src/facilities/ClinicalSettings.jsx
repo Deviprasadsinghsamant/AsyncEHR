@@ -39,6 +39,7 @@ export function ClinicalSettings({ data, index, facility, refresh }) {
   const form = config?.services[service];
   const coverage = config?.coverage[nurse];
   const pack = config?.packs[service];
+  const extra = config?.detailed?.[service];
   return (
     <section className="card stack">
       <header>
@@ -75,7 +76,9 @@ export function ClinicalSettings({ data, index, facility, refresh }) {
                   {
                     general: "General medicine",
                     dental: "Dentistry",
-                    generic: "Common outpatient form",
+                    generic: form.specialtyForm
+                      ? form.specialtyForm + " form"
+                      : "Common outpatient form",
                     unpublished: "Private drafts only",
                   }[form.kind]
                 }{" "}
@@ -88,7 +91,9 @@ export function ClinicalSettings({ data, index, facility, refresh }) {
                   <small>{form.pages.join(" → ")}</small>
                   <p>
                     Chief complaint ·{" "}
-                    {Object.values(form.fields).join(" · ") ||
+                    {(form.order || Object.keys(form.fields))
+                      .map((k) => form.fields[k])
+                      .join(" · ") ||
                       (pack === "dental"
                         ? "Dental chart and treatment plan"
                         : "Common outpatient fields")}
@@ -104,6 +109,7 @@ export function ClinicalSettings({ data, index, facility, refresh }) {
                     save("publish", {
                       service,
                       enabled: pack === "dental" || !!d.enabled,
+                      detailed: !!d.enabled && !!d.detailed,
                       voice: !!d.voice,
                       testsFirst: !!d.tests,
                       reviewDefault: !!d.reviewDefault,
@@ -121,6 +127,23 @@ export function ClinicalSettings({ data, index, facility, refresh }) {
                         ? "Enable general medicine signing for new visits"
                         : "Enable the common outpatient form for this service after local review"}
                     </Check>
+                  )}
+                  {extra && (
+                    <>
+                      <Check
+                        name="detailed"
+                        required={false}
+                        defaultChecked={!!form.specialtyForm}
+                      >
+                        Add {extra.name} headings to the common form
+                      </Check>
+                      <small>
+                        {extra.headings.join(" · ")}. These are a starting
+                        draft. A doctor in this specialty should review them
+                        before you publish. They stay in the clinic’s notes and
+                        are not part of the patient summary.
+                      </small>
+                    </>
                   )}
                   {pack && (
                     <Check

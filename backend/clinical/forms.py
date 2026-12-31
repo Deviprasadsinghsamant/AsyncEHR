@@ -17,6 +17,75 @@ GENERAL = {
     "systemsExam": "Examination by system",
     "problems": "Problem list",
 }
+# Extra headings for the common outpatient form: (notes, examination). They are drafts
+# until a doctor in the clinic reviews and publishes them. Gynaecology and mental health
+# need restricted access to private history first, so they keep the common form.
+DETAILED = {
+    "Paediatrics": (
+        {
+            "guardian": "Accompanied by (name and relationship)",
+            "childHistory": "Birth, feeding and diet history",
+            "immunisations": "Immunisation history and its source",
+            "development": "Development and school",
+        },
+        {
+            "growth": "Weight and height, with units and dates",
+            "childExam": "Examination by system",
+        },
+    ),
+    "Orthopaedics": (
+        {
+            "injury": "Injury or onset, and how it happened",
+            "function": "Effect on movement, work and daily activity",
+        },
+        {
+            "region": "Body region and side (left, right or both)",
+            "movement": "Range of movement, with units",
+            "neurovascular": "Nerve and circulation findings",
+            "imagingReviewed": "Imaging reviewed, with dates",
+        },
+    ),
+    "Ophthalmology": (
+        {
+            "visionHistory": "Vision symptoms and eye history",
+            "correction": "Glasses or contact lenses used",
+        },
+        {
+            "rightEye": "Right eye findings",
+            "leftEye": "Left eye findings",
+            "eyeMethod": "Measurement method and units",
+        },
+    ),
+    "ENT": (
+        {"entHistory": "Ear, nose and throat symptoms, with side"},
+        {
+            "rightEar": "Right ear findings",
+            "leftEar": "Left ear findings",
+            "noseExam": "Nose and sinuses",
+            "throatExam": "Throat and neck",
+        },
+    ),
+    "Dermatology": (
+        {
+            "skinCourse": "Skin symptoms, onset and spread",
+            "skinTriggers": "Triggers, contacts and earlier treatment",
+        },
+        {
+            "skinSites": "Body sites and side",
+            "lesions": "Lesion description and size",
+        },
+    ),
+    "Cardiology": (
+        {
+            "cardiacSymptoms": "Symptoms and exercise tolerance",
+            "cardiacRisk": "Risk factors and family history",
+        },
+        {
+            "cardiacExam": "Cardiovascular examination",
+            "cardiacTests": "Investigations reviewed, with dates and source",
+        },
+    ),
+}
 SUMMARY = ("complaint", "exam", "assessment", "plan", "advice", "followUp")
 COMMON = {
     "id",
@@ -53,6 +122,20 @@ def pack(specialty):
         if specialty == stable(tenant, "specialty/" + name):
             return kind
     return None
+
+
+def detailed(specialty):
+    """The name of the extra headings available for a specialty, if any."""
+    tenant = clinic.get() or default_id()
+    for name in DETAILED:
+        if specialty == stable(tenant, "specialty/" + name):
+            return name
+    return None
+
+
+def headings(name):
+    notes, exam = DETAILED[name]
+    return {**notes, **exam}
 
 
 def build(kind, revision=1, voice=True, tests_first=False):
@@ -119,6 +202,7 @@ def publish(tx, actor, plan, data, now):
             "reviewDefault",
             "restore",
             "enabled",
+            "detailed",
             "action",
             "request_id",
         },
@@ -164,6 +248,21 @@ def publish(tx, actor, plan, data, now):
             422,
         )
         updated["reviewDefault"] = review
+        extra = data.get("detailed", False)
+        name = detailed(service["specialty"])
+        check(
+            type(extra) is bool and (not extra or (name and selected == "generic")),
+            "This specialty has no extra headings.",
+            422,
+        )
+        if extra:
+            updated.update(
+                specialtyForm=name,
+                fields=headings(name),
+                # Firestore does not keep the order of a map, only of a list.
+                order=list(headings(name)),
+                examFields=list(DETAILED[name][1]),
+            )
     if (
         previous["revision"] == 1
         or plan.get("forms", {}).get(uid, {}).get("specialty") != service["specialty"]

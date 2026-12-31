@@ -120,6 +120,7 @@ function Administration({ data, refresh, leave, changed }) {
             clinic={clinic}
             today={data.today}
             back={() => setPilot(false)}
+            changed={() => refresh({ action: "list", clinic: selected })}
           />
         ) : pilot === "partners" ? (
           <Partners key={selected} data={data} back={() => setPilot(false)} />
@@ -168,6 +169,12 @@ function Administration({ data, refresh, leave, changed }) {
                           <small>
                             {c.state.replace("_", " ")} · {c.id}
                           </small>
+                          {c.support?.waiting > 0 && (
+                            <small className="orgWaiting">
+                              {c.support.urgent ? "Urgent · " : ""}
+                              {c.support.waiting} waiting for a reply
+                            </small>
+                          )}
                         </span>
                       </button>
                     ))}
@@ -764,7 +771,7 @@ export function Activate({ owner = false, back }) {
         (owner ? (
           <Button onClick={back}>Back to sign in</Button>
         ) : (
-          <a href={site("/")}>Back to sign in</a>
+          <Button href={site("/")}>Back to sign in</Button>
         ))}
     </main>
   );

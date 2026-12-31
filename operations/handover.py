@@ -1,0 +1,530 @@
+"""Turn one clinic's encrypted backup into files its team can read and keep.
+
+Works offline from an .acbak file. It never contacts the database, and it leaves out
+passwords, sessions and devices. The output is not encrypted.
+"""
+
+import argparse
+import csv
+import hashlib
+import html
+import json
+import re
+from collections import Counter
+from contextlib import closing
+from getpass import getpass
+from pathlib import Path
+
+from cryptography.fernet import InvalidToken
+
+from backend.clinical.records import Batch
+from backend.documents.reports import pages
+from backend.infrastructure.tenants import CODE
+from operations.recovery import LIVE, Rows, drill, opened
+
+# Clinical, financial and setup records. Anything else is counted and left out.
+KEEP = (
+    "patient-",
+    "document-",
+    "report-",
+    "encounter-",
+    "intake-",
+    "order-",
+    "referral-",
+    "task-",
+    "requests-",
+    "day-",
+    "money-",
+    "account-",
+    "posting-",
+    "source-",
+    "charge-day-",
+    "charge-review-",
+    "shift-",
+    "tariff-",
+    "admission-",
+    "stay-",
+    "ward-",
+    "bed-event-",
+    "adt-event-",
+    "stock-",
+    "hospital-",
+    "registration-source-",
+    "registration-config-",
+    "facility-directory-v1",
+    "form-version-",
+    "quality-",
+    "catalogue",
+    "audit-",
+)
+SECRET = {
+    "password",
+    "invite",
+    "totp",
+    "last_totp",
+    "seed",
+    "session",
+    "sessions",
+    "mfa_sessions",
+    "failures",
+    "grants",
+}
+# Internal links that mean nothing on paper.
+HIDDEN = {
+    "accountSite",
+    "actor",
+    "alias",
+    "digest",
+    "entry",
+    "fromTemplate",
+    "id",
+    "image",
+    "insertedTests",
+    "intakeRevision",
+    "mime",
+    "owner",
+    "patientFields",
+    "pieces",
+    "previousDraft",
+    "procedure",
+    "profileBase",
+    "profileResolution",
+    "receiver",
+    "revision",
+    "signedForm",
+    "source",
+    "task",
+    "templateRevision",
+}
+MONEY = {
+    "allocated",
+    "amount",
+    "balance",
+    "deposit",
+    "depositBalance",
+    "discount",
+    "due",
+    "invoiced",
+    "net",
+    "price",
+    "returnedToDeposit",
+    "tariff",
+    "tax",
+    "total",
+    "unbilled",
+}
+REFERENCE = re.compile(r"[0-9a-f]{32}")
+STYLE = """body{font:16px/1.5 system-ui,sans-serif;max-width:60rem;margin:2rem auto;
+padding:0 1rem;color:#17332f}article{border-top:1px solid #b9cbc7;padding:1rem 0}
+dl{margin:0 0 0 1rem}dt{font-weight:600}dd{margin:0 0 .5rem}img{max-width:100%}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #b9cbc7;
+padding:.4rem;text-align:left}@media print{article{break-inside:avoid}}"""
+README = """AsyncEHR clinic records
+
+Open index.html to find a patient. Each patient page holds the profile and every
+signed document, including report pages. It opens in any browser without internet.
+
+The CSV files open in a spreadsheet. Amounts are in rupees. Times are India time.
+records.jsonl holds the same clinical and financial records for another system to
+import, one record per line. contents.json lists every file with its SHA-256
+fingerprint and the totals checked before this folder was written.
+
+These files are not encrypted. Keep them on an encrypted drive, share them only with
+people authorised by the clinic, and delete spare copies.
+
+Passwords, sign-in sessions, portal logins and device registrations are left out. So
+are the private notes patients keep in their portal, which they can download there.
+Notes restricted to their author are listed without their content.
+"""
+
+
+def words(key):
+    return re.sub(r"([A-Z])", r" \1", str(key)).strip().capitalize()
+
+
+def rupees(value):
+    return f"{value / 100:.2f}" if type(value) in (int, float) else ""
+
+
+def details(value, labels=None):
+    """Show any signed content without knowing its form."""
+    if isinstance(value, dict):
+        parts = []
+        for key, item in value.items():
+            if key in HIDDEN or item in (None, "", [], {}):
+                continue
+            if isinstance(item, str) and REFERENCE.fullmatch(item):
+                continue
+            label = "Medicines" if key == "rx" else (labels or {}).get(key, words(key))
+            if key in MONEY and type(item) in (int, float):
+                body = "₹" + rupees(item)
+            else:
+                body = details(item, labels if key == "specialtyFields" else None)
+            parts.append(f"<dt>{html.escape(label)}</dt><dd>{body}</dd>")
+        return "<dl>" + "".join(parts) + "</dl>"
+    if isinstance(value, list):
+        return "".join(f"<div>{details(item)}</div>" for item in value)
+    if value is True:
+        return "Yes"
+    return html.escape(str(value)).replace("\n", "<br>")
+
+
+def page(title, body):
+    return (
+        '<!doctype html><html lang="en"><head><meta charset="UTF-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        f"<title>{html.escape(title)}</title><style>{STYLE}</style></head>"
+        f"<body>{body}</body></html>"
+    )
+
+
+def paper(rows, doc, status, withheld):
+    head = (
+        f"<h2>{html.escape(doc['kind'])}</h2><p>{html.escape(str(doc['author']))} · "
+        f"{html.escape(doc['at'][:16].replace('T', ' '))} · {html.escape(status)}</p>"
+    )
+    if withheld:
+        return (
+            f"<article>{head}<p>Restricted to its author. Not included.</p></article>"
+        )
+    content = doc["content"]
+    order = (content.get("signedForm") or {}).get("order")
+    if order and content.get("specialtyFields"):
+        fields = content["specialtyFields"]
+        content = {**content, "specialtyFields": {k: fields.get(k) for k in order}}
+    body = details(content, (content.get("signedForm") or {}).get("fields"))
+    images = []
+    if content.get("image"):
+        images.append((content.get("mime", "image/jpeg"), content["image"]))
+    if doc["kind"] == "Report":
+        images += [("image/jpeg", raw) for raw in pages(Batch(rows.get), doc)]
+    for mime, raw in images:
+        body += (
+            f'<img alt="{html.escape(doc["kind"])} page" '
+            f'src="data:{html.escape(mime)};base64,{html.escape(raw)}">'
+        )
+    return f"<article>{head}{body}</article>"
+
+
+def clean(value):
+    if isinstance(value, dict):
+        return {k: clean(v) for k, v in value.items() if k not in SECRET}
+    return [clean(v) for v in value] if isinstance(value, list) else value
+
+
+def cell(value):
+    # Spreadsheets run cells that start like a formula.
+    text = "" if value is None else str(value)
+    return "'" + text if text.startswith(("=", "+", "-", "@", "\t", "\r")) else text
+
+
+class Folder:
+    def __init__(self, root):
+        root.mkdir(mode=0o700, exist_ok=False)
+        (root / "patients").mkdir(mode=0o700)
+        self.root = root
+        self.counts = {}
+
+    def text(self, name, body):
+        (self.root / name).write_text(body, encoding="utf8")
+
+    def table(self, name, columns, lines):
+        count = 0
+        # The marker makes spreadsheets read Indian names correctly.
+        path = self.root / (name + ".csv")
+        with path.open("w", encoding="utf-8-sig", newline="") as handle:
+            sheet = csv.writer(handle)
+            sheet.writerow(columns)
+            for line in lines:
+                sheet.writerow([cell(value) for value in line])
+                count += 1
+        self.counts[name] = count
+
+
+def keys(rows, prefix, pattern=".*"):
+    return [
+        k
+        for k in rows
+        if k.startswith(prefix) and re.fullmatch(pattern, k[len(prefix) :])
+    ]
+
+
+def export(rows, folder, clinic, restricted=False):
+    people = keys(rows, "patient-", "[0-9a-f]{32}")
+    held = set()
+    listing = []
+    status = {}
+
+    def patients():
+        for key in people:
+            p = rows[key]
+            sheets = []
+            for meta in p["timeline"]:
+                doc = rows["document-" + meta["id"]]
+                status[meta["id"]] = meta.get("status", "")
+                withheld = bool(meta.get("authorOnly")) and not restricted
+                if withheld:
+                    held.add(meta["id"])
+                sheets.append(paper(rows, doc, meta.get("status", ""), withheld))
+            title = html.escape(p["name"])
+            folder.text(
+                f"patients/{p['id']}.html",
+                page(
+                    p["name"],
+                    f'<p><a href="../index.html">All patients</a></p><h1>{title}</h1>'
+                    f"<p>{html.escape(p.get('dob') or 'Birth date not recorded')} · "
+                    f"{html.escape(p['phone'])}</p>{details(clean(p['profile']))}"
+                    + "".join(sheets),
+                ),
+            )
+            listing.append((p["name"], p["phone"], p.get("dob", ""), p["id"]))
+            yield (
+                p["id"],
+                p["name"],
+                p["phone"],
+                p.get("dob", ""),
+                p.get("created", ""),
+                len(sheets),
+            )
+
+    folder.table(
+        "patients",
+        ["Patient ID", "Name", "Phone", "Birth date", "Registered", "Documents"],
+        patients(),
+    )
+    folder.text(
+        "index.html",
+        page(
+            clinic,
+            f"<h1>{html.escape(clinic)}</h1><p>{len(listing)} patients</p><table><tr>"
+            "<th>Name</th><th>Phone</th><th>Birth date</th></tr>"
+            + "".join(
+                f'<tr><td><a href="patients/{uid}.html">{html.escape(name)}</a></td>'
+                f"<td>{html.escape(phone)}</td><td>{html.escape(dob or '')}</td></tr>"
+                for name, phone, dob, uid in sorted(listing)
+            )
+            + "</table>",
+        ),
+    )
+
+    def visits():
+        def line(day, kind, v):
+            return (
+                day,
+                kind,
+                *(v.get(k, "") for k in ("token", "name", "phone")),
+                v.get("serviceName") or v.get("visit", ""),
+                *(v.get(k, "") for k in ("dentist", "facilityName")),
+                *(v.get(k, "") for k in ("status", "time", "arrived")),
+                *(v.get(k, "") for k in ("started", "ended", "patient")),
+            )
+
+        closed = set()
+        for key in sorted(keys(rows, "day-")):
+            for v in rows[key].get("appointments", []):
+                yield line(key[4:], "Appointment", v)
+            for v in rows[key].get("closed", []):
+                closed.add(v["id"])
+                yield line(key[4:], "Visit", v)
+        for key in keys(rows, "encounter-", "[0-9a-f]{32}"):
+            if key[10:] not in closed:
+                yield line(rows[key].get("day", ""), "Open visit", rows[key])
+
+    folder.table(
+        "visits",
+        "Day,Type,Token,Name,Phone,Service,Clinician,Facility,Status,Time,Arrived,"
+        "Started,Ended,Patient ID".split(","),
+        visits(),
+    )
+    documents = keys(rows, "document-")
+
+    def papers():
+        for key in documents:
+            doc = rows[key]
+            yield (
+                *(doc[k] for k in ("id", "kind", "at", "author")),
+                *(doc["subject"][k] for k in ("id", "name")),
+                status.get(doc["id"], ""),
+                "Yes" if doc["id"] in held else "",
+            )
+
+    folder.table(
+        "documents",
+        "Document ID,Type,Signed,Author,Patient ID,Name,Status,Withheld".split(","),
+        papers(),
+    )
+
+    def cash():
+        for key in documents:
+            doc = rows[key]
+            if doc["kind"] not in ("Invoice", "Receipt", "Credit", "Refund"):
+                continue
+            c = doc["content"]
+            amount = c.get("amount", c.get("total"))
+            if amount is None:
+                amount = sum(line["total"] for line in c.get("lines", []))
+            yield (
+                doc["at"],
+                doc["kind"],
+                rupees(amount),
+                c.get("method", ""),
+                c.get("reference", ""),
+                doc["id"],
+                c.get("invoice", ""),
+                doc["subject"]["id"],
+                doc["subject"]["name"],
+            )
+
+    folder.table(
+        "payments",
+        "Date,Type,Amount,Method,Reference,Document ID,Invoice ID,Patient ID,Name".split(
+            ","
+        ),
+        cash(),
+    )
+    folder.table(
+        "daily-totals",
+        ["Day", "Billed", "Received", "Credits", "Refunds"],
+        (
+            (
+                key[6:],
+                *(
+                    rupees(rows[key].get(k, 0))
+                    for k in ("billed", "captured", "credits", "refunded")
+                ),
+            )
+            for key in sorted(keys(rows, "money-"))
+        ),
+    )
+    orders = keys(rows, "order-", "[0-9a-f]{32}")
+    folder.table(
+        "orders",
+        "Order ID,Ordered,Test,Category,Status,Review,Requested by,Patient ID".split(
+            ","
+        ),
+        (
+            [
+                rows[key].get(k, "")
+                for k in "id ordered name category status review requestedBy patient".split()
+            ]
+            for key in orders
+        ),
+    )
+    folder.table(
+        "staff",
+        ["Staff ID", "Name", "Role", "Phone", "Active"],
+        (
+            (p["id"], p["name"], p["role"], phone, "Yes" if p["enabled"] else "No")
+            for phone, p in (rows.get("org-staff") or {}).items()
+        ),
+    )
+    folder.table(
+        "audit",
+        ["Time", "Staff ID", "Action", "Patient ID", "Target"],
+        (
+            [
+                rows[key].get(k, "")
+                for k in ("at", "actor", "action", "patient", "target")
+            ]
+            for key in keys(rows, "audit-")
+        ),
+    )
+    # A restricted note's text also sits in the case it was written from.
+    cases = {
+        rows[key]["id"]
+        for key in keys(rows, "hospital-", "[0-9a-f]{32}")
+        if rows[key].get("document") in held
+        or (not restricted and rows[key].get("specialty") == "Mental health")
+    }
+    left = Counter()
+    saved = 0
+    with (folder.root / "records.jsonl").open("w", encoding="utf8") as handle:
+        for key in rows:
+            private = key.removeprefix("document-") in held or (
+                key.startswith("hospital-") and any(case in key for case in cases)
+            )
+            if private or not key.startswith(KEEP):
+                kind = re.match(r"[a-z]+", key)[0]
+                left["restricted " + kind if private else kind] += 1
+                continue
+            line = {"id": key, "record": clean(rows[key])}
+            handle.write(json.dumps(line, ensure_ascii=False) + "\n")
+            saved += 1
+    folder.counts.update({"records": saved, "restricted documents withheld": len(held)})
+    return dict(sorted(left.items()))
+
+
+def handover(source, scope, password, root, restricted=False):
+    """Check the backup, write the folder, then compare it with the checked totals."""
+    checked = drill(source, scope, password)
+    if not checked["compared"]:
+        raise ValueError("This backup has no control totals.")
+    source.seek(0)
+    _, lines, _ = opened(source, scope, password)
+    with closing(Rows()) as rows:
+        for key, value in lines:
+            rows.add(key, value)
+        live = rows.get("live") or {}
+        clinic = (live.get("subscription") or {}).get("name") or "Clinic records"
+        folder = Folder(root)
+        left = export(rows, folder, clinic, restricted)
+    controls = checked["controls"]
+    if (folder.counts["patients"], folder.counts["documents"]) != (
+        controls["charts"],
+        controls["documents"],
+    ) or folder.counts["orders"] != controls["orders"]:
+        raise ValueError("The exported files do not match the backup.")
+    folder.text("README.txt", README)
+    files = {}
+    for path in sorted(p for p in root.rglob("*") if p.is_file()):
+        with path.open("rb") as handle:
+            digest = hashlib.file_digest(handle, "sha256").hexdigest()
+        files[path.relative_to(root).as_posix()] = digest
+    # Written last. A folder without this file is incomplete.
+    contents = dict(
+        clinic=clinic,
+        backup=checked["created"],
+        counts=folder.counts,
+        totals=controls,
+        leftOut=left,
+        files=files,
+    )
+    folder.text("contents.json", json.dumps(contents, indent=2, ensure_ascii=False))
+    return folder.counts
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("backup", type=Path, help="The clinic's .acbak file")
+    parser.add_argument("folder", type=Path, help="A new folder on an encrypted drive")
+    parser.add_argument("--clinic", help="Exact org-… clinic ID")
+    parser.add_argument("--live", action="store_true", help="The backup came from live")
+    parser.add_argument(
+        "--include-restricted",
+        action="store_true",
+        help="Include notes their author restricted. Get the clinic's written approval.",
+    )
+    args = parser.parse_args()
+    if args.clinic and not CODE.fullmatch(args.clinic):
+        raise ValueError("Invalid clinic identifier.")
+    scope = LIVE if args.live else "local/demo"
+    if args.clinic:
+        scope = scope.split("/")[0] + "/" + args.clinic
+    root = args.folder.resolve()
+    if root.is_relative_to(Path(__file__).resolve().parents[1]):
+        raise ValueError("Choose a folder outside the workspace.")
+    password = getpass("Recovery passphrase: ")
+    with args.backup.open("rb") as source:
+        print(
+            json.dumps(handover(source, scope, password, root, args.include_restricted))
+        )
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, KeyError, TypeError, InvalidToken, OSError):
+        raise SystemExit(
+            "The handover is incomplete. Check the backup, clinic, passphrase and folder, "
+            "then delete the partial folder and start again."
+        ) from None

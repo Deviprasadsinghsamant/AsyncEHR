@@ -4,7 +4,9 @@ const root = createRoot(document.getElementById("root"));
 const wait = () => new Promise((r) => setTimeout(r, 120));
 const today = "2026-12-31";
 let calls = 0;
-window.fetch = async () => {
+window.fetch = async (path, options) => {
+  if (JSON.parse(options.body).action === "support-read")
+    return new Response(JSON.stringify({ open: [], closed: [], limit: 600 }));
   calls++;
   return new Response(
     JSON.stringify({

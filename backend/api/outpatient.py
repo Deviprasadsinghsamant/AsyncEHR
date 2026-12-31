@@ -140,6 +140,11 @@ def outpatient(store, cookie, demo, clock):
             return dict(
                 services=services,
                 packs={k: forms.pack(plan["items"][k]["specialty"]) for k in services},
+                detailed={
+                    k: dict(name=name, headings=list(forms.headings(name).values()))
+                    for k in services
+                    if (name := forms.detailed(plan["items"][k]["specialty"]))
+                },
                 nurses=nurses(tx) if actor.get("directoryScope") == "*" else {},
                 coverage=plan.get("nurses", {})
                 if actor.get("directoryScope") == "*"

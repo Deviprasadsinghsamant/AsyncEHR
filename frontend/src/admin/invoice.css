@@ -1,0 +1,82 @@
+.invoiceSheet {
+  color: #111;
+  background: white;
+  padding: 20px;
+  display: grid;
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+.invoiceSheet p,
+.invoiceSheet h2,
+.invoiceSheet dl,
+.invoiceSheet dd {
+  margin: 0;
+}
+.invoiceSheet header,
+.invoiceSheet footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+}
+.invoiceSheet dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 14px;
+}
+.invoiceSheet dd {
+  text-align: right;
+}
+.invoiceParties {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+.invoiceParties p {
+  white-space: pre-wrap;
+}
+.invoiceParties :is(small, strong) {
+  display: block;
+}
+.invoiceSheet table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.invoiceSheet :is(td, th) {
+  border: 1px solid #9aa;
+  padding: 8px;
+  text-align: left;
+}
+.invoiceSheet :is(td, th):last-child,
+.invoiceSheet tfoot th {
+  text-align: right;
+}
+.invoiceSheet tfoot :is(td, th) {
+  font-weight: 400;
+}
+.invoiceSheet .invoiceTotal :is(td, th) {
+  font-weight: 700;
+}
+.invoicePay {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.invoicePay strong {
+  display: block;
+}
+.invoiceSign {
+  align-self: end;
+}
+.invoiceSign span {
+  display: block;
+  margin-top: 40px;
+  border-top: 1px solid #9aa;
+}
+@media print {
+  .invoiceSheet {
+    font-size: 10.5pt;
+    padding: 0;
+    break-inside: avoid;
+  }
+}
