@@ -230,6 +230,8 @@ class ContinuityTests(TestCase):
             patch.dict(
                 os.environ, LOCAL_DEMO="1", AI_API_KEY="test", AI_APPROVED="yes"
             ),
+            # A clean checkout has no private .env.ai. Provider calls are mocked.
+            patch.object(dictation, "HOST", dictation.HOST or "api.example.com"),
             patch.object(dictation, "call") as send,
         ):
             analyze(403)
