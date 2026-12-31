@@ -93,6 +93,10 @@ def orders(tx, actor, site, now, rows, add, first):
                 title = "Accept or decline handover"
                 owner = offer["by"]
                 due = due or offer["through"]
+            elif r.get("refused") and status in dx.PRE:
+                title = "Patient refused the test · decide"
+            elif r.get("safetyHold") and status in dx.PRE:
+                title = "Clear safety answers before the test"
             elif review in ("Pending", "Acknowledged"):
                 title = (
                     "Review result" if review == "Pending" else "Record review outcome"

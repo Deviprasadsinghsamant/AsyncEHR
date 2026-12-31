@@ -17,6 +17,7 @@ from pathlib import Path
 
 from cryptography.fernet import InvalidToken
 
+from backend.clinical.forms import PRIVATE
 from backend.clinical.records import Batch
 from backend.documents.reports import pages
 from backend.infrastructure.tenants import CODE
@@ -54,6 +55,8 @@ KEEP = (
     "facility-directory-v1",
     "form-version-",
     "quality-",
+    "safety-",
+    "transfer-",
     "catalogue",
     "audit-",
 )
@@ -123,6 +126,7 @@ README = """AsyncEHR clinic records
 
 Open index.html to find a patient. Each patient page holds the profile and every
 signed document, including report pages. It opens in any browser without internet.
+registers.html holds police cases, incidents, feedback, referrals and transfers.
 
 The CSV files open in a spreadsheet. Amounts are in rupees. Times are India time.
 records.jsonl holds the same clinical and financial records for another system to
@@ -134,7 +138,8 @@ people authorised by the clinic, and delete spare copies.
 
 Passwords, sign-in sessions, portal logins and device registrations are left out. So
 are the private notes patients keep in their portal, which they can download there.
-Notes restricted to their author are listed without their content.
+Notes restricted to their author are listed without their content. Private answers in
+a visit that was never signed are left out too.
 """
 
 
@@ -206,10 +211,18 @@ def paper(rows, doc, status, withheld):
     return f"<article>{head}{body}</article>"
 
 
-def clean(value):
+def clean(value, hide=()):
+    """Drop credentials, and private answers still sitting in an unsigned visit."""
     if isinstance(value, dict):
-        return {k: clean(v) for k, v in value.items() if k not in SECRET}
-    return [clean(v) for v in value] if isinstance(value, list) else value
+        kept = {}
+        for k, v in value.items():
+            if k in SECRET:
+                continue
+            if k == "specialtyFields" and isinstance(v, dict):
+                v = {a: b for a, b in v.items() if a not in hide}
+            kept[k] = clean(v, hide)
+        return kept
+    return [clean(v, hide) for v in value] if isinstance(value, list) else value
 
 
 def cell(value):
@@ -296,7 +309,9 @@ def export(rows, folder, clinic, restricted=False):
         "index.html",
         page(
             clinic,
-            f"<h1>{html.escape(clinic)}</h1><p>{len(listing)} patients</p><table><tr>"
+            f"<h1>{html.escape(clinic)}</h1><p>{len(listing)} patients · "
+            '<a href="registers.html">Police cases, incidents, feedback and transfers'
+            "</a></p><table><tr>"
             "<th>Name</th><th>Phone</th><th>Birth date</th></tr>"
             + "".join(
                 f'<tr><td><a href="patients/{uid}.html">{html.escape(name)}</a></td>'
@@ -410,6 +425,53 @@ def export(rows, folder, clinic, restricted=False):
             for key in orders
         ),
     )
+    entries = [rows[k] for k in keys(rows, "safety-", "[0-9a-f]{32}")]
+    moves = [rows[k] for k in keys(rows, "transfer-", "[0-9a-f]{32}")]
+    for group in (entries, moves):
+        group.sort(key=lambda c: c["created"])
+    folder.table(
+        "safety-register",
+        "Number,Register,About,Status,Recorded,Updated,Patient ID,Name".split(","),
+        (
+            [
+                c.get(k, "")
+                for k in "number kind category status created updated patient label".split()
+            ]
+            for c in entries
+        ),
+    )
+    folder.table(
+        "transfers",
+        "Number,Direction,Type,Urgency,Status,Recorded,Updated,Hospital,Patient ID,"
+        "Name".split(","),
+        (
+            [
+                c.get(k, "")
+                for k in "number direction kind urgency status created updated hospital "
+                "patient label".split()
+            ]
+            for c in moves
+        ),
+    )
+    folder.text(
+        "registers.html",
+        page(
+            "Registers",
+            '<p><a href="index.html">All patients</a></p>'
+            + "".join(
+                f"<h1>{title}</h1>"
+                + "".join(
+                    f"<article><h2>{html.escape(c['number'])}</h2>"
+                    f"{details(clean(c))}</article>"
+                    for c in group
+                )
+                for title, group in (
+                    ("Police cases, incidents and feedback", entries),
+                    ("Referrals and transfers", moves),
+                )
+            ),
+        ),
+    )
     folder.table(
         "staff",
         ["Staff ID", "Name", "Role", "Phone", "Active"],
@@ -447,7 +509,8 @@ def export(rows, folder, clinic, restricted=False):
                 kind = re.match(r"[a-z]+", key)[0]
                 left["restricted " + kind if private else kind] += 1
                 continue
-            line = {"id": key, "record": clean(rows[key])}
+            hide = () if restricted else PRIVATE
+            line = {"id": key, "record": clean(rows[key], hide)}
             handle.write(json.dumps(line, ensure_ascii=False) + "\n")
             saved += 1
     folder.counts.update({"records": saved, "restricted documents withheld": len(held)})

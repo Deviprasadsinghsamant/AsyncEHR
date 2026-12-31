@@ -85,6 +85,7 @@ export async function api(path, body, extra = {}) {
       page !== "/desk/settings"
     )
       location.replace(site("/desk/settings"));
+    if (res.status === 423) window.dispatchEvent(new Event("locked"));
     if (res.status === 401 && !path.endsWith("login"))
       window.dispatchEvent(new Event("expired"));
     throw Object.assign(

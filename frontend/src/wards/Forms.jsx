@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button, Field, Form } from "../shared/UI";
 import { api, uuid, demographics } from "../shared/api";
 import { choices, rupees } from "../operations/client";
+import { LegalLabel } from "../safety/LegalLabel";
 
 export const query = (action, data = {}) =>
   api("v2/wards/read", { action, data, request_id: uuid() });
@@ -74,6 +75,7 @@ export function Patient({ p }) {
         {demographics(p)} · Phone ending {p.ending} · Chart{" "}
         {p.id.slice(-6).toUpperCase()}
       </span>
+      {p.legal?.length > 0 && <LegalLabel numbers={p.legal} />}
     </div>
   );
 }

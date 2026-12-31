@@ -50,9 +50,9 @@ The clinic gets a folder it can open without AsyncEHR. It is made from a backup 
 4. Open `index.html`. Compare the patient, document, visit and payment counts in `contents.json` with the clinic. Have the clinic confirm receipt in writing.
 5. Set the subscription to closed and record **Offboarding and export handover** in Operations. Closing pauses intake. It does not delete anything.
 
-The folder has a page for each patient with signed documents and report images, spreadsheets of patients, visits, documents, payments, orders, staff and activity, and `records.jsonl` for another system to import.
+The folder has a page for each patient with signed documents and report images, a page of police cases, incidents, feedback and transfers, spreadsheets of patients, visits, documents, payments, orders, registers, staff and activity, and `records.jsonl` for another system to import.
 
 - The files are not encrypted. Use an encrypted drive and delete spare copies.
 - Passwords, sessions, portal logins and devices are left out. So are the private notes patients keep in their portal. Patients can download those themselves.
-- Notes restricted to their author are listed without their content. Add `--include-restricted` only with the clinic's written approval.
+- Notes restricted to their author are listed without their content. Private answers in unsigned visits are left out. Add `--include-restricted` only with the clinic's written approval.
 - Deleting a clinic's records from the service needs a separate decision, because the clinic may have to keep them by law. There is no delete command.

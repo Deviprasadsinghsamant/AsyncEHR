@@ -362,3 +362,12 @@
     display: none !important;
   }
 }
+.legalTag {
+  justify-self: start;
+  width: fit-content;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #fbe9e7;
+  color: #8c1d18;
+  font-size: 0.85rem;
+}

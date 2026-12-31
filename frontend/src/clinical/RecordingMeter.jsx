@@ -19,10 +19,11 @@ export function RecordingMeter({ stream, context, started }) {
   const [level, describe] = useState("Listening");
   useEffect(() => {
     const elapsed = () => Math.max(0, (performance.now() - started) / 1000);
-    const timer = setInterval(
-      () => tick(Math.min(limitSeconds, Math.floor(elapsed()))),
-      250,
-    );
+    const timer = setInterval(() => {
+      tick(Math.min(limitSeconds, Math.floor(elapsed())));
+      // Speaking counts as using the screen.
+      window.dispatchEvent(new Event("clinic-active"));
+    }, 250);
     let frame,
       source,
       analyser,

@@ -11,7 +11,7 @@ from backend.clinical.records import (
     string,
     uid,
 )
-from backend.operations import diagnostics
+from backend.operations import alerts, diagnostics
 from backend.operations.common import listing, publish
 from backend.wards import directory
 from backend.wards import medicines as rx
@@ -48,6 +48,8 @@ def detail(tx, r, p, actor, now):
     )
     if r.get("summary"):
         data["document"] = document(tx, p, r["summary"])
+    elif actor["id"] == r["doctor"]:
+        data["orderAlerts"] = alerts.context(tx, p, now)
     return data
 
 
@@ -211,7 +213,7 @@ def command(tx, book, actor, action, d, now):
         elif action == "investigate":
             ad.allowed(actor["id"] == r["doctor"])
             check(len(r.get("tests", [])) < 20, "Stay order limit reached.")
-            visit = dict(id=r["stay"], facility=book["facility"])
+            visit = dict(id=r["stay"], facility=book["facility"], ward=w["name"])
             draft = dict(tests=[string(d.get("name"), 120)])
             diagnostics.details(tx, visit, dict(orderDetails=[d]), draft)
             diagnostics.create(tx, visit, p, draft, actor, now)

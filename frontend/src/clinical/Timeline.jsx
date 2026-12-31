@@ -14,7 +14,7 @@ export function Timeline({ p, doctor, read, write, safe, today }) {
   return (
     <div className={doctor ? "columns" : "stack"}>
       <section className="card stack">
-        <RecordHistory {...{ p, doctor, read }} onOpen={show} />
+        <RecordHistory {...{ p, doctor, read, write }} onOpen={show} />
       </section>
       {doctor && (
         <div className="stack">

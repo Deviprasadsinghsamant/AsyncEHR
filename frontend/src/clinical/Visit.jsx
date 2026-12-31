@@ -1,4 +1,5 @@
 import { OrderFields, ordered } from "../operations/OrderFields";
+import { unanswered } from "../operations/order-rules";
 import { Observations } from "./Observations";
 import { Banner, Reconcile, PlanFields, SummaryFields } from "./EncounterTools";
 import { useChartAssistant } from "./ChartAssistant";
@@ -113,6 +114,25 @@ export function Visit({
     navigate: flow.navigate,
     hasCatalogue: !!catalog,
   };
+  const kept = p.form?.private || [];
+  // Private answers get their own block, so nobody types them in the wrong place.
+  function privateFields(names) {
+    const own = names.filter((k) => kept.includes(k));
+    return (
+      !!own.length && (
+        <section className="privateBlock stack">
+          <strong>
+            <Icon name="lock" /> Private notes
+          </strong>
+          <small>
+            Saved as a separate record that only you can open. They stay out of
+            the visit record, the patient copy and the AI assistant.
+          </small>
+          {noteFields(own)}
+        </section>
+      )
+    );
+  }
   function noteFields(names) {
     return (
       <div className="grid">
@@ -253,6 +273,18 @@ export function Visit({
         ?.scrollIntoView({ block: "start" });
       return;
     }
+    if (
+      review &&
+      p.services &&
+      ordered(draft, p.services, catalog, p.capabilities).some((item) =>
+        unanswered(p.orderAlerts, item, draft),
+      )
+    ) {
+      note("Answer the test warnings before signing");
+      setPanel("");
+      flow.navigate("investigations", "investigations");
+      return;
+    }
     saving.current = true;
     last.current = Date.now();
     note("Saving…");
@@ -368,7 +400,7 @@ export function Visit({
             onClick={() => setPanel("")}
           />
         </header>
-        <RecordHistory p={p} doctor read={read} />
+        <RecordHistory p={p} doctor read={read} write={write} />
       </section>
       {panel === "voiceInfo" && (
         <Modal title="Voice & AI is off" close={() => setPanel("")}>
@@ -490,6 +522,11 @@ export function Visit({
               <>
                 <strong>{p.form.specialtyForm}</strong>
                 {noteFields(
+                  p.form.order.filter(
+                    (k) => !p.form.examFields.includes(k) && !kept.includes(k),
+                  ),
+                )}
+                {privateFields(
                   p.form.order.filter((k) => !p.form.examFields.includes(k)),
                 )}
               </>
@@ -504,7 +541,8 @@ export function Visit({
             {p.form?.specialtyForm && (
               <>
                 <strong>{p.form.specialtyForm} examination</strong>
-                {noteFields(p.form.examFields)}
+                {noteFields(p.form.examFields.filter((k) => !kept.includes(k)))}
+                {privateFields(p.form.examFields)}
               </>
             )}
             {noteFields(["exam", "assessment", "plan", "advice"])}
@@ -639,6 +677,7 @@ export function Visit({
                 update={update}
                 catalog={catalog}
                 services={p.services}
+                alerts={p.orderAlerts}
               />
             ) : (
               tests.map((t) => (
@@ -757,7 +796,28 @@ export function Visit({
                 />
               </>
             )}
-            <Details data={draft} labels={p.form?.fields} />
+            <Details
+              data={{
+                ...draft,
+                specialtyFields: Object.fromEntries(
+                  Object.entries(draft.specialtyFields || {}).filter(
+                    ([k]) => !kept.includes(k),
+                  ),
+                ),
+              }}
+              labels={p.form?.fields}
+            />
+            {kept.some((k) => draft.specialtyFields?.[k]?.trim()) && (
+              <>
+                <h3>Private notes · only you can open these</h3>
+                <Details
+                  data={Object.fromEntries(
+                    kept.map((k) => [k, draft.specialtyFields?.[k]]),
+                  )}
+                  labels={p.form.fields}
+                />
+              </>
+            )}
             {draft.carePlan?.due ? (
               <p className="notice">
                 Team follow-up · {draft.carePlan.due} ·{" "}

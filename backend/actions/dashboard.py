@@ -149,6 +149,16 @@ class Worklist:
                                 r["due"],
                                 detail=r["status"],
                             )
+                    for key, r in tx.get("private-alerts-" + me, {}).items():
+                        self.add(
+                            "private",
+                            key,
+                            "Review access to your private notes",
+                            r["label"],
+                            self.actor["name"],
+                            r["at"][:10],
+                            detail=r["name"] + " · " + r["reason"],
+                        )
                     for r in tx.get("unfinished-" + me, {}).values():
                         self.add(
                             "draft",
@@ -263,6 +273,24 @@ class Worklist:
                     "Facility manager",
                     until,
                 )
+        self.site = ""
+
+    def bookings(self):
+        if self.source or not self.plan.get("outpatientV2"):
+            return
+        from backend.operations.bookings import pending
+
+        def locate(site, name):
+            self.site = site
+            self.locations[site] = name
+
+        pending(self.tx, self.actor, self.plan, self.now, self.add, locate)
+        from backend.transfers.cases import pending as transfers
+
+        transfers(self.tx, self.actor, self.plan, self.now, self.add, locate)
+        from backend.safety.register import pending as safety
+
+        safety(self.tx, self.actor, self.plan, self.now, self.add, locate)
         self.site = ""
 
     def operations(self):
@@ -441,6 +469,7 @@ def mount(router, run, store, demo, ward_gate, service_gate):
         def read(tx, actor, plan, now):
             view = Worklist(tx, actor, plan, now, source, before)
             view.clinic()
+            view.bookings()
             view.operations()
             if (
                 plan.get("outpatientV2")

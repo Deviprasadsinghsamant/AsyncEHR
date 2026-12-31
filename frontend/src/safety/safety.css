@@ -1,0 +1,16 @@
+.scoreRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.scoreRow > div {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid #dae6e7;
+  border-radius: 14px;
+  background: #f4f8fa;
+}
+.chartSearch {
+  align-items: end;
+}

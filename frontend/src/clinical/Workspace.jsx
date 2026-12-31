@@ -29,6 +29,7 @@ import { Directory } from "./Directory";
 import { Visit } from "./Visit";
 import { Catalogue } from "./Catalogue";
 import { Access, Personal, Reports } from "../portal/Patient";
+import { Feedback } from "../portal/Feedback";
 import { Timeline } from "./Timeline";
 import { Ledger } from "../billing/Ledger";
 import { Quote } from "../billing/Billing";
@@ -366,6 +367,7 @@ export function Workspace() {
         owner && "Privacy",
         staff.scope !== "Billing" && "Appointments",
         "Requests",
+        p?.feedbackAreas && "Feedback",
         ["Family", "Patient"].includes(staff.scope) && "Private notes",
       ]
     : p
@@ -638,6 +640,7 @@ export function Workspace() {
               <Privacy p={p} refresh={() => open(p.id)} />
             )}
             {tab === "Access" && <Access {...ctx} />}
+            {tab === "Feedback" && <Feedback {...ctx} />}
             {["Private notes", "Requests"].includes(tab) && (
               <Personal {...ctx} tab={tab} />
             )}

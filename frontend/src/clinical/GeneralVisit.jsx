@@ -4,6 +4,7 @@ import { Document } from "./Document";
 import { api, uuid } from "../shared/api";
 import { Button, Field, Form } from "../shared/UI";
 import { RecordHistory } from "./RecordHistory";
+import { KIND } from "./PrivateNotes";
 import { Access } from "../portal/Patient";
 
 export function GeneralVisit({ note, close, cache, dirty }) {
@@ -133,6 +134,9 @@ export function GeneralVisit({ note, close, cache, dirty }) {
             <small>
               Review each issued document before releasing it to the patient.
             </small>
+            <Button href={"/transfers#work-letter." + note.id + "."}>
+              Refer or transfer to another hospital
+            </Button>
             {p.timeline
               .filter((m) => p.documents.includes(m.id))
               .map((m) => (
@@ -140,7 +144,12 @@ export function GeneralVisit({ note, close, cache, dirty }) {
                   <div className="grow">
                     <strong>{m.kind}</strong>
                     <small>
-                      {m.status} · {m.released ? "Shared" : "Internal"}
+                      {m.status} ·{" "}
+                      {m.released
+                        ? "Shared"
+                        : m.kind === KIND
+                          ? "Only you"
+                          : "Internal"}
                     </small>
                   </div>
                   <Button
@@ -150,7 +159,7 @@ export function GeneralVisit({ note, close, cache, dirty }) {
                   >
                     View
                   </Button>
-                  {m.kind !== "Visit" && (
+                  {!["Visit", KIND].includes(m.kind) && (
                     <Button
                       onClick={safe(() =>
                         write("release", { id: m.id, release: !m.released }),
@@ -162,7 +171,7 @@ export function GeneralVisit({ note, close, cache, dirty }) {
                 </article>
               ))}
           </section>
-          <RecordHistory doctor p={p} read={read} />
+          <RecordHistory doctor p={p} read={read} write={write} />
         </>
       )}
       <details>

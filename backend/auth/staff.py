@@ -152,47 +152,96 @@ def login(store, phone, password, code="", *, owner=False):
     return key + "." + token
 
 
-def authenticate(get, cookie, logout=None, *, directory=False, owner=False):
+def session(get, cookie):
+    """The live session behind a cookie: its key, account and token digest."""
     key, _, token = cookie.partition(".")
     if key.startswith("staff-") and len(key) == 70 and key[6:].isalnum() and token:
         user = get(key)
+        mark = digest(token)
         if (
             user
             and user["enabled"]
             and (
                 not external()
-                or (user.get("totp") and digest(token) in user.get("mfa_sessions", []))
+                or (user.get("totp") and mark in user.get("mfa_sessions", []))
             )
-            and user["sessions"].get(digest(token), 0) > time.time()
+            and user["sessions"].get(mark, 0) > time.time()
         ):
-            if logout:
-                del user["sessions"][digest(token)]
-                logout(key, user)
-            elif owner:
-                if user["role"] != "Owner":
-                    raise HTTPException(403, "Administrator required.")
-            elif directory:
-                if user["role"] not in STAFF_ROLES:
-                    raise HTTPException(403, "Staff access required.")
-            elif user["role"] not in LEGACY:
-                raise HTTPException(
-                    403,
-                    "Workspace unavailable.",
-                    headers={
-                        "X-Workspace": workspace(user["role"])
-                        if workspace(user["role"])
-                        else "desk"
-                        if user["role"] == "Doctor"
-                        and (get("live") or {}).get("outpatientV2")
-                        else "directory"
-                    },
-                )
-            return {
-                k: user[k]
-                for k in ("id", "name", "role", "registration", "directoryScope")
-                if user.get(k)
-            }
+            return key, user, mark
     raise HTTPException(401, "Sign in to continue.")
+
+
+def lock(store, cookie):
+    """Pause this session. Every request is refused until the password is entered."""
+
+    def save(get, put):
+        key, user, mark = session(get, cookie)
+        held = [m for m in user.get("locked", []) if m in user["sessions"]]
+        if mark not in held:
+            put(key, dict(user, locked=[*held, mark]))
+        return user["name"]
+
+    return store.run(save)
+
+
+def unlock(store, cookie, password):
+    """Resume with the same person's password. Wrong tries count as failed sign-ins."""
+    key, user, _ = store.run(lambda get, put: session(get, cookie))
+    try:
+        valid = hasher.verify(user["password"], password)
+    except VerifyMismatchError:
+        valid = False
+    now = int(time.time())
+
+    def save(get, put):
+        _, current, mark = session(get, cookie)
+        failures = [t for t in current["failures"] if t > now - 900]
+        if len(failures) >= 5 or current["password"] != user["password"]:
+            return False
+        if valid:
+            current["locked"] = [m for m in current.get("locked", []) if m != mark]
+            failures = []
+        else:
+            failures.append(now)
+        current["failures"] = failures
+        put(key, current)
+        return valid
+
+    if not store.run(save):
+        raise HTTPException(403, "Check your password." + WAIT)
+
+
+def authenticate(get, cookie, logout=None, *, directory=False, owner=False):
+    key, user, mark = session(get, cookie)
+    if not logout and mark in user.get("locked", []):
+        raise HTTPException(423, "Screen locked. Enter your password to continue.")
+    if logout:
+        del user["sessions"][mark]
+        logout(key, user)
+    elif owner:
+        if user["role"] != "Owner":
+            raise HTTPException(403, "Administrator required.")
+    elif directory:
+        if user["role"] not in STAFF_ROLES:
+            raise HTTPException(403, "Staff access required.")
+    elif user["role"] not in LEGACY:
+        raise HTTPException(
+            403,
+            "Workspace unavailable.",
+            headers={
+                "X-Workspace": workspace(user["role"])
+                if workspace(user["role"])
+                else "desk"
+                if user["role"] == "Doctor"
+                and (get("live") or {}).get("outpatientV2")
+                else "directory"
+            },
+        )
+    return {
+        k: user[k]
+        for k in ("id", "name", "role", "registration", "directoryScope")
+        if user.get(k)
+    }
 
 
 if __name__ == "__main__":

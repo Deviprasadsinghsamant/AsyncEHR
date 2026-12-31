@@ -16,6 +16,19 @@ def current(tx, actor):
     ]
 
 
+def choices(tx, actor, site):
+    """The clinician's open and unfinished visits at one facility, to pick from."""
+    rows = {
+        t["id"]: t
+        for t in [
+            *current(tx, actor),
+            *tx.get("unfinished-" + actor["id"], {}).values(),
+        ]
+        if t.get("facility", site) == site
+    }
+    return [dict(value=k, label=t["name"]) for k, t in rows.items()]
+
+
 def owned(tx, actor, uid, now, patient=None):
     row = tx.get("encounter-" + ref(uid))
     check(

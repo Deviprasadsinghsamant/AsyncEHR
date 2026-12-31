@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button, Field, Check } from "../shared/UI";
 import { api, uuid, demographics, money } from "../shared/api";
+import { LegalLabel } from "../safety/LegalLabel";
 import { Observations } from "./Observations";
 
 export function Banner({ p, status, reload, dirty, entry }) {
@@ -41,6 +42,7 @@ export function Banner({ p, status, reload, dirty, entry }) {
       <small>
         {p.clinician} · {p.location} · {p.duty} · Form v{p.form.revision}
       </small>
+      {p.legal?.length > 0 && <LegalLabel numbers={p.legal} />}
       <div className="row">
         <span className="grow">
           <b>Allergies</b> · {p.profile.allergies || "Not recorded"}

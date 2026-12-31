@@ -1,6 +1,9 @@
 import { lazy, Suspense } from "react";
 const Pharmacy = lazy(() => import("./wards/Pharmacy"));
 const Hospital = lazy(() => import("./expansion/Hospital"));
+const Bookings = lazy(() => import("./operations/Bookings"));
+const Transfers = lazy(() => import("./transfers/Transfers"));
+const Safety = lazy(() => import("./safety/Safety"));
 const Wards = lazy(() => import("./wards/Wards"));
 import { Operations } from "./operations/Operations";
 import { Nursing } from "./nursing/Nursing";
@@ -10,6 +13,7 @@ import { api, portal } from "./shared/api";
 import { Brand, Form, Field, Button } from "./shared/UI";
 import { CareArt } from "./shared/CareArt";
 import { Connection } from "./shared/Connection";
+import { ScreenLock, stamp } from "./shared/ScreenLock";
 import { base, page, site } from "./shared/paths";
 import { Organisation, Activate } from "./admin/Organisation";
 import { Desk } from "./desk/Desk";
@@ -60,6 +64,7 @@ function Login() {
         <Form
           submit={async (d) => {
             await api(portal ? "portal/login" : "login", d);
+            if (!portal) stamp();
             location.reload();
           }}
           label="Sign in"
@@ -129,6 +134,24 @@ function App() {
   if (page === "/activate") return <Activate />;
   if (expired) return <Login />;
   if (["/diagnostics", "/billing"].includes(page)) return <Operations />;
+  if (page === "/bookings")
+    return (
+      <Suspense fallback={<p role="status">Loading tests…</p>}>
+        <Bookings />
+      </Suspense>
+    );
+  if (page === "/transfers")
+    return (
+      <Suspense fallback={<p role="status">Loading transfers…</p>}>
+        <Transfers />
+      </Suspense>
+    );
+  if (page === "/safety")
+    return (
+      <Suspense fallback={<p role="status">Loading safety & feedback…</p>}>
+        <Safety />
+      </Suspense>
+    );
   if (page === "/pharmacy")
     return (
       <Suspense fallback={<p>Loading pharmacy…</p>}>
@@ -165,5 +188,6 @@ createRoot(document.getElementById("root")).render(
   <>
     <Connection />
     <App />
+    <ScreenLock />
   </>,
 );

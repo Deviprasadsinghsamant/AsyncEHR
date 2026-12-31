@@ -239,6 +239,11 @@ export default function Stay({ home, census, r, save, tab, select }) {
       )}
       {!action ? (
         <div className="row">
+          {r.status === "Admitted" && doctor && me === r.doctor && !tr && (
+            <Button href={"/transfers#work-stay." + r.id + "."}>
+              Transfer to another hospital
+            </Button>
+          )}
           {actions.map((x, i) => (
             <Button
               key={x}

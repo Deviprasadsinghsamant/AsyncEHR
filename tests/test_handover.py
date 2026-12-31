@@ -106,6 +106,62 @@ class Handover(unittest.TestCase):
         self.run_export(restricted=True)
         self.assertIn("Synthetic private note", self.everything())
 
+    def test_registers_and_unsigned_private_answers(self):
+        now = "2026-01-10T10:00:00+05:30"
+        shared = dict(facility="f" * 32, created=now, updated=now, patient=self.uid)
+        self.rows["safety-" + "b" * 32] = dict(
+            shared,
+            id="b" * 32,
+            number="MLC-TEST01",
+            kind="legal",
+            category="Road accident",
+            status="Police informed",
+            label=HARMFUL,
+            injuries="Synthetic wound",
+            events=[dict(action="report", by="Synthetic Doctor", at=now, note="")],
+        )
+        self.rows["transfer-" + "c" * 32] = dict(
+            shared,
+            id="c" * 32,
+            number="TR-TEST01",
+            direction="Out",
+            kind="Transfer",
+            urgency="Urgent",
+            status="Arrived",
+            hospital="Synthetic Hospital",
+            label="Synthetic Person",
+            letter=dict(reason="Synthetic reason"),
+            events=[],
+        )
+        self.rows["encounter-" + "d" * 32] = dict(
+            id="d" * 32,
+            day="2026-01-10",
+            draft=dict(
+                complaint="Synthetic complaint",
+                specialtyFields=dict(
+                    mentalPrivate="Synthetic secret", mentalRisk="Synthetic risk"
+                ),
+            ),
+        )
+        self.run_export()
+        self.assertEqual(
+            [r["Number"] for r in table(self.root, "safety-register")], ["MLC-TEST01"]
+        )
+        self.assertEqual(
+            [r["Hospital"] for r in table(self.root, "transfers")],
+            ["Synthetic Hospital"],
+        )
+        page = (self.root / "registers.html").read_text("utf8")
+        for text in ("Synthetic wound", "Synthetic Doctor", "Synthetic reason"):
+            self.assertIn(text, page)
+        self.assertNotIn("<script>", page)
+        text = self.everything()
+        self.assertIn("Synthetic risk", text)
+        self.assertNotIn("Synthetic secret", text)
+        self.root = self.root.with_name("approved")
+        self.run_export(restricted=True)
+        self.assertIn("Synthetic secret", self.everything())
+
     def test_an_existing_folder_is_never_reused(self):
         self.run_export()
         with self.assertRaises(FileExistsError):

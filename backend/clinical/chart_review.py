@@ -125,7 +125,10 @@ def context(tx, p, data, now):
 
         require(validated["entry"] == row["id"], "Visit changed.")
         extend(tx, row, raw, validated, now)
-        current["specialtyFields"] = validated["specialtyFields"]
+        hidden = row["form"].get("private", []) if row.get("form") else []
+        current["specialtyFields"] = {
+            k: v for k, v in validated["specialtyFields"].items() if k not in hidden
+        }
         intake = tx.get("intake-" + row["id"], {})
         superseded = {v.get("supersedes") for v in intake.get("values", [])}
         current["measurements"] = [
@@ -139,7 +142,10 @@ def context(tx, p, data, now):
     )
     history = []
     meta = [
-        x for x in p["timeline"] if x["kind"] in ("Visit", "Prescription", "Addendum")
+        x
+        for x in p["timeline"]
+        if x["kind"] in ("Visit", "Prescription", "Addendum")
+        and not x.get("authorOnly")
     ]
     check(len(meta) <= 60, "History exceeds the review limit. Review manually.", 413)
     tx.prefetch(["document-" + entry["id"] for entry in meta])

@@ -1,0 +1,134 @@
+{
+ "rules": [
+  [
+   "\\b(mri|mra|mrcp|mrv|magnetic resonance)\\b",
+   [
+    "implant",
+    "pregnancy"
+   ]
+  ],
+  [
+   "\\b(ct|cect|hrct|ncct|pet|x-?ray|radiograph|mammogra\\w*|fluoroscop\\w*|barium|dexa|nuclear|bone scan|angiogra\\w*|urogra\\w*|ivp|hsg|opg)\\b",
+   [
+    "pregnancy"
+   ]
+  ],
+  [
+   "\\b(contrast|cect|angiogra\\w*|urogra\\w*|ivp|gadolinium)\\b",
+   [
+    "contrast"
+   ]
+  ]
+ ],
+ "labels": {
+  "pregnancy": "Possible pregnancy",
+  "implant": "Pacemaker, implant or metal",
+  "contrast": "Kidney disease or contrast reaction"
+ },
+ "hints": {
+  "pregnancy": "pregnan\\w*|antenatal|gravida",
+  "implant": "pacemaker|\\bicd\\b|cochlear|aneurysm clip|metal(?:lic)? (?:implant|foreign body)",
+  "contrast": "\\bckd\\b|kidney disease|kidney failure|renal (?:failure|disease|impairment)|dialysis|contrast|iodinated|gadolinium"
+ },
+ "denial": "\\b(?:no|not|denies|denied|without|nil|negative for)\\b[^.;,\\n]*$",
+ "notes": [
+  "history",
+  "current",
+  "allergies",
+  "complaint",
+  "assessment"
+ ],
+ "cases": [
+  {
+   "name": "MRI brain",
+   "category": "Imaging",
+   "draft": {
+    "history": "Pacemaker since 2020"
+   },
+   "expected": [
+    "implant"
+   ]
+  },
+  {
+   "name": "MRI brain",
+   "category": "Imaging",
+   "draft": {
+    "history": "No pacemaker. Not pregnant."
+   },
+   "expected": []
+  },
+  {
+   "name": "MRI brain",
+   "category": "Imaging",
+   "draft": {
+    "history": "No fever, pacemaker in place"
+   },
+   "expected": [
+    "implant"
+   ]
+  },
+  {
+   "name": "Chest X-ray",
+   "category": "Imaging",
+   "draft": {
+    "complaint": "20 weeks pregnant with cough"
+   },
+   "expected": [
+    "pregnancy"
+   ]
+  },
+  {
+   "name": "CECT abdomen",
+   "category": "Imaging",
+   "draft": {
+    "history": "CKD stage 3"
+   },
+   "expected": [
+    "contrast"
+   ]
+  },
+  {
+   "name": "CT head",
+   "category": "Imaging",
+   "draft": {
+    "history": "CKD stage 3"
+   },
+   "expected": []
+  },
+  {
+   "name": "CT angiography",
+   "category": "Imaging",
+   "draft": {
+    "allergies": "Rash with contrast; pregnant"
+   },
+   "expected": [
+    "pregnancy",
+    "contrast"
+   ]
+  },
+  {
+   "name": "Ultrasound abdomen",
+   "category": "Imaging",
+   "draft": {
+    "history": "Pacemaker, pregnant, CKD"
+   },
+   "expected": []
+  },
+  {
+   "name": "Pregnancy test",
+   "category": "Laboratory",
+   "draft": {
+    "history": "Pregnant"
+   },
+   "expected": []
+  },
+  {
+   "name": "MRI spine",
+   "category": "Imaging",
+   "draft": {
+    "current": "Denies metal implant"
+   },
+   "expected": []
+  }
+ ]
+}

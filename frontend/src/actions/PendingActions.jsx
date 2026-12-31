@@ -13,6 +13,7 @@ import {
 import { goToWork } from "./target";
 import "./actions.css";
 import { RequestPanel, Shift } from "./Workflow";
+import { PrivateReview } from "../clinical/PrivateNotes";
 
 const periods = [
   ["all", "Open", "inbox"],
@@ -128,7 +129,7 @@ export function PendingActions({
     show(20);
   }
   function open(x) {
-    if (["referral", "case", "delivery"].includes(x.kind)) {
+    if (["referral", "case", "delivery", "private"].includes(x.kind)) {
       select(x);
       dialog.current?.closest("dialog")?.scrollTo(0, 0);
       return;
@@ -157,11 +158,15 @@ export function PendingActions({
                   ? "Referral"
                   : selected.kind === "delivery"
                     ? "Delivery recovery"
-                    : "Patient request"}
+                    : selected.kind === "private"
+                      ? "Private notes"
+                      : "Patient request"}
               </b>
             </div>
             {selected.kind === "referral" ? (
               <Referrals staff={staff} focus={selected.id} refresh={back} />
+            ) : selected.kind === "private" ? (
+              <PrivateReview selected={selected} back={back} />
             ) : (
               <RequestPanel
                 selected={selected}

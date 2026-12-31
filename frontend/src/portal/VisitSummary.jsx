@@ -205,6 +205,26 @@ export function VisitSummary({ p, staff, change, read, hi, setHindi }) {
             </Button>
           </article>
         )}
+        {p.overview?.tests?.length > 0 && (
+          <article>
+            <h3>{text("Booked tests", "तय जाँच")}</h3>
+            {p.overview.tests.map((x) => (
+              <div key={x.name + x.start}>
+                <strong>
+                  {day(x.start + "+05:30")} · {time(x.start + "+05:30")} IST
+                </strong>
+                <p>
+                  {x.name} · {x.room}
+                </p>
+                {x.preparation && (
+                  <small>
+                    {text("Before you come", "आने से पहले")} · {x.preparation}
+                  </small>
+                )}
+              </div>
+            ))}
+          </article>
+        )}
         {scope === "Patient" && p.queueEnabled && (
           <article>
             <h3>{text("Queue at last update", "पिछले अपडेट पर कतार")}</h3>

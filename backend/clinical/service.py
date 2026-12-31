@@ -14,6 +14,7 @@ from backend.clinical import (
     forms,
     metrics,
     privacy,
+    private,
     progress,
     referrals,
 )
@@ -68,7 +69,7 @@ def audit(tx, actor, action, patient, now, target=""):
 
 def visible(item, actor):
     if item.get("authorOnly") and actor["role"] != "Patient":
-        return item["authorOnly"] == actor["id"]
+        return private.readable(item, actor)
     if actor["role"] == "Doctor":
         return item["kind"] in (
             "Visit",
@@ -77,12 +78,17 @@ def visible(item, actor):
             "Summary",
             "Discharge",
             "Referral outcome",
+            "Referral letter",
+            "Transfer letter",
+            "Referral received",
+            "Referral reply",
             "Imported summary",
             "Prescription",
             "Image",
             "Report",
             "Result",
             "Addendum",
+            private.KIND,
         )
     if actor["role"] == DENTIST:
         return True
@@ -105,7 +111,7 @@ def patient_view(tx, p, actor):
     }
     if actor.get("scope") == "Patient":
         result["card"] = p.get("card", "")
-    result["timeline"] = [m for m in p["timeline"] if visible(m, actor)]
+    result["timeline"] = private.timeline(p["timeline"], actor, visible)
     if actor["role"] == DENTIST or actor.get("scope") == "Patient":
         result["progress"] = progress.view(p, actor["role"] == DENTIST, today())
     if actor.get("scope") != "Billing":
@@ -121,6 +127,7 @@ def patient_view(tx, p, actor):
         result["aiAllowed"] = dictation.permitted(p)
         result["aiScope"] = dictation.scope()
         result["reports"] = p.get("reports", [])
+        result["legal"] = list(p.get("legal", {}).values())
     elif actor.get("scope") == "Patient":
         result["delegates"] = privacy.grants(p, today())
         result["reports"] = [
@@ -153,6 +160,11 @@ def patient_view(tx, p, actor):
         ]
         if tx.get("live", {}).get("outpatientV2"):
             from backend.actions.routing import options
+            from backend.safety import register
+
+            if actor["scope"] in ("Patient", "Family"):
+                result["feedback"] = register.mine(tx, actor["id"])
+                result["feedbackAreas"] = list(register.AREAS)
 
             result["requestSites"] = options(tx, tx.get(DIRECTORY_KEY), today().date())
     return result
@@ -232,7 +244,9 @@ def read(tx, actor, cmd, now):
         check(visible(doc, actor), "Document unavailable.", 403)
         if doc["kind"] == "Report":
             doc["pages"] = reports.pages(tx, doc)
-        return doc
+        if doc["kind"] == private.KIND and doc["authorOnly"] == actor["id"]:
+            doc["colleagues"] = private.colleagues(tx, actor)
+        return private.present(doc, actor)
     raise HTTPException(403, "Not authorized.")
 
 
@@ -366,6 +380,10 @@ def write(tx, actor, cmd, now, demo):
             tx.put(key, entries)
         elif action == "request":
             task(tx, p, d, actor, now)
+        elif action == "feedback" and tx.get("live", {}).get("outpatientV2"):
+            from backend.safety import register as safety
+
+            safety.from_portal(tx, p, actor, now, d)
         else:
             raise HTTPException(403, "Not authorized.")
         return response
@@ -411,6 +429,7 @@ def write(tx, actor, cmd, now, demo):
         check(
             visible(meta, actor)
             and not meta.get("accountSite")
+            and not meta.get("authorOnly")
             and meta["kind"]
             in FINANCIAL | {"Summary", "Prescription", "Image", "Addendum"},
             "This record cannot be released.",
@@ -580,7 +599,9 @@ def write(tx, actor, cmd, now, demo):
     elif action == "correct":
         target = document(tx, p, d.get("id"))
         require(
-            target["kind"] in ("Visit", "Prescription", "Summary", "Image"),
+            target["kind"]
+            in ("Visit", "Prescription", "Summary", "Image", private.KIND)
+            and target.get("authorOnly", actor["id"]) == actor["id"],
             "Choose a clinical document.",
         )
         meta = find(p["timeline"], target["id"])
@@ -597,8 +618,15 @@ def write(tx, actor, cmd, now, demo):
             meta["released"],
         )
         meta["correction"] = correction["id"]
+        if meta.get("authorOnly"):
+            # The reason can repeat private details, so it follows the same rule.
+            correction.update(
+                authorOnly=meta["authorOnly"], allowed=dict(meta.get("allowed", {}))
+            )
         if meta["released"]:
             notify(tx, p["id"], "update", now)
+    elif action in private.ACTIONS:
+        response["target"] = private.change(tx, p, actor, action, d, now)["id"]
     elif action == "image":
         image_record(tx, p, d, actor, now)
     elif action == "recall":
@@ -663,6 +691,7 @@ def perform(store, cookie, cmd, portal=False, demo=False, scoped=None):
                     "document",
                     "release",
                     "correct",
+                    *private.ACTIONS,
                     "ai-permission",
                     "access",
                     "grant",

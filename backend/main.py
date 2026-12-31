@@ -111,6 +111,9 @@ async def protect(request: Request, call_next):
                     "hospital",
                     "pharmacy",
                     "diagnostics",
+                    "bookings",
+                    "transfers",
+                    "safety",
                     "billing",
                     "display",
                     "care",
@@ -236,6 +239,9 @@ def hospital_workspace():
 @app.get("/desk/settings")
 @app.get("/nursing")
 @app.get("/diagnostics")
+@app.get("/bookings")
+@app.get("/transfers")
+@app.get("/safety")
 @app.get("/billing")
 @app.get("/activate")
 @app.get("/care")

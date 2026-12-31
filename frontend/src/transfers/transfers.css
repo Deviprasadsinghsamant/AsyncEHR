@@ -1,0 +1,26 @@
+.letterDialog .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.letterDialog small {
+  display: block;
+}
+.letterDialog .spec {
+  border: 1px solid #dae6e7;
+  border-radius: 14px;
+  padding: 14px;
+  background: #f4f8fa;
+  min-width: 0;
+}
+.letterDialog .lines {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.linkCode {
+  display: block;
+  font-size: 1.1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

@@ -148,6 +148,18 @@ class Continuity(unittest.TestCase):
             self.b, "investigate", name="Complete blood count", category="Laboratory"
         )
         order = self.info()["tests"][0]
+        # The ward warns about a repeat and refuses it until someone gives a reason.
+        shown = self.detail(self.r, c=self.b)["care"]["orderAlerts"]["recent"]
+        self.assertEqual([x["name"] for x in shown], ["Complete blood count"])
+        self.assertNotIn("orderAlerts", self.info()["care"])
+        self.do(
+            self.b,
+            "investigate",
+            422,
+            name="Complete blood count",
+            category="Laboratory",
+        )
+        self.assertEqual(self.info()["tests"], [order])
         self.now += timedelta(days=1, hours=1)
         self.do(
             self.b,

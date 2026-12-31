@@ -1,0 +1,105 @@
+.offerLine {
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: #0b4f49;
+  background: #e8f5f2;
+  border-radius: 14px;
+  padding: 14px;
+}
+.askLine {
+  border-left: 4px solid #0f8b7d;
+  padding: 4px 0 4px 12px;
+}
+.bookTest .spec,
+.ops .weekdays {
+  border: 1px solid #dae6e7;
+  border-radius: 14px;
+  padding: 14px;
+}
+.bookTest .spec {
+  background: #f4f8fa;
+}
+.bookTest small {
+  display: block;
+}
+.bookTest .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bookTest fieldset,
+dialog fieldset {
+  min-width: 0;
+}
+.dayStrip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+}
+.dayPick,
+.timeGrid button {
+  flex-direction: column;
+  gap: 2px;
+  font: inherit;
+  cursor: pointer;
+  min-height: 48px;
+  padding: 8px;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #c9d9da;
+  border-radius: 12px;
+}
+.dayPick b,
+.dayPick small,
+.timeGrid small {
+  display: block;
+}
+.dayPick.Full {
+  background: #fff4ee;
+  border-color: #e6bda9;
+}
+.dayPick:disabled {
+  cursor: default;
+  color: #55676d;
+  background: #eef2f3;
+}
+.dayPick[aria-pressed="true"],
+.timeGrid button[aria-pressed="true"] {
+  color: #fff;
+  background: #0b6b61;
+  border-color: #0b6b61;
+}
+.dayPick[aria-pressed="true"] b,
+.dayPick[aria-pressed="true"] small,
+.timeGrid button[aria-pressed="true"] small {
+  color: #fff;
+}
+.timeGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  max-height: 240px;
+  overflow: auto;
+}
+.weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.fullTag,
+.urgentTag {
+  color: #993315;
+}
+.ops .nextUp {
+  background: #e8f5f2;
+  border-radius: 12px;
+  padding-inline: 12px;
+}
+.notice.orderAlert {
+  color: #5c2410;
+  background: #fff4ee;
+  border: 1px solid #e6bda9;
+}
+.notice.orderAlert b {
+  color: #993315;
+}

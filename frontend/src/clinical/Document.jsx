@@ -111,6 +111,17 @@ export function Details({ data, labels = data.signedForm?.fields }) {
     </dl>
   );
 }
+const letters = {
+  need: "What is needed",
+  condition: "Present condition",
+  treatment: "Treatment given",
+  awaited: "Results still awaited",
+  precautions: "Infection or other precautions",
+  policeCase: "Police case",
+  contactPerson: "Contact",
+  doctorRegistration: "Doctor’s registration",
+  agreedBy: "Consent given by",
+};
 export function Document({ doc, close, children }) {
   const issued = ["Result", "Discharge"].includes(doc.kind) || doc.accountSite;
   const printable = ["Summary", "Prescription"].includes(doc.kind);
@@ -137,7 +148,23 @@ export function Document({ doc, close, children }) {
             {doc.status} · {doc.id}
           </small>
 
-          <Details data={doc.content} />
+          {doc.content.notes && doc.kind === "Private notes" ? (
+            <Details
+              data={doc.content.notes}
+              labels={Object.fromEntries(
+                Object.keys(doc.content.notes).map((k) => [k, k]),
+              )}
+            />
+          ) : (
+            <Details
+              data={doc.content}
+              labels={
+                /^(Referral|Transfer) (letter|received)$/.test(doc.kind)
+                  ? letters
+                  : undefined
+              }
+            />
+          )}
           {doc.content.image && (
             <img
               src={"data:" + doc.content.mime + ";base64," + doc.content.image}

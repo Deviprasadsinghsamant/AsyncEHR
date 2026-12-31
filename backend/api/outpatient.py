@@ -110,7 +110,9 @@ def outpatient(store, cookie, demo, clock):
         return run(request, read)
 
     @router.get("/clinical-quality/report")
-    def quality_report(request: Request, service: str, revision: int, start: str, end: str):
+    def quality_report(
+        request: Request, service: str, revision: int, start: str, end: str
+    ):
         def read(tx, actor, plan, now):
             return quality.report(tx, actor, plan, now, service, revision, start, end)
 
@@ -141,7 +143,15 @@ def outpatient(store, cookie, demo, clock):
                 services=services,
                 packs={k: forms.pack(plan["items"][k]["specialty"]) for k in services},
                 detailed={
-                    k: dict(name=name, headings=list(forms.headings(name).values()))
+                    k: dict(
+                        name=name,
+                        headings=list(forms.headings(name).values()),
+                        private=[
+                            label
+                            for key, label in forms.headings(name).items()
+                            if key in forms.PRIVATE
+                        ],
+                    )
                     for k in services
                     if (name := forms.detailed(plan["items"][k]["specialty"]))
                 },
@@ -378,5 +388,14 @@ def outpatient(store, cookie, demo, clock):
     from backend.api.history import mount as history
 
     history(router, run, Mutation, store, demo, ward_gate, services_gate)
+    from backend.api.bookings import mount as bookings
+
+    bookings(router, run, Mutation)
+    from backend.api.transfers import mount as transfers
+
+    transfers(router, run, Mutation)
+    from backend.api.safety import mount as safety
+
+    safety(router, run, Mutation)
     mount(router, run, Mutation)
     return router

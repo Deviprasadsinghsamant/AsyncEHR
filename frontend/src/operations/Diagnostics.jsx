@@ -6,6 +6,7 @@ import { Pages, errorBox } from "./Parts";
 import { choices } from "./client";
 import { sides } from "./OrderFields";
 import { LabExchange } from "../interop/Exchange";
+import { BookTest } from "./BookTest";
 
 const labels = {
   accept: "Accept order",
@@ -36,6 +37,16 @@ const labels = {
   "link-file": "Link reviewed file",
   "review-file": "Review upload",
   takeover: "Take over work",
+  "offer-again": "Offer the test again",
+  booked: "Time booked",
+  moved: "Time changed",
+  freed: "Booking cancelled",
+  missed: "Missed",
+  refused: "Patient refused",
+  later: "Patient will decide later",
+  arrived: "Arrived",
+  safety: "Safety answers",
+  cleared: "Cleared for test",
 };
 function Command({ action, row, today, submit }) {
   const lab = row.category === "Laboratory",
@@ -118,6 +129,22 @@ function Command({ action, row, today, submit }) {
         </>
       )}
       {action === "perform" && !lab && input("study", "External study ID")}
+      {action === "perform" && row.booking?.room && !lab && (
+        <div className="grid">
+          <Field
+            name="site"
+            label="Body part scanned"
+            defaultValue={row.booking.site}
+            maxLength={100}
+          />
+          <Field
+            name="side"
+            label="Side"
+            defaultValue={row.booking.side}
+            options={sides}
+          />
+        </div>
+      )}
       {["report", "correct"].includes(action) && (
         <>
           {row.service?.template && (
@@ -280,6 +307,7 @@ export function Diagnostics({ initial, query, post, staff, today, busy }) {
     [action, select] = useState(""),
     [doc, show] = useState(),
     [receipt, setReceipt] = useState(null),
+    [booking, book] = useState(false),
     [filter, search] = useState("");
   const seq = useRef(0);
   async function load(id, page = -1) {
@@ -430,8 +458,24 @@ export function Diagnostics({ initial, query, post, staff, today, busy }) {
                 .filter(Boolean)
                 .join(" · ")}
             </div>
+            {r.repeat && <p>Repeat test · {r.repeat}</p>}
+            {r.precaution && (
+              <p className="notice">Safety note · {r.precaution}</p>
+            )}
+            {r.refused && (
+              <p className="notice">
+                Patient refused this test · {r.refused.reason} · {r.refused.by}.
+                Cancel the order or offer it again.
+              </p>
+            )}
+            {r.safetyHold && (
+              <p className="notice">
+                A doctor must clear the safety answers before this test.
+              </p>
+            )}
             {r.booking && (
               <small>
+                {r.booking.arrived && "Arrived · "}
                 {r.booking.modality} · {r.booking.resource} ·{" "}
                 {r.booking.start.replace("T", " ")} IST · {r.booking.site} ·{" "}
                 {r.booking.side}
@@ -530,8 +574,22 @@ export function Diagnostics({ initial, query, post, staff, today, busy }) {
               </p>
             ))}
             <div className="chips">
+              {r.rooms &&
+                ["Ordered", "Accepted", "Scheduled"].includes(r.status) &&
+                !r.refused && (
+                  <Button
+                    icon="calendar"
+                    disabled={busy}
+                    onClick={() => book(true)}
+                  >
+                    {r.booking ? "Booking" : "Book a time"}
+                  </Button>
+                )}
               {r.actions
                 .filter((a) => !a.startsWith("partner-"))
+                .filter(
+                  (a) => !r.rooms || !["schedule", "unschedule"].includes(a),
+                )
                 .filter(
                   (a) =>
                     (a !== "link-file" && a !== "review-file") ||
@@ -637,6 +695,15 @@ export function Diagnostics({ initial, query, post, staff, today, busy }) {
         </>
       )}
       {doc && <Document doc={doc} close={() => show(null)} />}
+      {booking && r && (
+        <BookTest
+          facility={r.facility}
+          id={r.id}
+          urgentDesk
+          close={() => book(false)}
+          done={() => load(r.id)}
+        />
+      )}
     </>
   );
 }

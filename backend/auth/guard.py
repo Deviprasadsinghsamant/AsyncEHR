@@ -182,7 +182,7 @@ def guard(request):
     if path.startswith("/api/"):
         rate = (
             logins
-            if path.endswith(("/login", "/activate", "/password"))
+            if path.endswith(("/login", "/activate", "/password", "/unlock"))
             else operations
         )
         if not rate.permit(visitor(request)):

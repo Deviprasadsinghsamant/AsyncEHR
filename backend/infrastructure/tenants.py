@@ -19,7 +19,17 @@ def default_id():
     return os.environ.get("CLINIC_ID", "asyncbros")
 
 
+class Foreign(tuple):
+    """An address in another clinic. Only agreed clinic links may create one."""
+
+
+def foreign(code, name):
+    return Foreign((code, name))
+
+
 def key(code, name):
+    if isinstance(name, Foreign):
+        return key(*name)
     return (code, name) if code and code != default_id() else name
 
 

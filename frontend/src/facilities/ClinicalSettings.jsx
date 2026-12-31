@@ -142,6 +142,10 @@ export function ClinicalSettings({ data, index, facility, refresh }) {
                         draft. A doctor in this specialty should review them
                         before you publish. They stay in the clinic’s notes and
                         are not part of the patient summary.
+                        {extra.private.length > 0 &&
+                          " Only the doctor who writes them can open: " +
+                            extra.private.join(", ") +
+                            "."}
                       </small>
                     </>
                   )}

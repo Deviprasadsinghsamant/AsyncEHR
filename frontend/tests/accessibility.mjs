@@ -20,13 +20,14 @@ const visits = [
   ["", null, ["/desk", "/portal", "/activate"]],
   ["", "9000000000", ["/desk", "/care", "/registration"]],
   ["portal", "demo-patient", ["/portal"]],
-  [second, "9000000001", ["/desk"]],
+  [second, "9000000001", ["/desk", "/bookings", "/transfers", "/safety"]],
   [
     second,
     "9000000088",
     ["/desk", "/desk/settings", "/wards", "/hospital", "/diagnostics"],
   ],
-  [second, "9000000077", ["/nursing"]],
+  [second, "9000000000", ["/bookings", "/transfers", "/safety"]],
+  [second, "9000000077", ["/nursing", "/safety"]],
   [second, "9000000061", ["/diagnostics"]],
   [second, "9000000065", ["/billing"]],
   [second, "9000000066", ["/pharmacy"]],
@@ -39,6 +40,27 @@ const panels = [
   ["Pending actions"],
   ["Open menu"],
 ];
+// Forms on the shared registers. A button that a role does not have is skipped.
+const forms = {
+  "/bookings": [
+    ["Offer time"],
+    ["Day list"],
+    ["Rooms"],
+    ["Rooms", "Add a room"],
+  ],
+  "/transfers": [
+    ["Patient coming here"],
+    ["Refer or transfer"],
+    ["Linked hospitals"],
+    ["Open"],
+  ],
+  "/safety": [
+    ["Open a police case"],
+    ["Report an incident"],
+    ["Record feedback"],
+    ["Open"],
+  ],
+};
 
 // Runs inside the page and returns a list of faults.
 function inspect() {
@@ -254,8 +276,11 @@ try {
         };
         await open(path);
         await report("");
-        if (!account || !["/desk", "/portal"].includes(path)) continue;
-        for (const steps of panels) {
+        if (!account) continue;
+        const extra = ["/desk", "/portal"].includes(path)
+          ? panels
+          : forms[path] || [];
+        for (const steps of extra) {
           await open(path);
           let found = true;
           for (const step of steps) {
@@ -264,7 +289,7 @@ try {
             );
             await pause(900);
           }
-          if (found) await report(steps.at(-1));
+          if (found) await report(steps.join(" > "));
         }
       }
     await send("Target.disposeBrowserContext", { browserContextId });

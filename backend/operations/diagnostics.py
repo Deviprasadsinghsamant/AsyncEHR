@@ -23,7 +23,14 @@ from backend.clinical.records import (
 from backend.documents import reports
 from backend.interop import lab
 from backend.notifications.reminders import notify
-from backend.operations.common import OPERATOR, VERIFY, book, clinicians, publish
+from backend.operations import alerts, slots
+from backend.operations.common import (
+    OPERATOR,
+    VERIFY,
+    book,
+    clinicians,
+    publish,
+)
 
 TYPES = ("Laboratory", "Imaging")
 PRE = ("Ordered", "Accepted", "Collected", "Received", "Scheduled", "External")
@@ -88,18 +95,20 @@ def details(tx, encounter, raw, draft):
             not service or category == service["category"],
             "The order type differs from the service book.",
         )
-        result.append(
-            dict(
-                name=name,
-                category=category,
-                destination=destination,
-                priority=priority,
-                side=side,
-                site=string(d.get("site", ""), 100, True),
-                instructions=string(d.get("instructions", ""), 500, True),
-                code=(service or {}).get("code", ""),
-            )
+        item = dict(
+            name=name,
+            category=category,
+            destination=destination,
+            priority=priority,
+            side=side,
+            site=string(d.get("site", ""), 100, True),
+            instructions=string(d.get("instructions", ""), 500, True),
+            code=(service or {}).get("code", ""),
         )
+        for field, limit in (("repeat", 80), ("precaution", 300)):
+            if d.get(field):
+                item[field] = string(d[field], limit)
+        result.append(item)
     draft["orderDetails"] = result
 
 
@@ -161,6 +170,7 @@ def save(tx, row, actor, now, action, reason=""):
     ):
         log["recipient"] = row.get("handover", {}).get("to", row.get("cover", ""))
     row.setdefault("events", []).append(log)
+    slots.sync(tx, row, now)
     summary = {
         k: row[k]
         for k in (
@@ -196,9 +206,13 @@ def save(tx, row, actor, now, action, reason=""):
         "released",
         "chase",
         "contact",
+        "refused",
+        "safetyHold",
     ):
         if field in row:
-            summary[field] = bool(row[field]) if field == "contact" else row[field]
+            summary[field] = (
+                bool(row[field]) if field in ("contact", "refused") else row[field]
+            )
     if row.get("booking"):
         summary["scheduled"] = row["booking"]["start"]
     if row.get("wardReview"):
@@ -210,7 +224,7 @@ def save(tx, row, actor, now, action, reason=""):
     mark(tx, "orders-" + row["facility"], row["page"])
     critical = "critical-" + row["facility"]
     if row["urgent"] or row.get("flagged"):
-        alerts = tx.get(critical, {})
+        flagged = tx.get(critical, {})
         row["flagged"] = bool(
             row["urgent"]
             and (
@@ -220,10 +234,10 @@ def save(tx, row, actor, now, action, reason=""):
             )
         )
         if row["flagged"]:
-            alerts[row["id"]] = summary
+            flagged[row["id"]] = summary
         else:
-            alerts.pop(row["id"], None)
-        tx.put(critical, alerts)
+            flagged.pop(row["id"], None)
+        tx.put(critical, flagged)
     from backend.billing import reconciliation
 
     reconciliation.order(tx, row, action, now)
@@ -236,6 +250,8 @@ def create(tx, encounter, patient, draft, actor, now):
     live = tx.get("live", {})
     site = encounter["facility"]
     draft["requests"] = []
+    alerts.review(tx, patient, draft["orderDetails"], now, draft)
+    created = []
     for item in draft["orderDetails"]:
         external = item["destination"] == "External"
         features.ensure(live, "diagnostics.order", now, site)
@@ -270,8 +286,12 @@ def create(tx, encounter, patient, draft, actor, now):
             samples=[],
             versions=[],
         )
+        if encounter.get("ward"):
+            row["ward"] = encounter["ward"]
         save(tx, row, actor, now, "Ordered")
+        created.append(row)
         draft["requests"].append(dict(item, id=key, status=status))
+    alerts.note(tx, created, now)
     encounter["orders"] = [r["id"] for r in draft["requests"]]
 
 
@@ -315,6 +335,8 @@ def available(tx, row, actor, now):
             return []
         if status in PRE and not row.get("uploadDue"):
             actions.append("cancel")
+        if row.get("refused") and status in PRE:
+            actions.append("offer-again")
         if status == "External":
             actions.extend(
                 ["review-file"]
@@ -352,7 +374,8 @@ def available(tx, row, actor, now):
             actions += ["verify", "return"]
         if row["urgent"] and not row.get("contact"):
             actions.append("contact")
-    elif status == "Ordered":
+    elif status == "Ordered" or (status == "Scheduled" and not row.get("operator")):
+        # Reception may book a scan before an operator accepts it.
         actions = ["accept", "decline"]
     elif mine or status == "Final":
         if status == "Accepted":
@@ -380,6 +403,7 @@ def drill(tx, r, actor, now):
     result = dict(
         r,
         actions=available(tx, r, actor, now),
+        rooms=bool(slots.choices(tx, r)),
         patientHeader=dict(
             name=p["name"], dob=p.get("dob"), age=p.get("age"), ending=p["phone"][-4:]
         ),
@@ -429,6 +453,7 @@ def drill(tx, r, actor, now):
 
 
 def reserve(tx, r, d, now):
+    check(not slots.choices(tx, r), "Book this test from Tests & scans.")
     try:
         start = datetime.fromisoformat(string(d.get("start"), 19))
     except ValueError:
@@ -565,6 +590,14 @@ def verify(tx, r, p, actor, now, d):
     alert(tx, r, now)
 
 
+def seen(tx, r, p, now):
+    """The patient's part is over, so the room queue and their portal move on."""
+    if (r.get("booking") or {}).get("room"):
+        slots.mark(tx, r, state="Done", finished=now.isoformat())
+        if p.get("testSlots", {}).pop(r["id"], None):
+            tx.put(record_key(p["id"]), p)
+
+
 def change(tx, site, actor, now, action, d):
     r = get_order(tx, site, actor, d.get("id"), now)
     check(
@@ -608,7 +641,9 @@ def change(tx, site, actor, now, action, d):
     elif action in ("accept", "takeover"):
         r.update(operator=actor["id"], operatorName=actor["name"])
         if action == "accept":
-            r.update(status="Accepted", queue=string(d.get("queue"), 80))
+            r["queue"] = string(d.get("queue"), 80)
+            if r["status"] == "Ordered":
+                r["status"] = "Accepted"
             r["service"] = next(
                 (
                     x
@@ -621,16 +656,17 @@ def change(tx, site, actor, now, action, d):
                 None,
             )
     elif action in ("decline", "cancel", "unschedule"):
-        if r["status"] == "Scheduled":
-            booking = r.pop("booking")
-            slots = tx.get(booking["key"])
-            slots.pop(r["id"])
-            tx.put(booking["key"], slots)
+        if r.get("booking"):
+            slots.release(tx, r, now)
+            p.get("testSlots", {}).pop(r["id"], None)
+            tx.put(record_key(p["id"]), p)
+        r.pop("refused", None)
         if action == "unschedule":
             r["status"] = "Accepted"
         else:
             r["status"] = "Declined" if action == "decline" else "Cancelled"
             r["review"] = "Pending" if action == "decline" else "Action recorded"
+            alerts.forget(tx, r)
             for x in p.get("reports", []):
                 if x.get("order") == r["id"] and x["status"] == "Requested":
                     reports.change_report(p, x, actor, now, "cancel-report")
@@ -649,6 +685,7 @@ def change(tx, site, actor, now, action, d):
             )
         )
         r["status"] = "Collected"
+        seen(tx, r, p, now)
     elif action in ("receive", "reject"):
         sample = r["samples"][-1]
         check(
@@ -661,15 +698,27 @@ def change(tx, site, actor, now, action, d):
         else:
             sample.update(received=timestamp)
             r["status"] = "Received"
+    elif action == "offer-again":
+        r.pop("refused")
     elif action == "schedule":
         reserve(tx, r, d, now)
         r["status"] = "Scheduled"
     elif action == "perform":
         if r["category"] == "Imaging":
+            booking = r["booking"]
             check(
-                r["booking"]["start"] <= now.replace(tzinfo=None).isoformat(),
+                booking["start"] <= now.replace(tzinfo=None).isoformat()
+                or booking.get("arrived"),
                 "The scan slot has not started yet.",
             )
+            slots.ready(r)
+            if booking.get("room"):
+                side = d.get("side")
+                require(
+                    side in SIDES[1:] and r["side"] in ("Unspecified", side),
+                    "Confirm the ordered side.",
+                )
+                booking.update(side=side, site=string(d.get("site"), 100))
             r["study"] = string(d.get("study"), 100)
             key = "study-" + site + "-" + digest(r["study"].casefold())
             check(not tx.get(key), "Study already recorded.")
@@ -679,6 +728,7 @@ def change(tx, site, actor, now, action, d):
                 string(d.get("accession"), 80).upper() == r["samples"][-1]["accession"],
                 "Accession mismatch.",
             )
+        seen(tx, r, p, now)
         r.update(status="Performed", performed=timestamp)
         capture(
             tx,

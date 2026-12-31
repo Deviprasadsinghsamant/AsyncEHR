@@ -3,6 +3,7 @@ import { Field, Tabs, Button, Empty } from "../shared/UI";
 import { Icon } from "../shared/Icon";
 import { money, clock, dateText, portal } from "../shared/api";
 import { Document } from "./Document";
+import { KIND, OpenPrivate, PrivateDocument } from "./PrivateNotes";
 
 const groups = {
   Visits: [
@@ -11,9 +12,14 @@ const groups = {
     "Specialty summary",
     "Imported summary",
     "Referral outcome",
+    "Referral letter",
+    "Transfer letter",
+    "Referral received",
+    "Referral reply",
     "Discharge",
     "Addendum",
     "Procedure",
+    KIND,
   ],
   Medicines: ["Prescription"],
   Files: ["Image", "Report", "Result"],
@@ -51,13 +57,14 @@ function group(m) {
   );
 }
 
-export function RecordHistory({ p, doctor, read, onOpen }) {
+export function RecordHistory({ p, doctor, read, write, onOpen }) {
   const [filter, select] = useState("All"),
     [q, set] = useState(""),
     [doc, show] = useState(null),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
-  const [author, choose] = useState("");
+  const [author, choose] = useState(""),
+    [locked, unlock] = useState(null);
   const clinicians = [
     ...new Set(p.timeline.map((m) => m.author).filter(Boolean)),
   ].sort();
@@ -89,7 +96,9 @@ export function RecordHistory({ p, doctor, read, onOpen }) {
     fail("");
     wait(true);
     try {
-      (onOpen || show)(await read("document", { id }));
+      const doc = await read("document", { id });
+      if (doc.kind === KIND) show(doc);
+      else (onOpen || show)(doc);
     } catch (e) {
       fail(e.message);
     } finally {
@@ -170,10 +179,10 @@ export function RecordHistory({ p, doctor, read, onOpen }) {
               className={"event " + group(m)}
               disabled={busy}
               key={m.id}
-              onClick={() => view(m.id)}
+              onClick={() => (m.locked ? unlock(m) : view(m.id))}
             >
               <span className="eventIcon">
-                <Icon name={glyph[group(m)]} />
+                <Icon name={m.locked ? "lock" : glyph[group(m)]} />
               </span>
               <span className="grow">
                 <strong>{labels[m.kind] || m.kind}</strong>
@@ -181,6 +190,7 @@ export function RecordHistory({ p, doctor, read, onOpen }) {
                 <small>
                   {clock(m.at)} · {m.author}
                   {m.specialty && " · " + m.specialty}
+                  {m.locked && " · Ask them before opening"}
                   {m.released && !portal && " · Shared"}
                   {m.status !== "Issued" && " · " + m.status}
                 </small>
@@ -195,7 +205,28 @@ export function RecordHistory({ p, doctor, read, onOpen }) {
           ))}
         </div>
       ))}
-      {doc && <Document doc={doc} close={() => show(null)} />}
+      {doc?.kind === KIND ? (
+        <PrivateDocument
+          key={JSON.stringify(doc.allowed)}
+          {...{ doc, write }}
+          close={() => show(null)}
+          reload={view}
+        />
+      ) : (
+        doc && <Document doc={doc} close={() => show(null)} />
+      )}
+      {locked &&
+        (write ? (
+          <OpenPrivate
+            item={locked}
+            write={write}
+            close={() => unlock(null)}
+            done={async (id) => {
+              unlock(null);
+              await view(id);
+            }}
+          />
+        ) : null)}
     </section>
   );
 }

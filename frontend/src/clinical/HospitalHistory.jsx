@@ -25,6 +25,14 @@ function Viewer({ context, close }) {
       data: { ...context, patient: chart?.id, document: fields.id },
     });
   }
+  async function write(action, { id, ...fields }) {
+    await api("v2/history", {
+      request_id: uuid(),
+      action,
+      data: { ...context, ...fields, patient: chart.id, note: id },
+    });
+    set(await read("timeline"));
+  }
   useEffect(() => {
     let live = true;
     read("timeline")
@@ -53,7 +61,7 @@ function Viewer({ context, close }) {
           {error}
         </p>
       ) : chart ? (
-        <RecordHistory doctor p={chart} read={read} />
+        <RecordHistory doctor p={chart} read={read} write={write} />
       ) : (
         <p role="status">Loading hospital records…</p>
       )}

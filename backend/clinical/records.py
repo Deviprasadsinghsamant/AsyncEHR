@@ -633,7 +633,15 @@ def sign(tx, p, d, actor, now, demo):
 
         ensure(p, draft["treatment"])
         p["lastTreatment"] = draft["treatment"]
+    from backend.clinical import private
+
+    # Remove private answers before the visit, summary or prescription is written.
+    restricted = private.split(draft)
+    if restricted:
+        draft["privateNotes"] = "Kept separately by " + actor["name"]
     note = issue(tx, p, "Visit", dict(**draft, attested=True), actor, now)
+    if restricted:
+        private.store(tx, p, restricted, note["id"], actor, now)
     p["profile"].update(
         {key: draft[key] for key in ("history", "allergies", "current") if draft[key]}
     )

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button, Field, Form } from "../shared/UI";
+import { OrderAlerts } from "../operations/OrderAlerts";
 import { query, Identify, selectFirst } from "./Forms";
 import { stamp, Pages } from "./Ledger";
 import Discharge from "./Discharge";
@@ -311,6 +312,7 @@ function Medication({ m, r, save, doctor, nurse }) {
   );
 }
 function Tests({ r, save, doctor, me, capabilities }) {
+  const [wanted, plan] = useState({ name: "", category: "" });
   const departments = ["Laboratory", "Imaging"].filter(
     (x) =>
       capabilities?.[
@@ -354,8 +356,22 @@ function Tests({ r, save, doctor, me, capabilities }) {
           label="Order investigation"
           submit={(d) => save("investigate", d)}
         >
-          <Field name="name" label="Test or scan" />
-          <Field name="category" label="Department" options={departments} />
+          <Field
+            name="name"
+            label="Test or scan"
+            onChange={(e) => plan({ ...wanted, name: e.target.value })}
+          />
+          <Field
+            name="category"
+            label="Department"
+            options={departments}
+            onChange={(e) => plan({ ...wanted, category: e.target.value })}
+          />
+          <OrderAlerts
+            context={r.care.orderAlerts}
+            name={wanted.name}
+            category={wanted.category || departments[0]}
+          />
           <Field
             name="priority"
             label="Priority"

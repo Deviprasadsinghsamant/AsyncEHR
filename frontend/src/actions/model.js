@@ -1,9 +1,13 @@
 export const groups = {
   order: "Diagnostics",
+  booking: "Diagnostics",
   account: "Finance",
   shift: "Finance",
   tariff: "Finance",
   referral: "Referrals",
+  transfer: "Referrals",
+  safety: "Safety",
+  private: "Documentation",
   queue: "Outpatient",
   appointment: "Appointments",
   draft: "Documentation",

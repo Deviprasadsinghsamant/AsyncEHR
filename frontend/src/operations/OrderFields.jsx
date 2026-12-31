@@ -1,4 +1,5 @@
 import { Button, Field } from "../shared/UI";
+import { OrderAlerts } from "./OrderAlerts";
 export const sides = [
   "Unspecified",
   "Left",
@@ -44,6 +45,7 @@ export function OrderFields({
   update,
   catalog,
   capabilities,
+  alerts,
 }) {
   const items = ordered(draft, services, catalog, capabilities);
   return (
@@ -107,6 +109,14 @@ export function OrderFields({
                     .join(" · ")
                 : "Custom request · in-house work requires price review"}
             </small>
+            <OrderAlerts
+              context={alerts}
+              name={item.name}
+              category={item.category}
+              value={item}
+              change={set}
+              draft={draft}
+            />
             <div className="grid">
               {service ? (
                 <strong>{service.category}</strong>

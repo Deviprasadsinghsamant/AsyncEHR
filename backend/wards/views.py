@@ -19,7 +19,8 @@ from backend.wards import directory as dr
 
 def header(p):
     return {k: p[k] for k in ("id", "name", "age", "ageAt", "dob") if k in p} | {
-        "ending": p["phone"][-4:]
+        "ending": p["phone"][-4:],
+        "legal": list(p.get("legal", {}).values()),
     }
 
 

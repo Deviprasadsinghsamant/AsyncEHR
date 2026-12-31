@@ -98,6 +98,7 @@ class Access(test_outpatient.Outpatient):
             "/api/v2/desk/command": queue,
             "/api/portal/privacy": dict(action="export", password=secret),
             "/api/push": dict(device=uid, enabled=False),
+            "/api/unlock": dict(password=secret),
             "/api/v2/directory": dict(
                 request_id=str(uuid4()), revision=0, action="initialize"
             ),

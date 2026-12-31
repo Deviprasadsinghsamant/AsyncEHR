@@ -7,6 +7,7 @@ import { Brand, Button, Modal, Field, Form, Empty } from "./UI";
 import { useReminderControls, logout } from "./Push";
 import { Icon } from "./Icon";
 import { PlanNotice, SupportPanel } from "./Support";
+import { lockScreen } from "./ScreenLock";
 import { act, dateText, portal } from "./api";
 
 import {
@@ -108,6 +109,7 @@ const personal = {
   Privacy: "lock",
   Appointments: "calendar",
   Requests: "inbox",
+  Feedback: "check",
   "Private notes": "edit",
 };
 const icons = { ...deskPages, ...recordsPages, ...personal };
@@ -244,6 +246,17 @@ export function ClinicShell({
     services.push(secondary("Nursing intake", "/nursing", "pulse"));
   if ((multi && clinical) || lab)
     services.push(secondary("Orders & results", "/diagnostics", "file"));
+  if (
+    multi &&
+    (hasDesk ||
+      (lab && staff.role !== "Result verifier") ||
+      staff.directoryScope)
+  )
+    services.push(secondary("Tests & scans", "/bookings", "calendar"));
+  if (multi && (hasDesk || staff.directoryScope))
+    services.push(secondary("Referrals & transfers", "/transfers", "arrow"));
+  if (multi && staff.role && staff.role !== "Owner")
+    services.push(secondary("Safety & feedback", "/safety", "check"));
   if (finance)
     services.push(secondary("Billing & accounts", "/billing", "wallet"));
   if (staff.role === "Pharmacist")
@@ -258,6 +271,9 @@ export function ClinicShell({
   if (hasDesk || staff.role === "Facility admin")
     services.push(secondary("Team & services", "/desk/settings", "settings"));
 
+  useEffect(() => {
+    if (canAsk) window.dispatchEvent(new Event("clinic-loaded"));
+  }, [canAsk]);
   const close = () => setPanel("");
   const reminderControls = useReminderControls(
     capabilities?.["push.reminders"] === false ||
@@ -550,6 +566,17 @@ export function ClinicShell({
                 }}
               >
                 Change password
+              </Button>
+            )}
+            {canAsk && (
+              <Button
+                icon="lock"
+                onClick={() => {
+                  close();
+                  lockScreen();
+                }}
+              >
+                Lock screen
               </Button>
             )}
             <Button icon="logout" onClick={signOut}>

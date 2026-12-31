@@ -5,6 +5,9 @@ export function goToWork(row) {
   const { kind, id, lane, ward, module, facility, dental } = row;
   const pages = {
     order: "/diagnostics",
+    booking: "/bookings",
+    transfer: "/transfers",
+    safety: "/safety",
     shift: "/billing",
     tariff: "/billing",
     account: "/billing",

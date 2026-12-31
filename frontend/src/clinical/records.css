@@ -168,3 +168,14 @@ dialog.hospitalHistory {
   width: 100%;
   max-width: 100%;
 }
+.privateBlock {
+  border: 1px solid #d9d2f5;
+  background: #f8f6ff;
+  border-radius: 14px;
+  padding: 16px;
+}
+.privateBlock strong .icon {
+  width: 18px;
+  height: 18px;
+  vertical-align: -3px;
+}

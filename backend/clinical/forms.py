@@ -18,8 +18,8 @@ GENERAL = {
     "problems": "Problem list",
 }
 # Extra headings for the common outpatient form: (notes, examination). They are drafts
-# until a doctor in the clinic reviews and publishes them. Gynaecology and mental health
-# need restricted access to private history first, so they keep the common form.
+# until a doctor in the clinic reviews and publishes them. PRIVATE headings are kept out of
+# the visit record. See private.py.
 DETAILED = {
     "Paediatrics": (
         {
@@ -85,6 +85,35 @@ DETAILED = {
             "cardiacTests": "Investigations reviewed, with dates and source",
         },
     ),
+    "Obstetrics and gynaecology": (
+        {
+            "menstrual": "Menstrual history and last period date",
+            "pregnancyCare": "Current pregnancy, with dates and concerns",
+            "womenPrivate": "Private history, including past pregnancies or safety at home",
+        },
+        {
+            "obstetricExam": "Pregnancy findings, with dates and units",
+            "womenExam": "Examination findings, with consent and chaperone",
+        },
+    ),
+    "Mental health": (
+        {
+            "mentalShared": "Symptoms the care team needs to know",
+            "mentalRisk": "Safety concerns and agreed safety plan",
+            "mentalPrivate": "Private history",
+        },
+        {
+            "mentalState": "Mental state examination",
+            "therapyNotes": "Therapy notes",
+        },
+    ),
+}
+PRIVATE = {
+    "womenPrivate",
+    "womenExam",
+    "mentalPrivate",
+    "mentalState",
+    "therapyNotes",
 }
 SUMMARY = ("complaint", "exam", "assessment", "plan", "advice", "followUp")
 COMMON = {
@@ -262,6 +291,7 @@ def publish(tx, actor, plan, data, now):
                 # Firestore does not keep the order of a map, only of a list.
                 order=list(headings(name)),
                 examFields=list(DETAILED[name][1]),
+                private=[k for k in headings(name) if k in PRIVATE],
             )
     if (
         previous["revision"] == 1
@@ -473,6 +503,11 @@ def attach(tx, row, chart, actor, now):
             for v in book(tx, row["facility"])["items"].values()
             if v["active"] and v["category"] != "Consultation"
         ]
+        from backend.operations import alerts
+
+        chart["orderAlerts"] = alerts.context(
+            tx, tx.get(record_key(row["patient"])), now
+        )
     continuity.attach(tx, row, chart)
     chart["escalation"] = intake.get("escalation")
     chart["documents"] = row.get("documents", [])

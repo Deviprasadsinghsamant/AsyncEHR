@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from backend.auth.staff import SESSION_AGE, authenticate, login
+from backend.auth.staff import SESSION_AGE, authenticate, lock, login, unlock
 from backend.infrastructure.tenants import cookie_name
 
 
@@ -27,6 +27,20 @@ def sessions(store, staff_cookie, portal_cookie, cloud):
             secure=cloud,
             samesite="strict",
         )
+        return {"ok": True}
+
+    class Password(BaseModel):
+        password: str = Field(max_length=128)
+
+    @router.post("/api/lock")
+    def pause(request: Request):
+        cookie = request.cookies.get(cookie_name(staff_cookie), "")
+        return {"name": lock(store(), cookie)}
+
+    @router.post("/api/unlock")
+    def resume(request: Request, data: Password):
+        cookie = request.cookies.get(cookie_name(staff_cookie), "")
+        unlock(store(), cookie, data.password)
         return {"ok": True}
 
     @router.post("/api/logout")
