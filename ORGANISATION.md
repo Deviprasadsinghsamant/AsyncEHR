@@ -7,7 +7,7 @@ Open [live administration](https://asyncclinic-phones-136071908493.asia-south1.r
 1. On the Windows computer where the invitation was created, run `.\Get-AdminSetup.ps1` from the project folder in a private PowerShell window. The code is protected by Windows DPAPI and expires after 24 hours. Do not share screenshots or send it in chat.
 2. Select **Set up administrator**. Enter the invited Indian mobile number and setup code. Store the displayed time-based key in an authenticator app. Confirm its six-digit code and set a unique 15–128 character password.
 3. Wait for a new authenticator code and sign in with the mobile number or linked email, password and new code. Email serves as an app username. The app does not change Gmail credentials or Google Cloud roles.
-4. **Change password** requires the current password and ends every administrator session. Keep the authenticator accessible. After five failed sign-ins wait 15 minutes.
+4. **Change password** requires the current password and ends every administrator session. Keep the authenticator accessible. After five failed sign-ins wait 15 minutes. If an owner loses their phone or password, follow [account recovery](system%20design/32-security.md#account-recovery).
 
 ## Operations
 

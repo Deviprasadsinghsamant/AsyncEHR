@@ -8,7 +8,7 @@ from uuid import uuid4
 from argon2.exceptions import VerifyMismatchError
 from fastapi import HTTPException
 
-from backend.auth.staff import SESSION_AGE, digest, hasher, placeholder
+from backend.auth.staff import SESSION_AGE, WAIT, digest, hasher, placeholder
 from backend.clinical.records import (
     as_date,
     check,
@@ -37,13 +37,15 @@ def portal_login(store, credentials):
         new_hash = hasher.hash(password)
     else:
         new_hash = None
-        if user and sum(t > now - 900 for t in user["failures"]) >= 5:
-            raise HTTPException(429, "Too many attempts. Wait 15 minutes.")
+        locked = user and sum(t > now - 900 for t in user["failures"]) >= 5
         try:
-            hasher.verify(
+            valid = hasher.verify(
                 user.get("password", placeholder) if user else placeholder, password
             )
         except VerifyMismatchError:
+            valid = False
+        # Reply identically for wrong, locked and unknown access IDs.
+        if locked or not valid:
 
             def fail(get, put):
                 current = get(key)
@@ -53,9 +55,9 @@ def portal_login(store, credentials):
                     )[-5:]
                     put(key, current)
 
-            if user:
+            if user and not locked:
                 store.run(fail)
-            raise HTTPException(401, "Check your access ID and password.")
+            raise HTTPException(401, "Check your access ID and password." + WAIT)
     token = secrets.token_urlsafe()
 
     def open_session(get, put):

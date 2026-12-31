@@ -188,6 +188,11 @@ async def protect(request: Request, call_next):
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
         )
+    if request.scope["path"].startswith("/api/case-studies/"):
+        # One static page with its own style block and no scripts, images or forms.
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        )
     return response
 
 

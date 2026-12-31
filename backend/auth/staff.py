@@ -20,6 +20,8 @@ from backend.scheduling.queue import phone_number
 hasher = PasswordHasher()
 placeholder = hasher.hash(secrets.token_urlsafe())
 SESSION_AGE = 8 * 3600
+WAIT = " After five failed attempts, wait 15 minutes."
+OWNER_REJECTED = "Check your administrator login, password and authenticator code." + WAIT
 
 
 def digest(value):
@@ -72,8 +74,7 @@ def login(store, phone, password, code="", *, owner=False):
     key = staff_key(phone)
     now = int(time.time())
     user = store.run(lambda get, put: get(key))
-    if user and sum(t > now - 900 for t in user["failures"]) >= 5:
-        raise HTTPException(429, "Too many attempts. Wait 15 minutes.")
+    # A locked account is refused below with the same reply as an unknown one.
     try:
         valid = hasher.verify(user["password"] if user else placeholder, password)
     except VerifyMismatchError:
@@ -128,9 +129,9 @@ def login(store, phone, password, code="", *, owner=False):
     if not store.run(update):
         raise HTTPException(
             401,
-            "Check your administrator login, password and authenticator code."
+            OWNER_REJECTED
             if owner
-            else "Check your mobile, password and authenticator code.",
+            else "Check your mobile, password and authenticator code." + WAIT,
         )
     return key + "." + token
 

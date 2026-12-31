@@ -7,7 +7,14 @@ from uuid import uuid4
 import pyotp
 from argon2.exceptions import VerifyMismatchError
 
-from backend.auth.staff import authenticate, digest, hasher, placeholder, staff_key
+from backend.auth.staff import (
+    OWNER_REJECTED,
+    authenticate,
+    digest,
+    hasher,
+    placeholder,
+    staff_key,
+)
 from backend.clinical.records import require, string
 from backend.scheduling.queue import check, phone_number
 
@@ -21,13 +28,18 @@ def owner_mobile(store, identifier):
     if "@" not in identity:
         return phone_number(identity)
     entry = store.run(lambda get, put: get(email_key(identity)))
-    check(
-        entry, "Check your administrator login, password and authenticator code.", 401
-    )
+    if not entry:
+        # Spend the same effort as a real sign-in so timing does not reveal accounts.
+        try:
+            hasher.verify(placeholder, identity)
+        except VerifyMismatchError:
+            pass
+    check(entry, OWNER_REJECTED, 401)
     return entry["phone"]
 
 
-def invite_owner(store, phone, email, token):
+def invite_owner(store, phone, email, token, recover=False):
+    """Issue a first invitation, or lock and re-enrol an existing owner with recover."""
     mobile = phone_number(phone)
     email = string(email, 254).lower()
     require(
@@ -40,19 +52,30 @@ def invite_owner(store, phone, email, token):
     def issue(get, put):
         old = get(name)
         mapping = get(alias)
-        check(
-            not old
-            or (
-                not old["enabled"]
-                and old.get("email") == email
-                and old.get("expires", 0) <= time.time()
-            ),
-            "Owner already enrolled or pending.",
-        )
+        if recover:
+            check(
+                old
+                and old["role"] == "Owner"
+                and old.get("email", email) == email
+                and (not mapping or mapping["phone"] == mobile),
+                "No owner matches this mobile and email.",
+                404,
+            )
+        else:
+            check(
+                not old
+                or (
+                    not old["enabled"]
+                    and old.get("email") == email
+                    and old.get("expires", 0) <= time.time()
+                ),
+                "Owner already enrolled or pending.",
+            )
         check(not mapping or mapping["phone"] == mobile, "Email already linked.")
+        # Replacing the record drops the old password, authenticator and sessions.
         account = dict(
-            id=uuid4().hex,
-            name="Organisation owner",
+            id=old["id"] if recover else uuid4().hex,
+            name=old["name"] if recover else "Organisation owner",
             email=email,
             role="Owner",
             enabled=False,
@@ -65,6 +88,16 @@ def invite_owner(store, phone, email, token):
         )
         put(name, account)
         put(alias, {"phone": mobile})
+        if recover:
+            put(
+                "security-" + uuid4().hex,
+                dict(
+                    actor="operator",
+                    action="owner-recovery",
+                    target=account["id"],
+                    at=int(time.time()),
+                ),
+            )
 
     store.run(issue)
 
