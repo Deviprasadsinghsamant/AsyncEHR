@@ -136,36 +136,38 @@ export function Privacy({ p, refresh }) {
   );
 }
 
-export function Contact({ p, write, issued }) {
+export function Contact({ p, write, issued, change = true }) {
   return (
     <>
-      <details>
-        <summary>Change verified mobile</summary>
-        <Form
-          label="Change mobile and end access"
-          submit={async (d, f, form) => {
-            await write("change-contact", { ...d, verified: true });
-            issued(null);
-            form.reset();
-          }}
-        >
-          <p>
-            This signs out the patient and all delegates, cancels invitations
-            and removes reminder devices. Verify the patient again to restore
-            their access.
-          </p>
-          <Field
-            name="phone"
-            type="tel"
-            maxLength={24}
-            label="New mobile · +91"
-          />
-          <Field name="reason" maxLength={250} label="Reason for change" />
-          <Check name="verified">
-            I verified the patient's identity and control of the new number.
-          </Check>
-        </Form>
-      </details>
+      {change && (
+        <details>
+          <summary>Change verified mobile</summary>
+          <Form
+            label="Change mobile and end access"
+            submit={async (d, f, form) => {
+              await write("change-contact", { ...d, verified: true });
+              issued(null);
+              form.reset();
+            }}
+          >
+            <p>
+              This signs out the patient and all delegates, cancels invitations
+              and removes reminder devices. Verify the patient again to restore
+              their access.
+            </p>
+            <Field
+              name="phone"
+              type="tel"
+              maxLength={24}
+              label="New mobile · +91"
+            />
+            <Field name="reason" maxLength={250} label="Reason for change" />
+            <Check name="verified">
+              I verified the patient's identity and control of the new number.
+            </Check>
+          </Form>
+        </details>
+      )}
       {p.grants
         .filter((g) => g.needsVerification)
         .map((g) => (

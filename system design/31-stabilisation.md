@@ -38,9 +38,25 @@ On recovery, stop new writes, preserve the source and use paper continuity recor
 
 1. Use a clean checkout containing the custom-domain session middleware. Build the frontend and run the [critical workflow](../.github/workflows/critical.yml). Tests use fictional records and disposable browser profiles. Check the Firestore emulator load sample. Verify budgets and the Cloud Run revision IDs serving traffic. Preserve the last compatible images.
 2. Stage with `./deploy/private.ps1 -StageOnly`. Check the new revision, then route private traffic explicitly to its verified ID only when authorised to resume. Verify private access and run `python -B -m deploy.phones update-public` once the release gate passes. The source allowlist includes the on-demand registration tools. The existing phone identity, secret bindings and IAM are preserved. Reuse the private service image digest. Do not run initial staging or publication again. No Hosting redeployment is needed for unchanged routing.
-3. Run `python -B -m operations.health --compare --cloud` immediately after release. From the deployed checkout this compares public assets, verifies staff MFA mode and the signed-out board response, then checks Cloud Run configuration, database deletion protection and the last reminder scheduler attempt. Use `python -B -m operations.health` for a lighter public check. Check Cloud Run request errors, latency, memory, instance limits and Firestore consumption separately. Checks run on demand. They do not deliver incident notifications.
+3. Run `python -B -m operations.health --compare --cloud` immediately after release. From the deployed checkout this compares public assets, verifies staff MFA mode and the signed-out board response, then checks Cloud Run configuration, database deletion protection and the last reminder scheduler attempt. Use `python -B -m operations.health` for a lighter public check. Check Cloud Run request errors, latency, memory, instance limits and Firestore consumption separately. Checks run on demand. They do not deliver incident notifications. See [alerts](#alerts).
 4. Record an opted-in device reminder and verify arrival with the receiving person. A successful scheduler attempt cannot prove delivery. Check owner, staff, patient and display sessions through the custom domain, shared-device sign-out and a physical print. Do not use a real patient's chart as a smoke test.
 5. If a new release fails checks, freeze new activity, account for completed commands and compare schemas. A compatible previous version can be restored using `gcloud run services update-traffic SERVICE --to-revisions=REVISION=100 --project=asyncclinicehr --region=asia-south1` separately for each affected service. The phone updater attempts traffic rollback on smoke failure. Never roll back to a reader that exposes new restricted records or cannot process pending work. Reconcile before resuming. Traffic rollback does not undo records.
+
+## Alerts
+
+`operations.alerts` sets up one uptime check and four email rules: the site is not responding, a server error, a failed reminder job, and a request limit being reached. Preview and status change nothing.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m operations.alerts preview
+.\.venv\Scripts\python.exe -B -m operations.alerts status
+.\.venv\Scripts\python.exe -B -m operations.alerts apply --email <address>
+```
+
+Apply needs an operator who can edit Cloud Monitoring. Running it again updates the same rules and leaves any others alone. Use a mailbox someone reads during clinic hours. The address is stored in Google Cloud and must not be committed here.
+
+The check opens the public sign-in information page from three locations every 15 minutes, so an outage can take about 20 minutes to report. Log rules send at most one email an hour each. A paused reminder schedule, slow pages and unusual spending do not trigger them. Set a [billing budget](https://console.cloud.google.com/billing?project=asyncclinicehr) for spending. A budget sends emails and does not stop charges.
+
+As read on 31 December 2026, [Google's pricing](https://cloud.google.com/products/observability/pricing) gives each project one million uptime runs a month without charge, and says alert rules become chargeable no sooner than 1 September 2027. This setup uses about 8,900 runs a month. Review the price before that date.
 
 ## Escalation and outstanding external acceptance
 

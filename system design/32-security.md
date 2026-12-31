@@ -8,6 +8,8 @@ This covers the internal review of release 15.5, how to recover an account, what
 
 Sign-in replies are identical for a wrong password, a locked account and an unknown account. An account locks for 15 minutes after five failures.
 
+Each visitor can make 18 sign-in attempts and 180 other requests a minute on each running copy of the public service. Each copy stops at 60 and 360 in total. A clinic whose devices share one internet connection counts as one visitor. The visitor address is only used for these limits, never to grant access. The service logs each new forwarding path once, without addresses, so a change at the hosting provider can be noticed.
+
 ## Account recovery
 
 Confirm the person's identity through a known contact before any reset. Never accept a request made only by message or email. Never ask for their password or authenticator code.
@@ -15,7 +17,7 @@ Confirm the person's identity through a known contact before any reset. Never ac
 | Who | What to do |
 | --- | --- |
 | Staff | An owner opens **Administration**, selects the clinic and staff member, and issues a new invitation. The old password, authenticator and sessions stop working at once. |
-| Patient | A dentist verifies identity in the chart, then issues or restores portal access. The invitation lasts 15 minutes. No other role can do this yet, so a clinic without a dentist cannot manage portal access. |
+| Patient | A dentist verifies identity in the chart, then issues or restores portal access. A doctor can do the same under **Patient portal access** in their own visit with that patient today. The invitation lasts 15 minutes. Only a dentist can change the verified mobile number. |
 | Owner | An operator runs the command below from a trusted computer. |
 
 ```powershell
@@ -32,7 +34,7 @@ Keep two owners enrolled on separate phones, so losing one phone does not stop a
 1. **Contain.** Choose the narrowest action that stops the problem.
    - One staff account: disable it in **Administration**.
    - An owner account: use the recovery command above.
-   - A patient login: a dentist revokes it in the chart.
+   - A patient login: a dentist revokes it in the chart, or a doctor in their current visit with the patient.
    - The whole public service: run `.\.venv\Scripts\python.exe -m deploy.phones close`. This takes every clinic offline, so move to paper records first.
    - A faulty release: follow the rollback step in the [release runbook](31-stabilisation.md#release-procedure).
 2. **Preserve.** Write down times, request IDs, account IDs and who took each action. Do not delete accounts or records. Cloud Run request logs are kept for 30 days, so export the relevant period early to restricted storage.

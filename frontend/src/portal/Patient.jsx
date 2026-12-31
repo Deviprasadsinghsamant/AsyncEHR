@@ -116,14 +116,14 @@ export function Reports({ p, doctor, write, read, safe, today, refresh }) {
     </div>
   );
 }
-export function Access({ p, write, read, safe, today }) {
+export function Access({ p, write, read, safe, today, change = true }) {
   const [invite, set] = useState(),
     [log, show] = useState([]);
   return (
     <div className="grid cardPair">
       <section className="stack card">
         <h2>Portal access</h2>
-        <Contact p={p} write={write} issued={set} />
+        <Contact p={p} write={write} issued={set} change={change} />
         {p.grants.map((x) => (
           <div className="line" key={x.id}>
             <div className="grow">
@@ -187,9 +187,10 @@ export function Access({ p, write, read, safe, today }) {
           <Field name="name" label="Account holder" />
           <Field
             name="scope"
+            label="Type of access"
             options={["Patient", "Family", "Scheduling", "Billing"]}
           />
-          <Field name="expires" type="date" min={today} />
+          <Field name="expires" label="Access ends" type="date" min={today} />
           <Field name="evidence" label="Authority or consent recorded" multi />
           <Check name="verified">
             I verified identity and authority for this access.

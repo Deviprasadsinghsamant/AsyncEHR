@@ -56,6 +56,56 @@ class Summary(unittest.TestCase):
         self.chart = self.note("view")["chart"]
         return done
 
+    def test_doctor_manages_portal_access(self):
+        self.portal = self.login(account="demo-patient")
+        person = self.act(self.portal, "view")["chart"]
+        self.start(person)
+        details = dict(
+            name=person["name"],
+            scope="Patient",
+            expires=str(records.today().date() + records.timedelta(days=30)),
+            evidence="Photo ID checked in person",
+            secret="c" * 32,
+        )
+        self.note("grant", 422, **details)
+        self.assertEqual(self.note("view")["chart"]["grants"], self.chart["grants"])
+        account = self.note("grant", verified=True, **details)["account"]
+
+        guest = records.TestClient(records.main.app, headers=records.H)
+        self.post(
+            guest,
+            "portal/login",
+            account=account,
+            invite=details["secret"],
+            password=records.PASS,
+        )
+        self.portal = guest
+        self.assertEqual(self.act(guest, "view")["chart"]["id"], person["id"])
+
+        self.chart = self.note("view")["chart"]
+        issued = next(g for g in self.chart["grants"] if g["account"] == account)
+        self.note("revoke", id=issued["id"])
+        self.act(guest, "view", 401)
+        self.assertIn("revoke", {r["action"] for r in self.note("access")["recent"]})
+
+        # Changing the verified mobile still belongs to the dentist's full chart.
+        self.chart = self.note("view")["chart"]
+        self.note(
+            "change-contact", 403, phone="9000000177", reason="Example", verified=True
+        )
+        # Reception and doctors without this visit cannot use the same actions.
+        for c in (self.desk, self.a):
+            self.post(
+                c,
+                "v2/" + self.path + "/actions",
+                403,
+                patient=person["id"],
+                version=self.chart["version"],
+                action="grant",
+                request_id=str(uuid4()),
+                data=dict(details, verified=True),
+            )
+
     def test_followup(self):
         self.portal = self.login(account="demo-patient")
 

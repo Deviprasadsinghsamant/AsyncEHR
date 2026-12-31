@@ -377,6 +377,7 @@ def attach(tx, row, chart, actor, now):
     continuity.attach(tx, row, chart)
     chart["escalation"] = intake.get("escalation")
     chart["documents"] = row.get("documents", [])
+    chart["grants"] = tx.get(record_key(row["patient"]))["grants"]
     if row.get("referralFrom"):
         source = tx.get("referral-" + row["referralFrom"])
         if source and source["receiver"] == actor["id"]:

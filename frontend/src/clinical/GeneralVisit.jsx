@@ -4,6 +4,7 @@ import { Document } from "./Document";
 import { api, uuid } from "../shared/api";
 import { Button, Field, Form } from "../shared/UI";
 import { RecordHistory } from "./RecordHistory";
+import { Access } from "../portal/Patient";
 
 export function GeneralVisit({ note, close, cache, dirty }) {
   useEffect(() => {
@@ -164,6 +165,14 @@ export function GeneralVisit({ note, close, cache, dirty }) {
           <RecordHistory doctor p={p} read={read} />
         </>
       )}
+      <details>
+        <summary>Patient portal access</summary>
+        <Access
+          {...{ p, write, read, safe }}
+          today={note.today}
+          change={false}
+        />
+      </details>
       {doc && (
         <Document
           doc={doc}
