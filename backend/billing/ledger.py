@@ -30,6 +30,16 @@ def report(tx, day):
     )
 
 
+def day_view(tx, day):
+    from backend.billing.reconciliation import closing
+
+    daily = report(tx, day)
+    return {
+        **{k: v for k, v in daily.items() if k != "chargeControl"},
+        "reconciliation": closing(daily),
+    }
+
+
 def close_day(tx, d, actor, now):
     check(actor["role"] == "Dentist", "Dentist must approve closing.", 403)
     day = as_date(d.get("day"))
@@ -47,18 +57,28 @@ def close_day(tx, d, actor, now):
         d.get("shiftRevision", 0) == daily.get("shiftRevision", 0),
         "Refresh shift totals before closing.",
     )
+    from backend.billing.reconciliation import closing
+
+    controls = closing(daily)
+    check(
+        d.get("chargeRevision", 0) == controls["revision"],
+        "Source charges changed. Refresh the ledger.",
+    )
+    if controls["unreviewed"]:
+        controls["followUp"] = string(d.get("followUp"), 300)
     opening = integer(d.get("opening"), minimum=0)
     counted = integer(d.get("counted"), minimum=0)
     expected = opening + daily.get("cash", 0)
-    daily["close"] = dict(
-        opening=opening,
-        counted=counted,
-        expected=expected,
-        variance=counted - expected,
-        reason=string(d.get("reason", ""), 300, counted == expected),
-        actor=actor["name"],
-        at=now.isoformat(),
-    )
+    daily["close"] = {
+        "reconciliation": controls,
+        "opening": opening,
+        "counted": counted,
+        "expected": expected,
+        "variance": counted - expected,
+        "reason": string(d.get("reason", ""), 300, counted == expected),
+        "actor": actor["name"],
+        "at": now.isoformat(),
+    }
     tx.put("money-" + str(day), daily)
 
 

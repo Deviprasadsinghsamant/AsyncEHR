@@ -191,7 +191,31 @@ def upload(store, cookie, key, raw, now, actor_for, audit, add_task, notify):
             instant,
         )
         item["task"] = task["id"]
-        notify(tx, "doctor", "incoming", instant)
+        if item.get("order"):
+            from backend.operations import diagnostics
+
+            order = tx.get("order-" + item["order"])
+            check(
+                order and order["patient"] == p["id"] and order["status"] == "External",
+                "Order changed. Contact the clinic.",
+            )
+            task["order"] = order["id"]
+            order["uploadDue"] = diagnostics.review_due(tx, order, instant)
+            diagnostics.save(
+                tx,
+                order,
+                dict(id=actor["id"], name="Patient"),
+                instant,
+                "report-upload",
+            )
+            diagnostics.alert(tx, order, instant)
+        else:
+            notify(
+                tx,
+                "staff-" + item["doctor"] if item.get("doctor") else "doctor",
+                "incoming",
+                instant,
+            )
         p["version"] += 1
         tx.put(record_key(p["id"]), p)
         audit(tx, actor, "report-submitted", p["id"], instant, key)

@@ -67,6 +67,7 @@ def schedule(store, staff_cookie, demo, clock):
                     "now": now.isoformat(),
                 }
             data = get(day_key(chosen)) or empty_day()
+            data.pop("pilotTeam", None)
             subscription = policy(live, now.date())
             return dict(
                 data,
@@ -248,6 +249,18 @@ def schedule(store, staff_cookie, demo, clock):
                 if multi
                 else execute(tx.get, tx.put, data, actor, now)
             )
+            if "outage" in data.registration and tx.modified:
+                from backend.registration import recovery
+
+                slip = data.registration["outage"]
+                check(
+                    data.action == "walkin" and isinstance(slip, dict),
+                    "Invalid downtime slip.",
+                    422,
+                )
+                recovery.save(
+                    tx, slip, actor, now, receipt["patient"], receipt["record"]
+                )
             if (
                 not multi
                 and tx.modified

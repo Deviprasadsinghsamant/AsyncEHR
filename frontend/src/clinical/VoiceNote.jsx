@@ -86,7 +86,7 @@ export function VoiceNote({ mode, demo, p, assistant, onDraft, close }) {
         "X-Chart": p.id,
         ...assistant.headers,
       });
-      if (mounted.current) onDraft(note);
+      if (mounted.current) onDraft(note, file.type !== "text/plain");
     } catch (e) {
       if (mounted.current) fallback(e.message);
     } finally {
@@ -259,6 +259,12 @@ export function NoteReview({
             <small className="notice" role="status">
               AI suggestions · {data.medicines.length} medicine ·{" "}
               {data.laboratory.length} lab · {data.imaging.length} imaging
+              <br />
+              Based on the current draft, profile and selected chart history
+              {Number.isInteger(data.visits)
+                ? " (" + data.visits + " past visits)"
+                : ""}
+              . Check reports, attachments and discharge records separately.
             </small>
           )
         )}

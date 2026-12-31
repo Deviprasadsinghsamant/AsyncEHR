@@ -194,6 +194,12 @@ export function ClinicShell({
     </a>
   );
   const services = [];
+  if (
+    legacy ||
+    (staff.directoryScope === "*" &&
+      ["Doctor", "Facility admin"].includes(staff.role))
+  )
+    services.push(secondary("Registration", "/registration", "patients"));
   if ((multi && clinical) || staff.role === "Nurse")
     services.push(secondary("Nursing intake", "/nursing", "pulse"));
   if ((multi && clinical) || lab)
@@ -214,7 +220,10 @@ export function ClinicShell({
 
   const close = () => setPanel("");
   const reminderControls = useReminderControls(
-    workspace || capabilities?.["push.reminders"] === false ? {} : staff,
+    capabilities?.["push.reminders"] === false ||
+      (!multi && !portal && staff.role !== "Dentist")
+      ? {}
+      : staff,
   );
   const assigned = staff.role === "Doctor";
   const doctor = staff.role === "Dentist";

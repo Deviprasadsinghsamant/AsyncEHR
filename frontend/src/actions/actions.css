@@ -1,3 +1,83 @@
+.shiftOverview,
+.workCase,
+.workflowForm,
+.shiftTeams,
+.shiftCounts,
+.workPair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+}
+.workPanel,
+.workCaution {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #d7e6e5;
+  background: #f8fbfb;
+  overflow-wrap: anywhere;
+}
+.workCaution {
+  background: #fffaed;
+  color: #774b08;
+  border-color: #efdcb2;
+}
+.workPanel summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 3px 0;
+}
+.workPanel[open] > * + *,
+.workPanel details[open] > form {
+  margin-top: 12px;
+}
+.shiftTeams,
+.workPair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.shiftCounts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.shiftOverview .btn:not(.primary) {
+  justify-content: space-between;
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
+  padding: 9px 11px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.workCase p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.workflowForm :is(input, textarea, select),
+.workPanel label,
+.workCase label {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+@media (max-width: 700px) {
+  .shiftCounts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 460px) {
+  .shiftTeams,
+  .workPair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workPanel {
+    padding: 10px;
+  }
+  .shiftCounts {
+    gap: 6px;
+  }
+  .shiftCounts .btn {
+    font-size: 0.82rem;
+  }
+}
 .mainNav .navItem.actionLink {
   margin-top: 10px;
   color: #006a5a;

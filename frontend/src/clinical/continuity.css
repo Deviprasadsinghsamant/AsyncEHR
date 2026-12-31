@@ -1,0 +1,63 @@
+.reviewMode,
+.continuityHead {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.continuityHead {
+  justify-content: space-between;
+}
+.reviewMode .btn {
+  flex: 1 1 128px;
+  min-height: 42px;
+}
+.ongoingPlan,
+.patientInstructions {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ongoingPlan small,
+.patientInstructions small {
+  display: block;
+  line-height: 1.5;
+}
+.followGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+}
+.followGrid > * {
+  min-width: 0;
+}
+.followGrid dd {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+}
+.followGrid dt {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #436379;
+}
+.patientInstructions summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.patientInstructions[open] summary {
+  margin-bottom: 12px;
+}
+.ongoingPlan :is(input, select, textarea),
+.patientInstructions :is(input, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+@media (max-width: 660px) {
+  .followGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .followGrid :is(input, textarea, select) {
+    font-size: 16px;
+  }
+}

@@ -1,0 +1,135 @@
+.chargeReport,
+.chargeBody,
+.chargeList,
+.chargeRow,
+.chargeItem,
+.chargeMetrics,
+.chargeHistory {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.chargeReport .chargeBody {
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.chargeReport small {
+  display: block;
+  line-height: 1.5;
+}
+.chargeReport :is(h2, h3, p) {
+  margin: 0;
+}
+.chargeRow,
+.chargeControls,
+.chargeStates {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.chargeControls {
+  align-items: flex-end;
+}
+.chargeRow {
+  justify-content: space-between;
+}
+.chargeRow > *,
+.chargeControls > *,
+.chargeReport input,
+.chargeReport select {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.chargeReport .btn {
+  min-height: 42px;
+  height: auto;
+  white-space: normal;
+  line-height: 1.4;
+}
+.chargeHistory,
+.chargeMetrics {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+.chargeMetrics > div,
+.chargeHistory > .btn {
+  background: #f1f8f7;
+  border-radius: 12px;
+  padding: 12px;
+  min-width: 0;
+}
+.chargeHistory > .btn {
+  display: grid;
+  gap: 5px;
+  text-align: left;
+  justify-content: stretch;
+}
+.chargeMetrics strong {
+  font-size: 1.2rem;
+}
+.chargeLabel,
+.chargeStates span {
+  color: #106659;
+  background: #e6f4ef;
+  display: inline-block;
+  border-radius: 8px;
+  font-size: 0.83rem;
+  padding: 5px 9px;
+  font-weight: 600;
+}
+.chargeWarning {
+  color: #92450d;
+  font-weight: 600;
+}
+.chargeItem {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.6fr) minmax(0, 1fr) minmax(82px, 0.7fr)
+    auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid #dce7e9;
+}
+.chargeItem > * {
+  min-width: 0;
+}
+.chargeItem > strong {
+  text-align: right;
+}
+@media (max-width: 760px) {
+  .chargeMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .chargeItem {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 9px;
+  }
+  .chargeItem > strong {
+    text-align: left;
+  }
+  .chargeControls > label,
+  .chargeRow > label {
+    width: 100%;
+  }
+  .chargeControls > .btn {
+    flex: 1 1 auto;
+  }
+  .chargeReport input,
+  .chargeReport select {
+    font-size: 16px;
+  }
+}
+.chargeCoverage summary {
+  cursor: pointer;
+  padding-block: 10px;
+  font-weight: 600;
+}
+.chargeCoverage article {
+  padding: 12px 0;
+  border-top: 1px solid #dce7e9;
+}

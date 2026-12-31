@@ -4,6 +4,7 @@ from copy import deepcopy
 from uuid import uuid4
 
 from backend.auth.permissions import CLINICIANS, require_access
+from backend.clinical import continuity
 from backend.clinical.records import record_key, ref, string
 from backend.facilities.bootstrap import stable
 from backend.facilities.directory import DIRECTORY_KEY
@@ -32,6 +33,9 @@ COMMON = {
     "teeth",
     "treatment",
     "specialtyFields",
+    "instructions",
+    "carePlan",
+    "reviewVisit",
     "patientFields",
     "orderDetails",
     "referral",
@@ -64,7 +68,8 @@ def build(kind, revision=1, voice=True, tests_first=False):
         kind=kind,
         revision=revision,
         pages=pages,
-        fields=GENERAL if kind == "general" else {},
+        fields={**GENERAL, **continuity.REVIEW_FIELDS} if kind == "general" else {},
+        reviewDefault=False,
         voice=voice,
         requiredOnSign=["complaint"],
         printVersion=1,
@@ -111,6 +116,7 @@ def publish(tx, actor, plan, data, now):
             "revision",
             "voice",
             "testsFirst",
+            "reviewDefault",
             "restore",
             "enabled",
             "action",
@@ -151,6 +157,13 @@ def publish(tx, actor, plan, data, now):
             ),
             specialty=service["specialty"],
         )
+        review = data.get("reviewDefault", False)
+        check(
+            type(review) is bool and (not review or kind == "general"),
+            "Choose a supported visit default.",
+            422,
+        )
+        updated["reviewDefault"] = review
     if (
         previous["revision"] == 1
         or plan.get("forms", {}).get(uid, {}).get("specialty") != service["specialty"]
@@ -251,6 +264,17 @@ def extend(tx, row, d, result, now):
         422,
     )
     result["specialtyFields"] = {k: string(v, 1200, True) for k, v in extras.items()}
+    if d.get("reviewVisit"):
+        check(
+            form["kind"] == "general"
+            and "intervalChanges" in form["fields"]
+            and d["reviewVisit"] is True,
+            "Unsupported follow-up template.",
+            422,
+        )
+        result["reviewVisit"] = True
+    if d.get("carePlan") is not None:
+        result["carePlan"] = continuity.save(tx, row, d["carePlan"], now)
     selected = d.get(
         "patientFields",
         list(SUMMARY) if row["dental"] else ["complaint", "advice", "followUp"],
@@ -350,6 +374,7 @@ def attach(tx, row, chart, actor, now):
             for v in book(tx, row["facility"])["items"].values()
             if v["active"] and v["category"] != "Consultation"
         ]
+    continuity.attach(tx, row, chart)
     chart["escalation"] = intake.get("escalation")
     chart["documents"] = row.get("documents", [])
     if row.get("referralFrom"):

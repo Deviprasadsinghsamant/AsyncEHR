@@ -150,6 +150,24 @@ export function PrescriptionSheet({ doc }) {
           </ol>
         </Block>
       )}
+      {c.instructions && (
+        <Block label="Next steps · अगले कदम">
+          {c.instructions.goal && <p>Goal · {c.instructions.goal}</p>}
+          {c.instructions.goalHi && (
+            <p lang="hi">लक्ष्य · {c.instructions.goalHi}</p>
+          )}
+          {c.instructions.nextStep && <p>{c.instructions.nextStep}</p>}
+          {c.instructions.nextStepHi && (
+            <p lang="hi">{c.instructions.nextStepHi}</p>
+          )}
+          {c.instructions.reviewDate && (
+            <p>
+              Suggested review · अगली समीक्षा ·{" "}
+              {dateText(c.instructions.reviewDate)}
+            </p>
+          )}
+        </Block>
+      )}
       {c.advice && (
         <Block label="Patient advice">
           <p>{c.advice}</p>

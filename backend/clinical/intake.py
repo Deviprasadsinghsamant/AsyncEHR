@@ -187,6 +187,7 @@ def update(tx, actor, uid, d, now):
                     data["values"], "Record a measurement or a reason for skipping it."
                 )
             data.update(readyAt=now.isoformat(), readyBy=actor["id"])
+            head.setdefault("pilotIntake", {})[item["id"]] = actor["id"]
             item.update(status="Waiting", eligible=now.isoformat())
         if action == "escalate" or any(r.get("flag") for r in values):
             data["escalation"] = dict(at=now.isoformat(), by=actor["id"])

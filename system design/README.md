@@ -2,6 +2,22 @@
 
 ## Current expansion plan
 
+[Phase 15 clinical quality](30-clinical-quality.md) covers lead access, version history, clinician corrections, de-identified evaluation and on-demand reporting by language.
+
+[Phase 14 partner interoperability](29-interoperability.md) covers facility-specific connections, lab verification, summary acknowledgements, corrections, retries and reconciliation.
+
+[Phase 13 partner pilot review](28-pilot.md) covers operational and cost evidence, trial pricing, permissioned case studies and lab exchange rehearsal.
+
+[Phase 12 service reconciliation and onboarding](27-reconciliation.md) covers charge exceptions, review before closing, migration rehearsals, setup timing and restore controls.
+
+[Phase 11 visit summaries and follow-up](26-visit-summary.md) covers English and Hindi patient views, clinical review templates, longitudinal care plans and routed follow-ups.
+
+[Phase 10 registration and onboarding](25-registration.md) covers returning patients, family profiles, card lookup, duplicate review, migration and downtime reconciliation.
+
+[Phase 9 workflow implementation](24-workflow.md) covers assignment, clinical follow-up, shift exceptions, escalation and recovery.
+
+Start with the [product review and next 90 days](23-product-review.md) for the latest findings, evidence and release priorities.
+
 The [clinic feature controls](22-clinic-feature-controls.md) cover versioned packages, site exclusions, access checks and safe downgrades.
 
 See the [product roadmap](21-product-roadmap.md) for the next pilot, outcome measures and longer-term priorities.

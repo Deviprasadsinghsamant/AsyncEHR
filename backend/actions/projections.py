@@ -42,7 +42,12 @@ def orders(tx, actor, site, now, rows, add, first):
         records.update(tx.get("critical-" + site, {}))
     role = actor["role"]
     staff = actor["id"]
-    team = dx.clinicians(tx, site, now) if role == VERIFY else {}
+    team = (
+        dx.clinicians(tx, site, now)
+        if role == VERIFY
+        or (role in CLINICIANS and any(r.get("cover") for r in records.values()))
+        else {}
+    )
     # Only older page rows lack the release flag. Reconcile the current page only.
     if role in CLINICIANS:
         legacy = [
@@ -60,18 +65,29 @@ def orders(tx, actor, site, now, rows, add, first):
                     r, released=tx.get("order-" + r["id"], {}).get("released", False)
                 )
     for r in records.values():
-        if not dx.assigned(r, actor, now, tx) or finished("orders-", r):
+        contact = role == VERIFY and r["urgent"] and not r.get("contact")
+        if not dx.assigned(r, actor, now, tx) or (
+            finished("orders-", r) and not contact
+        ):
             continue
         status, review = r["status"], r["review"]
         owner = r["requestedBy"]
-        due = r.get("reviewDue") or r.get("scheduled")
+        due = (
+            (r.get("reviewDue") or r.get("updated"))
+            if review in ("Pending", "Acknowledged", "Awaiting verification")
+            else r.get("scheduled")
+        )
+        if review == "Action recorded":
+            due = r.get("chase")
         priority = r["urgent"] or r["priority"] == "Urgent"
         title = ""
         if role in CLINICIANS:
             offer = r.get("handover") if dx.offer_active(r, now) else None
-            if dx.handed_over(r, actor, now) and not (offer and staff == offer["to"]):
+            if dx.handed_over(r, actor, now, team) and not (
+                offer and staff == offer["to"]
+            ):
                 continue
-            if r["cover"] and r["through"] >= str(now.date()):
+            if r["cover"] in team and r["through"] >= str(now.date()):
                 owner = r.get("coverName", "Covering clinician")
             if offer and staff == offer["to"]:
                 title = "Accept or decline handover"
@@ -86,34 +102,69 @@ def orders(tx, actor, site, now, rows, add, first):
                 if offer:
                     title += " · awaiting " + offer["name"]
             elif status == "External":
-                title = "Check external report"
+                title = (
+                    "Review uploaded report"
+                    if r.get("uploadDue")
+                    else "Check external report"
+                )
+                if (
+                    r.get("partnerState")
+                    and r["partnerState"] != "Permission withdrawn"
+                ):
+                    title = "Partner lab · " + r["partnerState"]
+                due = r.get("uploadDue") or r.get("partnerDue")
             elif (
                 status == "Final"
                 and review == "Action recorded"
                 and r.get("released") is not True
-                and (r.get("allowRelease",True) or features.enabled(tx.get("live",{}),"diagnostics.release",now,site))
+                and (
+                    r.get("allowRelease", True)
+                    or features.enabled(
+                        tx.get("live", {}), "diagnostics.release", now, site
+                    )
+                )
             ):
                 title = "Review patient release"
-            if r.get("chase"):
+            if r.get("chase") and not (offer and staff == offer["to"]):
                 add(
                     "order",
                     r["id"],
-                    "Complete follow-up",
+                    "Complete follow-up"
+                    + (" · awaiting " + offer["name"] if offer else ""),
                     r["label"],
                     owner,
                     r["chase"],
                     priority,
                     r["name"],
                     suffix="follow",
+                    handover=bool(offer),
+                    escalated=r["chase"] < str(now.date()),
                 )
         elif role == VERIFY:
             owner = "Result verifier"
             if status == "Preliminary":
                 title = "Verify report"
-            elif r["urgent"] and review != "Action recorded" and not r.get("contact"):
+            elif contact:
                 title = "Record direct contact"
-            elif review in ("Pending", "Acknowledged") and dx.needs_cover(r, team, now):
+                due = r.get("reviewDue") or r.get("updated")
+            elif (
+                review in ("Pending", "Acknowledged")
+                or r.get("chase")
+                or r.get("uploadDue")
+            ) and dx.needs_cover(r, team, now):
                 title = "Arrange clinical cover"
+            elif r.get("partnerDue") and r["partnerDue"] < str(now.date()):
+                title = "Escalate overdue partner result"
+                due = r["partnerDue"]
+            elif r.get("uploadDue") and r["uploadDue"] < now.isoformat():
+                title = "Escalate overdue report · arrange cover"
+                due = r["uploadDue"]
+            elif (
+                (review in ("Pending", "Acknowledged") or r.get("chase"))
+                and due
+                and (due < (str(now.date()) if len(due) == 10 else now.isoformat()))
+            ):
+                title = "Escalate overdue review · arrange cover"
         elif role in OPERATOR:
             owner = r.get("operatorName") or role
             title = {
@@ -138,6 +189,16 @@ def orders(tx, actor, site, now, rows, add, first):
                 due,
                 priority,
                 r["name"] + " · " + status,
+                handover=dx.offer_active(r, now),
+                unassigned=title == "Arrange clinical cover",
+                escalated=title.startswith("Escalate")
+                or bool(r.get("partnerDue") and r["partnerDue"] < str(now.date()))
+                or bool(
+                    due
+                    and role in CLINICIANS
+                    and review in ("Pending", "Acknowledged")
+                    and due < now.isoformat()
+                ),
             )
 
 

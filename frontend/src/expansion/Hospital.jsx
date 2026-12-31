@@ -1,4 +1,5 @@
 import { HospitalHistory } from "../clinical/HospitalHistory";
+import { Packet } from "../interop/Exchange";
 import { takeTarget } from "../actions/target";
 import { StaffShell, SidebarItems } from "../shared/ClinicShell";
 import { useEffect, useRef, useState } from "react";
@@ -120,7 +121,21 @@ function Summary({ item: x, list }) {
         </small>
       </div>
       <Facts data={data} names={names} />
-      {x.packet && x.status === "Prepared" && (
+      {x.unavailable && (
+        <p className="notice">
+          Exchange unavailable. Check partner status, permission dates and
+          clinic access.
+        </p>
+      )}
+      {x.packet && x.link && (
+        <Packet
+          packet={x.packet}
+          refresh={async () =>
+            (await read("detail", "exchange", { id: x.id })).item.packet
+          }
+        />
+      )}
+      {x.packet && !x.link && x.status === "Prepared" && (
         <Field
           name="packet"
           label="Outgoing fixture · copy JSON"

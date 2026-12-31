@@ -41,7 +41,15 @@ export function useReminderControls(staff) {
   }
   useEffect(() => {
     if (
-      !["Dentist", "Doctor"].includes(staff.role) &&
+      ![
+        "Dentist",
+        "Doctor",
+        "Reception",
+        "Cashier",
+        "Finance supervisor",
+        "Result verifier",
+        "Facility admin",
+      ].includes(staff.role) &&
       staff.scope !== "Patient"
     )
       return;

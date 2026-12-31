@@ -106,6 +106,7 @@ export function ClinicalSettings({ data, index, facility, refresh }) {
                       enabled: pack === "dental" || !!d.enabled,
                       voice: !!d.voice,
                       testsFirst: !!d.tests,
+                      reviewDefault: !!d.reviewDefault,
                       restore: d.restore ? +d.restore : undefined,
                     })
                   }
@@ -140,6 +141,16 @@ export function ClinicalSettings({ data, index, facility, refresh }) {
                   >
                     Show tests before medicines
                   </Check>
+                  {pack === "general" && (
+                    <Check
+                      name="reviewDefault"
+                      required={false}
+                      defaultChecked={form.reviewDefault}
+                    >
+                      Start new visits in the general medicine follow-up
+                      template
+                    </Check>
+                  )}
                   {form.revision > 1 && (
                     <Field
                       name="restore"

@@ -323,6 +323,12 @@ def activate(store, data, *, owner=False):
 def routes(root, store, admin_enabled, cloud):
     router = APIRouter()
 
+    @router.get("/api/case-studies/{token}")
+    def publication(token: str):
+        from backend.admin.case_study import render
+
+        return render(root(), token)
+
     @router.post("/api/activate")
     def setup(data: dict):
         return activate(store(), data)
@@ -390,6 +396,14 @@ def routes(root, store, admin_enabled, cloud):
                     samesite="strict",
                 )
                 result = {"ok": True}
+            elif str(data.get("action", "")).startswith("partners-"):
+                from backend.interop.partners import manage as manage_partners
+
+                result = manage_partners(tx, actor, data, today())
+            elif str(data.get("action", "")).startswith("pilot-"):
+                from backend.admin.pilot import control
+
+                result = control(tx, actor, data, today())
             elif str(data.get("action", "")).startswith("features"):
                 handle, _, token = request.cookies[COOKIE].partition(".")
                 expiry = tx.get(key(OWNERS, handle))["sessions"][digest(token)]

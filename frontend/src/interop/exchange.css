@@ -1,0 +1,80 @@
+.bridge,
+.bridge * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+.bridge small {
+  display: block;
+  line-height: 1.6;
+}
+.bridge :is(h2, h3, p) {
+  margin: 0;
+}
+.bridge input,
+.bridge textarea,
+.bridge select {
+  width: 100%;
+  max-width: 100%;
+}
+.bridge .check input {
+  width: 18px;
+  flex-shrink: 0;
+}
+.bridgeGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.bridgeActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bridge .btn {
+  min-height: 44px;
+  height: auto;
+  line-height: 1.4;
+  white-space: normal;
+}
+.bridge pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+.bridge summary {
+  font-weight: 600;
+  cursor: pointer;
+  padding-block: 8px;
+}
+.bridgePanel,
+.bridgePacket {
+  border-radius: 13px;
+  background: #f4faf9;
+  border: 1px solid #d4e7e4;
+  padding: clamp(10px, 2vw, 18px);
+}
+.bridgePacket {
+  background: white;
+}
+.bridgeItem {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 700px) {
+  .bridgeItem {
+    grid-template-columns: 1fr;
+  }
+  .bridge :is(input, select, textarea) {
+    font-size: 16px;
+  }
+  .bridgeActions .btn {
+    flex: 1 1 auto;
+  }
+}

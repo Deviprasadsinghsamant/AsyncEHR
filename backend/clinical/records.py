@@ -192,12 +192,30 @@ def intake_chart(get, put, item, cmd, actor, now):
         if " ".join(row["name"].split()).casefold() == item["name"].casefold()
     ]
     choice = cmd.chart if cmd.action in ("walkin", "book") else ""
-    if choice:
-        if choice != "new":
-            chosen = find(matches, ref(choice))
-            return chosen["id"]
-    elif len(matches) == 1:
+    from backend.registration import identity
+
+    reg = cmd.registration if cmd.action in ("walkin", "book") else {}
+    if reg.get("card"):
+        check(
+            identity.by_card(tx, reg["card"])["id"] == choice,
+            "Card and chart do not match.",
+        )
+    if choice and choice != "new":
+        matches = [find(matches, ref(choice))]
+    if not choice and cmd.action in ("walkin", "book") and index["people"]:
+        check(
+            not reg.get("expectNew")
+            and len(index["people"]) == 1
+            and len(matches) == 1,
+            "Shared or similar identity. Select a chart or confirm a new person.",
+        )
+    if choice != "new" and len(matches) == 1:
         match = matches[0]
+        check(not match.get("duplicateOf"), "Choose the preferred chart.")
+        check(
+            not reg.get("dob") or reg["dob"] == match["dob"],
+            "Birth dates differ. Check the chart.",
+        )
         if cmd.age is not None:
             if match["dob"]:
                 birth = as_date(match["dob"])
@@ -229,15 +247,18 @@ def intake_chart(get, put, item, cmd, actor, now):
                 tx.put(record_key(match["id"]), record)
                 tx.flush(put)
         return match["id"]
-    elif matches:
+    elif matches and choice != "new":
         check(False, "Multiple matches. Select the correct chart at registration.")
+    require(not reg.get("dob") or cmd.age is None, "Enter age or birth date.")
     p = register(
         tx,
-        dict(name=item["name"], phone=item["phone"], age=cmd.age),
+        dict(name=item["name"], phone=item["phone"], age=cmd.age, dob=reg.get("dob")),
         actor,
         now,
         distinct=choice == "new",
     )
+    if cmd.action in ("walkin", "book"):
+        identity.apply(tx, p, reg)
     tx.flush(put)
     return p["id"]
 
@@ -505,6 +526,14 @@ def clinical_draft(tx, p, d, encounter=None):
     )
     result["tests"] = [string(test, 120) for test in tests]
     result["followUp"] = string(d.get("followUp", ""), 300, True)
+    if d.get("instructions") is not None:
+        from backend.clinical.continuity import handout
+
+        result["instructions"] = handout(d["instructions"])
+    require(
+        encounter or d.get("carePlan") is None,
+        "Use an assigned outpatient visit to edit a care plan.",
+    )
     result["entry"] = ref(d["entry"]) if d.get("entry") else ""
     prior = p.get("draft")
     if prior:
@@ -649,10 +678,26 @@ def sign(tx, p, d, actor, now, demo):
     )
     if future:
         content["nextAppointment"] = " ".join(future[0])
+    if draft.get("instructions"):
+        require(
+            not draft["instructions"].get("reviewDate")
+            or draft["instructions"]["reviewDate"] >= str(now.date()),
+            "Review date is in the past.",
+        )
+        content["instructions"] = draft["instructions"]
     issued = issue(tx, p, "Summary", content, actor, now)
     if rx:
         issued = issue(
-            tx, p, "Prescription", dict(content, rx=rx, manualReview=True), actor, now
+            tx,
+            p,
+            "Prescription",
+            dict(
+                {k: v for k, v in content.items() if k != "instructions"},
+                rx=rx,
+                manualReview=True,
+            ),
+            actor,
+            now,
         )
     p["draft"] = None
     return issued["id"]

@@ -1,5 +1,21 @@
 # AsyncEHR product roadmap
 
+**Phase 15 implementation** · [Clinical quality](30-clinical-quality.md) adds specialty lead review of template versions and language-specific measurement of omissions and incorrect additions. Facilities supply authorised evaluation pairs and reviewer decisions.
+
+**Phase 14 implementation** · [Partner interoperability](29-interoperability.md) starts the first Months 4–12 priority with file-based lab orders, independently verified results and permissioned facility summaries. Live partner acceptance and national exchange remain separate milestones.
+
+**Phase 13 implementation** · [Partner pilot review](28-pilot.md) covers activity, pricing, safety, two-partner comparisons, approved case studies and a synthetic lab rehearsal. Real pilot data, partner agreements and lab acceptance remain external milestones.
+
+**Phase 12 implementation** · [Service reconciliation and onboarding](27-reconciliation.md) adds source checks, review history, import rehearsals, timed setup and verified restore comparisons. The two-week reconciliation target and production recovery time still need clinic validation.
+
+**Phase 11 implementation** · [Bilingual visit summaries and ongoing care](26-visit-summary.md) bring released next steps to the portal and follow-up plans into general medicine visits. Usability and documentation-time targets remain pilot measurements.
+
+**Phase 10 implementation** · [Registration and onboarding](25-registration.md) includes phone and card lookup, shared-number safeguards, migration and downtime recovery. The check-in timing target still requires a pilot.
+
+**Phase 9 implementation** · [Patient requests, diagnostic deadlines and shift handover](24-workflow.md) extend the role-based dashboard. Site validation, latency measurements with independent users and clinical approval of local deadlines remain pilot decisions.
+
+**Progress update** · The first worklist, shared clinical history and per-clinic packages have shipped. Use the [release review and revised sequence](23-product-review.md) for outstanding work and pilot decisions. The original schedule below records the hypotheses to test.
+
 **Product promise** · Every person involved in a visit should know what happens next, who owns it and when it is due. A clinic should be able to run its busiest morning from affordable phones and a shared reception computer.
 
 ## Where to compete

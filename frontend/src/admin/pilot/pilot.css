@@ -1,0 +1,160 @@
+.pilot,
+.pilot * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pilot [hidden] {
+  display: none;
+}
+.pilot :is(h3, p) {
+  margin: 0;
+}
+.pilot fieldset {
+  padding: 0;
+  border: none;
+  margin: 0;
+}
+.pilot small {
+  display: block;
+  line-height: 1.55;
+}
+.pilot :is(input, textarea, select, progress) {
+  box-sizing: border-box;
+  max-width: 100%;
+  width: 100%;
+  accent-color: var(--brand);
+}
+.pilot input[type="checkbox"] {
+  width: 20px;
+  flex-shrink: 0;
+}
+.pilot .btn,
+.pilotDays button {
+  white-space: normal;
+  line-height: 1.35;
+  height: auto;
+  min-height: 44px;
+}
+.pilot details summary {
+  cursor: pointer;
+  font-weight: 650;
+  min-height: 38px;
+}
+.pilotRow,
+.pilotControls,
+.pilotTabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.pilotRow {
+  justify-content: space-between;
+}
+.pilotRow + .pilotRow {
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+  margin-top: 9px;
+}
+.pilotBadge {
+  font-size: 0.82rem;
+  background: var(--soft);
+  padding: 6px 10px;
+  border-radius: 9px;
+  color: var(--brand);
+}
+.pilotGrid,
+.pilotMetrics,
+.pilotPair,
+.pilotDays,
+.pilotStrip {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(216px, 100%), 1fr));
+  align-items: end;
+}
+.pilotPair {
+  grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr));
+  align-items: stretch;
+}
+.pilotPair > .card {
+  align-content: start;
+}
+.pilotMetrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  align-items: stretch;
+}
+.pilotMetrics > div {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.pilotMetrics strong {
+  display: block;
+  font-size: clamp(1rem, 1.6vw, 1.35rem);
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.pilotDays,
+.pilotStrip {
+  grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
+  gap: 6px;
+}
+.pilotDays button,
+.pilotStrip > div {
+  border: 1px solid var(--line);
+  background: #f2f5f7;
+  text-align: center;
+  padding: 7px 2px;
+  border-radius: 10px;
+  color: #536371;
+}
+.pilotDays button {
+  cursor: pointer;
+}
+.pilotDays button[aria-pressed="true"],
+.pilotStrip [data-state="used"] {
+  border-color: #86cabc;
+  background: #e4f6ef;
+  color: #0a6655;
+}
+.pilotStrip [data-state="empty"] {
+  background: #fff4de;
+  color: #84420b;
+}
+.pilot :is(.pilotStrip, .pilotDays) small {
+  color: inherit;
+  font-size: 0.73rem;
+}
+@media (max-width: 680px) {
+  .pilotMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .pilotMetrics > div {
+    padding: 10px;
+  }
+  .pilot :is(input, select, textarea) {
+    font-size: 16px;
+  }
+  .pilot .btn {
+    flex: 1 1 auto;
+  }
+  .pilotTabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.3fr;
+    gap: 6px;
+  }
+  .pilotTabs .btn {
+    padding: 8px 3px;
+    font-size: 0.82rem;
+    height: 100%;
+  }
+  .pilotControls .btn {
+    flex-basis: 45%;
+  }
+  .pilotDays,
+  .pilotStrip {
+    grid-template-columns: repeat(auto-fit, minmax(45px, 1fr));
+  }
+}

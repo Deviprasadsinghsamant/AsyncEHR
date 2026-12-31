@@ -1,0 +1,221 @@
+.registration {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.registration
+  :is(.card, div, form, label, details, .stack, .btn, section, article),
+.regGrid > *,
+.regRow > *,
+.regSearch > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.registration :is(input, select, textarea, progress),
+.regGrid input,
+.regSearch input {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.registration progress {
+  width: 100%;
+  accent-color: #087968;
+}
+.registration :is(p, dl, dd, h1, h2, h3) {
+  margin: 0;
+}
+.registration dt {
+  font-size: 0.82rem;
+  color: #506478;
+}
+.registration small,
+.regBadge small,
+.regRow small {
+  display: block;
+}
+.registration .btn,
+.regSearch .btn,
+.regRow .btn,
+.regSearch ~ .btn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  height: auto;
+  min-height: 42px;
+}
+.regColumns,
+.regGrid,
+.regSearch {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+.regColumns {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+.regGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.regSearch {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+.regSearch label:first-child {
+  grid-column: 1/-1;
+}
+.regSearch .regScan {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  margin: 0;
+}
+.regScan input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.regScan:focus-within {
+  outline: 3px solid #067a69;
+}
+.regRow,
+.regActions,
+.regBadge {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.regActions {
+  gap: 8px;
+  justify-content: flex-start;
+}
+.regLine {
+  padding: 14px 0;
+  border-top: 1px solid #dbe6e6;
+}
+.regLine summary {
+  padding: 8px 0;
+  cursor: pointer;
+}
+.regBadge {
+  border: 1px solid #c2dbd7;
+  border-left: 5px solid #087968;
+  border-radius: 12px;
+  padding: 14px;
+  background: white;
+  color: #122d38;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.regBadge svg {
+  max-width: 100%;
+  height: auto;
+}
+.regBadge > div {
+  min-width: 0;
+}
+.regBadge code {
+  font-size: 0.9rem;
+}
+.regBadge strong {
+  color: #087968;
+}
+.regPaper {
+  display: none;
+}
+@media (max-width: 1120px) {
+  .regColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .regGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .registration .card {
+    padding: 14px;
+  }
+  .registration nav.regActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .registration .regActions .btn {
+    flex: 1 1 auto;
+  }
+  .registration .regRow,
+  .regActions {
+    gap: 8px;
+  }
+  .regBadge {
+    justify-content: center;
+  }
+  .registration input,
+  .registration select,
+  .regGrid input,
+  .regSearch input {
+    font-size: 16px;
+  }
+}
+@media print {
+  body .registration :is(.regPaper, .regBadge),
+  body .registration :is(.regPaper, .regBadge) * {
+    visibility: visible !important;
+  }
+  body .registration :is(.regPaper, .regBadge) {
+    position: absolute;
+    left: 0;
+    top: 0;
+    break-inside: avoid;
+  }
+  .registration .regPaper {
+    display: block;
+    width: 100%;
+    color: black;
+    font-size: 10pt;
+  }
+  .registration .regPaper table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10pt 0;
+    table-layout: fixed;
+  }
+  .regPaper td,
+  .regPaper th {
+    border: 1px solid black;
+    padding: 4pt;
+    text-align: left;
+    font-size: 9pt;
+  }
+  .regPaper td {
+    height: 39pt;
+  }
+  .regPaper th:nth-child(3) {
+    width: 22%;
+  }
+  .registration .regBadge {
+    width: 105mm;
+  }
+  body:has(.registration :is(.regPaper, .regBadge))
+    .registration
+    :is(.stack, .card, .regColumns, .regRow):not(.regBadge *):not(
+      :has(.regPaper, .regBadge)
+    ) {
+    display: none !important;
+  }
+  body:has(.registration) :is(.appStage, .registration, .registration .card) {
+    position: static;
+    overflow: visible;
+  }
+}

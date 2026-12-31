@@ -7,8 +7,16 @@ from fastapi import HTTPException
 from backend.admin.subscription import check_intake, policy
 from backend.auth.portal import grant, portal_actor
 from backend.auth.staff import authenticate, digest
-from backend.billing.ledger import bill, close_day, report
-from backend.clinical import dictation, forms, metrics, privacy, progress, referrals
+from backend.billing.ledger import bill, close_day, day_view
+from backend.clinical import (
+    continuity,
+    dictation,
+    forms,
+    metrics,
+    privacy,
+    progress,
+    referrals,
+)
 from backend.clinical.records import (
     DENTIST,
     FINANCIAL,
@@ -95,6 +103,8 @@ def patient_view(tx, p, actor):
         for k in ("id", "name", "dob", "phone", "version", "age", "ageAt")
         if k in p
     }
+    if actor.get("scope") == "Patient":
+        result["card"] = p.get("card", "")
     result["timeline"] = [m for m in p["timeline"] if visible(m, actor)]
     if actor["role"] == DENTIST or actor.get("scope") == "Patient":
         result["progress"] = progress.view(p, actor["role"] == DENTIST, today())
@@ -135,7 +145,16 @@ def patient_view(tx, p, actor):
         result["personal"] = tx.get("personal-" + actor["id"], {"entries": []})[
             "entries"
         ]
-        result["requests"] = tx.get("requests-" + actor["id"], {"items": []})["items"]
+        from backend.clinical.tasks import public_request
+
+        result["requests"] = [
+            public_request(x)
+            for x in tx.get("requests-" + actor["id"], {"items": []})["items"]
+        ]
+        if tx.get("live", {}).get("outpatientV2"):
+            from backend.actions.routing import options
+
+            result["requestSites"] = options(tx, tx.get(DIRECTORY_KEY), today().date())
     return result
 
 
@@ -150,30 +169,37 @@ def read(tx, actor, cmd, now):
         return metrics.dashboard(tx, d, now)
     if action == "home" and not portal:
         live = tx.get("live", empty_live())
-        return dict(
-            staff=actor,
-            voice=doctor and dictation.enabled(),
-            consultationLayout=live.get("consultationLayout", "steps"),
-            today=str(now.date()),
-            multi=bool(live.get("outpatientV2")),
-            wards=bool(
+        return {
+            "staff": actor,
+            "voice": doctor and dictation.enabled(),
+            "consultationLayout": live.get("consultationLayout", "steps"),
+            "today": str(now.date()),
+            "multi": bool(live.get("outpatientV2")),
+            "wards": bool(
                 live.get("outpatientV2") and tx.get(DIRECTORY_KEY, {}).get("wardPilot")
             ),
-            unfinished=list(tx.get("unfinished-" + actor["id"], {}).values())
+            "unfinished": list(tx.get("unfinished-" + actor["id"], {}).values())
             if doctor and live.get("outpatientV2")
             else [],
-            active=encounters.current(tx, actor)
+            "active": encounters.current(tx, actor)
             if live.get("outpatientV2")
             else live["active"],
-            clinic=policy(live, now.date())["name"],
-            deliveryIssues=tx.get("inbox", {}).get("deliveryIssues", [])
+            "clinic": policy(live, now.date())["name"],
+            "deliveryIssues": tx.get("inbox", {}).get("deliveryIssues", [])
+            if doctor and not live.get("outpatientV2")
+            else [],
+            "inbox": [
+                x
+                for x in tx.get("inbox", {}).get("items", [])
+                if not live.get("outpatientV2")
+                or (x["kind"] == "Report received" and not x.get("order"))
+            ]
             if doctor
             else [],
-            inbox=tx.get("inbox", {"items": []})["items"] if doctor else [],
-            report=None
+            "report": None
             if d.get("skipLedger")
-            else report(tx, as_date(d.get("day", str(now.date())))),
-        )
+            else day_view(tx, as_date(d.get("day", str(now.date())))),
+        }
     if action == "lookup" and not portal:
         return tx.get(phone_index(string(d.get("phone"), 24)), {"people": []})
     if action == "catalogue" and doctor:
@@ -196,6 +222,8 @@ def read(tx, actor, cmd, now):
                 forms.attach(tx, row, chart, actor, now)
             elif (p.get("draft") or {}).get("owner") != actor["id"]:
                 chart["draft"] = None
+        if portal:
+            chart["overview"] = continuity.overview(tx, p, actor, chart, now)
         return dict(chart=chart, staff=actor, today=str(now.date()))
     if action == "access" and doctor:
         return tx.get("access-" + pid, {"recent": []})
@@ -233,6 +261,11 @@ def write(tx, actor, cmd, now, demo):
         change_catalogue(tx, d, actor)
         return {}
     if action == "review-delivery" and doctor:
+        check(
+            not tx.get("live", {}).get("outpatientV2"),
+            "Open Pending actions to resolve delivery issues.",
+            403,
+        )
         inbox = tx.get("inbox", {"items": []})
         issues = inbox.get("deliveryIssues", [])
         issue_row = find(issues, ref(d.get("id")))
@@ -249,6 +282,9 @@ def write(tx, actor, cmd, now, demo):
     if action == "register" and doctor:
         check_intake(tx.get("live", empty_live()), now.date())
         p = register(tx, d, actor, now)
+        from backend.registration import identity
+
+        identity.apply(tx, p, d)
     else:
         pid = actor["patient"] if portal else ref(cmd.patient)
         p = tx.get(record_key(pid))
@@ -260,6 +296,11 @@ def write(tx, actor, cmd, now, demo):
             and tx.get("live", {}).get("outpatientV2")
         ):
             check_revision(p, cmd.version)
+    if action in ("book", "reserve", "link"):
+        check(
+            not p.get("duplicateOf"),
+            "Contact registration to use the preferred patient chart.",
+        )
     response = {"patient": p["id"]}
     encounter = None
     if doctor and action == "plan-quote" and not d.get("entry") and p.get("draft"):
@@ -325,7 +366,6 @@ def write(tx, actor, cmd, now, demo):
             tx.put(key, entries)
         elif action == "request":
             task(tx, p, d, actor, now)
-            notify(tx, "doctor", "incoming", now)
         else:
             raise HTTPException(403, "Not authorized.")
         return response
@@ -466,6 +506,11 @@ def write(tx, actor, cmd, now, demo):
         response["request"] = reports.request_report(p, d, actor, now)["id"]
         notify(tx, p["id"], "update", now)
     elif action in ("review-report", "cancel-report"):
+        check(
+            not find(p.get("reports", []), ref(d.get("id"))).get("order"),
+            "Use Orders and results for this report.",
+            403,
+        )
         item = reports.change_report(p, d, actor, now, action)
         if action == "review-report":
             resolve_task(
@@ -502,9 +547,27 @@ def write(tx, actor, cmd, now, demo):
         plan = bool((p.get("draft") or {}).get("treatment"))
         if encounter:
             forms.finalise(tx, encounter, p, actor, d, now, demo)
+            response.update(continuity.commit(tx, p, encounter, actor, now, d))
             referrals.send(tx, encounter, p["draft"], now)
             previousCount = len(p["timeline"])
+        follow_up = (p.get("draft") or {}).get("followUp") or "Review signed visit"
         response["documentId"] = sign(tx, p, d, actor, now, demo)
+        if d.get("recallDue"):
+            recall = task(
+                tx,
+                p,
+                {
+                    "kind": "Recall",
+                    "text": follow_up,
+                    "due": d["recallDue"],
+                    "facility": encounter["facility"] if encounter else "",
+                    "service": encounter["service"] if encounter else "",
+                },
+                actor,
+                now,
+            )
+            recall["source"] = response["documentId"]
+            response["recall"] = recall["id"]
         if encounter:
             encounter["documents"] = [
                 m["id"] for m in p["timeline"][: len(p["timeline"]) - previousCount]
@@ -741,7 +804,10 @@ def perform(store, cookie, cmd, portal=False, demo=False, scoped=None):
                 if cmd.action in ("release", "revoke", "reinvite")
                 else result.get("target", ""),
             )
-            tx.put(key, dict(fingerprint=fingerprint, actor=actor["id"], result=result))
+            tx.put(
+                key,
+                {"fingerprint": fingerprint, "actor": actor["id"], "result": result},
+            )
         tx.flush(put)
         return result
 

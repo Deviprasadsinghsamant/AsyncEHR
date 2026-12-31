@@ -1,0 +1,127 @@
+.cq {
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cq
+  :where(
+    div,
+    section,
+    article,
+    form,
+    label,
+    fieldset,
+    select,
+    input,
+    textarea,
+    dl,
+    dd,
+    dt,
+    button
+  ) {
+  min-width: 0;
+  max-width: 100%;
+}
+.cqHeading,
+.cqTabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cqHeading:has(> label) {
+  align-items: flex-end;
+}
+.cqTabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  border-block: 1px solid var(--line);
+  padding-block: 12px;
+}
+.cq .btn {
+  min-height: 44px;
+  white-space: normal;
+}
+.cqGrid,
+.cqList,
+.cqPair,
+.cqChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.cqList > div,
+.cqPair > div {
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 12px;
+}
+.cqPair p,
+.cqFact p {
+  white-space: pre-wrap;
+  margin: 4px 0 0;
+}
+.cqList dt,
+.cqPair small {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.cqList dd {
+  margin: 4px 0 0;
+}
+.cqTag {
+  display: inline-block;
+  width: fit-content;
+  padding: 5px 10px;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  background: var(--soft);
+  color: var(--ink);
+}
+.cqFact {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.cqChoices {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.cq .check {
+  min-height: 44px;
+}
+.cqGrid textarea {
+  min-height: 9rem;
+}
+.cqHeading h2,
+.cqHeading h3 {
+  margin: 0;
+}
+@container (max-width:34rem) {
+  .cqGrid,
+  .cqList,
+  .cqPair,
+  .cqChoices {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .cqHeading:has(label) > *,
+  .cqHeading > .btn {
+    width: 100%;
+  }
+  .cqTabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .cqTabs .btn {
+    padding-inline: 6px;
+  }
+  .cqFact {
+    padding: 9px;
+  }
+}

@@ -44,7 +44,7 @@ define(
     ("opd.parallel",),
     setup="Configure nursing coverage and service intake",
 )
-define("care.plans", "Treatment plan templates", "Care", ("Dentist",), site=False)
+define("care.plans", "Treatment and ongoing care plans", "Care", CLINICAL, site=False)
 define(
     "diagnostics.order",
     "Diagnostic orders",
@@ -129,7 +129,15 @@ define(
     "push.reminders",
     "Device reminders",
     "Automation",
-    (*CLINICAL, "Patient"),
+    (
+        *CLINICAL,
+        "Patient",
+        "Reception",
+        "Finance supervisor",
+        "Cashier",
+        "Result verifier",
+        "Facility admin",
+    ),
     site=False,
     setup="Requires messaging setup and a registered device",
 )

@@ -1,6 +1,7 @@
 """Event-linked OPD charges, immutable postings and cash reconciliation in paise."""
 
 from backend.auth.staff import digest
+from backend.billing import reconciliation
 from backend.billing.ledger import report
 from backend.clinical.records import (
     check,
@@ -67,7 +68,13 @@ def save(tx, a, patient, now):
 def capture(tx, row, kind, price, now):
     # Performed services have a unique business key independent of request receipts.
     key = "source-" + kind + "-" + row["id"]
-    if tx.get(key):
+    prior = tx.get(key)
+    if prior:
+        check(
+            prior.get("patient") == row["patient"]
+            and prior.get("facility") == row["facility"],
+            "Source assigned to a different account.",
+        )
         return
     site = row["facility"]
     a = account(tx, site, row["patient"])
@@ -91,7 +98,13 @@ def capture(tx, row, kind, price, now):
         taxBasis="No additional tax",
         status="Needs pricing" if price.get("price") is None else "Pending",
     )
-    tx.put(key, dict(id=item["id"], patient=pid, facility=site, original=dict(item)))
+    marker = {
+        "id": item["id"],
+        "patient": pid,
+        "facility": site,
+        "original": dict(item),
+    }
+    reconciliation.captured(tx, row, kind, marker, item, now)
     a["charges"][item["id"]] = item
     save(tx, a, tx.get(record_key(pid)), now)
 
@@ -206,6 +219,15 @@ def manage_shift(tx, site, actor, action, d, now):
                 approval=string(d.get("reason"), 300),
             )
         s["version"] += 1
+        if s["state"] == "Variance" or action == "approve":
+            daily = report(tx, s["day"])
+            daily["pilotVariances"] = max(
+                0,
+                daily.get("pilotVariances", 0)
+                + (1 if s["state"] == "Variance" else -1),
+            )
+            daily["shiftRevision"] = daily.get("shiftRevision", 0) + 1
+            tx.put("money-" + s["day"], daily)
         if s["state"] == "Closed":
             s["closed"] = now.isoformat()
             tx.put(s["lock"], {})
@@ -430,6 +452,9 @@ def posting(tx, site, actor, action, d, now, *, payer=None):
     )
     out = issue(tx, p, kind, content, actor, now)
     out["accountSite"] = site
+    if kind in ("Pricing", "Invoice"):
+        for charge in [content["line"]] if kind == "Pricing" else content["lines"]:
+            reconciliation.posted(tx, site, pid, charge, out, actor, now)
     if kind == "Invoice":
         inv = dict(id=out["id"], total=amount, paid=0, credits=0, balance=amount)
         a["invoices"][out["id"]] = inv

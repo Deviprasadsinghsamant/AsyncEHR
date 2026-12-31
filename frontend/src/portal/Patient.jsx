@@ -202,7 +202,7 @@ export function Access({ p, write, read, safe, today }) {
 export function Personal({ p, write, staff, tab }) {
   const notes = tab === "Private notes";
   const options = {
-    Billing: ["Correction"],
+    Billing: ["Billing correction"],
     Scheduling: ["New visit", "Reschedule", "Cancel"],
   }[staff.scope] || [
     "New visit",
@@ -210,8 +210,15 @@ export function Personal({ p, write, staff, tab }) {
     "Cancel",
     "Refill",
     "Correction",
+    "Billing correction",
     "Shared history",
   ];
+  const sites = p.requestSites || [];
+  const [type, choose] = useState(options[0]);
+  const [site, select] = useState("");
+  const facility =
+    sites.find((x) => x.id === site) || (sites.length === 1 ? sites[0] : null);
+  const services = Object.entries(facility?.services || {});
   return (
     <div className="grid cardPair">
       <Form
@@ -221,6 +228,8 @@ export function Personal({ p, write, staff, tab }) {
         submit={async (d, f, t) => {
           await write(notes ? "personal" : "request", d);
           t.reset();
+          choose(options[0]);
+          select("");
         }}
       >
         <h2>{notes ? "Personal health notes" : "Contact the clinic"}</h2>
@@ -229,7 +238,51 @@ export function Personal({ p, write, staff, tab }) {
             ? "Only you can see these notes. Copy any details you want to share into a Shared history request."
             : "For non-urgent requests only. Changes require clinic confirmation."}
         </p>
-        {!notes && <Field name="kind" label="Request type" options={options} />}
+        {!notes && (
+          <>
+            <Field
+              name="kind"
+              label="Request type"
+              options={options}
+              value={type}
+              onChange={(e) => choose(e.target.value)}
+            />
+            {sites.length > 1 && (
+              <Field
+                name="facility"
+                label="Facility"
+                value={site}
+                options={[
+                  { value: "", label: "Select facility" },
+                  ...sites.map((x) => ({ value: x.id, label: x.name })),
+                ]}
+                onChange={(e) => select(e.target.value)}
+              />
+            )}
+            {sites.length === 1 && (
+              <input type="hidden" name="facility" value={facility.id} />
+            )}
+            {services.length > 0 &&
+              ["Correction", "Refill", "Shared history"].includes(type) && (
+                <Field
+                  key={facility.id}
+                  name="service"
+                  label="Clinical service"
+                  options={[
+                    { value: "", label: "Choose a service" },
+                    ...services.map(([value, label]) => ({ value, label })),
+                  ]}
+                />
+              )}
+            <small>
+              {["New visit", "Reschedule", "Cancel"].includes(type)
+                ? "Reception · Leave medical details out of your message."
+                : type === "Billing correction"
+                  ? "Billing · Include the invoice reference only."
+                  : "Clinical team · For non-urgent matters."}
+            </small>
+          </>
+        )}
         <Field
           name="text"
           label={notes ? "Note" : "Details"}

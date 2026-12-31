@@ -5,6 +5,7 @@ import { clock, dateText, money } from "../shared/api";
 import { Document } from "../clinical/Document";
 import { Amount, Pages, errorBox } from "./Parts";
 import { rupees } from "./client";
+import { Reconciliation } from "./Reconciliation";
 import { Tariffs } from "./Tariffs";
 
 const totals = {
@@ -265,6 +266,7 @@ export function Billing({ initial, query, post, busy, staff, today }) {
     inspect(null);
     set(null);
     notify("");
+    if (name === "Reconciliation") return;
     try {
       const result = await query(
         id
@@ -324,16 +326,25 @@ export function Billing({ initial, query, post, busy, staff, today }) {
     <>
       <SidebarItems
         title="Finance"
-        items={["Accounts", "Shifts", ...(supervisor ? ["Tariffs"] : [])].map(
-          (x, i) => [
-            x,
-            ["wallet", "clock", "rupee"][i],
-            () => load(x),
-            x === tab,
-            busy,
-          ],
-        )}
+        items={[
+          "Accounts",
+          "Shifts",
+          "Reconciliation",
+          ...(supervisor ? ["Tariffs"] : []),
+        ].map((x, i) => [
+          x,
+          ["wallet", "clock", "bars", "rupee"][i],
+          () => load(x),
+          x === tab,
+          busy,
+        ])}
       />
+      {tab === "Reconciliation" && (
+        <Reconciliation
+          {...{ query, post, today, supervisor }}
+          open={(id) => load("Accounts", -1, id)}
+        />
+      )}
       {errorBox(error)}
       {msg && <small role="status">{msg}</small>}
       {tab === "Tariffs" && data && (

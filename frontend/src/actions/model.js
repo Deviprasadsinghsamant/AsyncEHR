@@ -20,6 +20,8 @@ export const groups = {
   clinic: "Subscriptions",
   invite: "Team",
   request: "Requests",
+  case: "Requests",
+  delivery: "Delivery",
   progress: "Treatment",
 };
 const zone = "Asia/Kolkata";

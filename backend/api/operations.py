@@ -1,7 +1,7 @@
 """One facility boundary for diagnostic and cash desk reads and commands."""
 
 from backend.auth.permissions import CLINICIANS
-from backend.billing import accounts
+from backend.billing import accounts, reconciliation
 from backend.clinical.records import (
     check,
     document,
@@ -54,17 +54,17 @@ def read(tx, actor, plan, now, action, d):
     enabled = plan.get("operations", {}).get(site, {}).get("enabled", False)
     if action == "settings":
         check(actor["role"] == SUPERVISOR, "Finance supervisor required.", 403)
-        return dict(
-            enabled=enabled,
-            paused=plan.get("operations", {}).get(site, {}).get("paused", False),
-            version=plan["revision"],
-            catalog=book(tx, site),
-            services=[
+        return {
+            "enabled": enabled,
+            "paused": plan.get("operations", {}).get(site, {}).get("paused", False),
+            "version": plan["revision"],
+            "catalog": book(tx, site),
+            "services": [
                 dict(value=k, label=v["name"])
                 for k, v in plan["items"].items()
                 if v["kind"] == "service" and v["active"] and v["facility"] == site
             ],
-        )
+        }
     check(
         enabled,
         "The finance supervisor must activate diagnostics and billing at this facility first.",
@@ -106,6 +106,12 @@ def read(tx, actor, plan, now, action, d):
             return dict(doc, pages=reports.pages(tx, doc))
         check(action == "order", "Unsupported view.", 403)
         return dx.drill(tx, row, actor, now)
+    if action == "order-coverage":
+        return reconciliation.coverage(tx, site, page, now)
+    if action == "charge-history":
+        return reconciliation.history(tx, site, d, now)
+    if action == "reconciliation":
+        return reconciliation.details(tx, site, d, now)
     if action in ("accounts", "shifts"):
         result = listing(tx, action + "-" + site, page)
         if action == "shifts" and actor["role"] != SUPERVISOR:
@@ -184,6 +190,8 @@ def execute(tx, actor, plan, now, action, d):
         tx.put(DIRECTORY_KEY, plan)
         return {"enabled": True}
     check(config.get("enabled"), "Operations disabled.", 403)
+    if action == "review-charges":
+        return reconciliation.review(tx, site, d, actor, now)
     if actor["role"] not in FINANCE:
         return dx.change(tx, site, actor, now, action, d)
     if action in ("open", "close", "approve"):
@@ -269,6 +277,10 @@ def mount(router, run, mutation):
                 require_access(actor, "directory.manage", site)
             else:
                 check(site in sites(tx, actor, plan, now), "Access expired.", 403)
+                if cmd.action == "review-charges":
+                    check(
+                        actor["role"] == SUPERVISOR, "Finance supervisor required.", 403
+                    )
                 if actor["role"] not in FINANCE:
                     dx.get_order(tx, site, actor, cmd.data.get("id"), now)
 

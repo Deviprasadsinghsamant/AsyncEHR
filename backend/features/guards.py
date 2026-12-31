@@ -114,6 +114,7 @@ def hospital(tx, module, action, site, now):
     if action == "admit":
         policy.ensure(tx.get("live", {}), "ward.admit", now, site)
     if action == "create" or (
-        module == "exchange" and action in ("export", "send", "import")
+        module == "exchange"
+        and action in ("export", "send", "import", "retry", "amend")
     ):
         policy.ensure(tx.get("live", {}), "hospital." + module, now, site)

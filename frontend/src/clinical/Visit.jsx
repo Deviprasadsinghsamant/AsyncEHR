@@ -16,11 +16,13 @@ import { useEffect, useState, useRef } from "react";
 import { TestPicker } from "./TestPicker";
 import { Button, Field, Form, Modal } from "../shared/UI";
 import { clock } from "../shared/api";
+import { DraftChanges } from "../quality/Compare";
 import { VoiceNote, NoteReview } from "./VoiceNote";
 import { RecordHistory } from "./RecordHistory";
 import { Dental } from "./Dental";
 import { Prescription } from "./Prescription";
 import { Details } from "./Document";
+import { VisitType, OngoingPlan, PatientInstructions } from "./Continuity";
 
 const fields = {
   complaint: "Chief complaint",
@@ -72,6 +74,9 @@ export function Visit({
     teeth: [],
     rx: [],
     entry: entry?.id || "",
+    ...(p.form?.fields?.intervalChanges
+      ? { reviewVisit: !!p.form.reviewDefault }
+      : {}),
     ...p.draft,
     ...(p.form ? { templateRevision: p.form.revision } : {}),
   }));
@@ -161,7 +166,7 @@ export function Visit({
     transcript(null);
     suggest(null);
   }
-  function applyVoice(result) {
+  function applyVoice(result, dictated) {
     prior.current = { draft, status, dirty: dirty.current, context };
     selectContext("auto");
 
@@ -183,7 +188,14 @@ export function Visit({
     setPanel("reviewNote");
     markMissing(false);
     assistant.review(next);
-    transcript(result);
+    const baseline = dictated
+      ? Object.fromEntries(
+          Object.keys(labels)
+            .filter((k) => !(draft.specialtyFields?.[k] || draft[k])?.trim())
+            .map((k) => [k, next.specialtyFields?.[k] || next[k] || ""]),
+        )
+      : null;
+    transcript({ ...result, baseline });
     verify(false);
     dirty.current = true;
     note("Review dictation before saving");
@@ -447,7 +459,31 @@ export function Visit({
                 Enter the chief complaint before signing.
               </p>
             )}
+            {p.form?.fields?.intervalChanges && (
+              <VisitType draft={draft} update={update} />
+            )}
             {noteFields(["complaint", "history", "allergies", "current"])}
+            {p.form?.fields?.intervalChanges &&
+              (draft.reviewVisit ||
+                ["intervalChanges", "monitoring", "tolerance", "barriers"].some(
+                  (k) => draft.specialtyFields?.[k],
+                )) && (
+                <>
+                  <strong>General medicine follow-up</strong>
+                  {noteFields([
+                    "intervalChanges",
+                    "monitoring",
+                    "tolerance",
+                    "barriers",
+                  ])}
+                  {!draft.reviewVisit && (
+                    <small>
+                      Your follow-up entries are retained. Clear the fields to
+                      omit them.
+                    </small>
+                  )}
+                </>
+              )}
             {p.form?.kind === "general" &&
               noteFields(["symptomCourse", "systemsReview"])}
           </section>
@@ -469,14 +505,23 @@ export function Visit({
           </section>
           {p.form && (
             <>
+              {general && <OngoingPlan {...{ p, draft, update, today }} />}
               <PlanFields {...{ p, draft, update, today }} />
               <SummaryFields {...{ p, draft, update, fields }} />
             </>
           )}
+          <PatientInstructions {...{ draft, update, today }} />
           {voiceDraft && reviewed && (
             <details className="card">
               <summary>Reviewed dictation</summary>
               <p>{voiceDraft.transcript}</p>
+              {voiceDraft.baseline && (
+                <DraftChanges
+                  before={voiceDraft.baseline}
+                  after={draft}
+                  labels={labels}
+                />
+              )}
             </details>
           )}
           {(!voiceDraft || reviewed) && (
@@ -651,6 +696,7 @@ export function Visit({
                 reviewed: true,
                 manual: draft.rx.length > 0,
                 registration: d.registration,
+                recallDue: d.recallDue || undefined,
               });
             }}
           >
@@ -675,6 +721,7 @@ export function Visit({
                           : p.form.summary)
                       ).map((k) => [k, draft[k]]),
                     ),
+                    instructions: draft.instructions,
                     rx: draft.rx,
                     tests,
                     teeth: draft.teeth,
@@ -697,6 +744,25 @@ export function Visit({
               </>
             )}
             <Details data={draft} labels={p.form?.fields} />
+            {draft.carePlan?.due ? (
+              <p className="notice">
+                Team follow-up · {draft.carePlan.due} ·{" "}
+                {draft.carePlan.teamTask}
+              </p>
+            ) : (
+              <>
+                <Field
+                  name="recallDue"
+                  type="date"
+                  min={today}
+                  optional
+                  label="Team follow-up reminder · optional"
+                />
+                <small>
+                  Creates a task when you sign. No appointment is booked.
+                </small>
+              </>
+            )}
             <p className="notice">
               {draft.rx.length
                 ? "By signing, I confirm the chart and have checked indications, allergies, interactions, contraindications, doses and directions."

@@ -19,6 +19,7 @@ from backend.expansion.common import (
     patient,
     require,
 )
+from backend.interop import facility, partners
 from backend.operations.common import listing, publish
 from backend.wards import directory
 from backend.wards.views import header
@@ -146,6 +147,8 @@ def scope(c, u, wards):
 
 def menu(c, u):
     m, s = c["module"], c["status"]
+    if m == "exchange" and c.get("link"):
+        return facility.menu(c) if u["role"] == D else []
     actions = [k for k, v in STEPS[m].get(s, {}).items() if u["role"] in v]
     if m == "emergency":
         if not c.get("patient") and s != "Closed":
@@ -263,6 +266,8 @@ def read(tx, config, u, a, d, now):
         wards = allowed_wards(tx, m, u, now)
         entries["items"] = [x for x in entries["items"] if scope(x, u, wards)]
         extra = {}
+        if m == "exchange":
+            extra["partners"] = partners.options(tx, config["site"], "Facility")
         if m == "specialty":
             extra["packs"] = {
                 k: v
@@ -308,7 +313,10 @@ def read(tx, config, u, a, d, now):
         return listing(tx, "hospital-events-" + c["id"], page)
     check(a == "detail", "Unknown view.", 422)
     view = row(c) if u["role"] == R else dict(c)
-    if m == "exchange" and c["status"] != "Prepared":
+    actions = menu(c, u)
+    if m == "exchange" and c.get("link"):
+        actions = facility.present(tx, c, view, actions, now)
+    elif m == "exchange" and c["status"] != "Prepared":
         view.pop("packet", None)
     if c.get("patient"):
         view["suffix"] = c["patient"][-6:].upper()
@@ -317,7 +325,7 @@ def read(tx, config, u, a, d, now):
             c["invoice"]
         ]
         view["patientRemaining"] = inv["balance"] - inv.get("reserved", 0)
-    return dict(item=view, actions=menu(c, u))
+    return dict(item=view, actions=actions)
 
 
 def command(tx, config, u, a, d, now):
@@ -365,6 +373,10 @@ def command(tx, config, u, a, d, now):
             "theatre": acute.theatre,
             "network": adapters.network,
         }[m](tx, c, a, d, u, now, config)
+    elif m == "exchange" and (
+        c.get("link") or (a == "create" and ("_packs" in u or "subject" in d))
+    ):
+        facility.apply(tx, c, a, d, u, now, config["site"])
     elif m in ("device", "exchange"):
         handler = adapters.device if m == "device" else adapters.exchange
         handler(tx, c, a, d, u, now, settings)

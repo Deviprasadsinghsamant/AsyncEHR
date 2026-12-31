@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PartnerFields, Reply } from "../interop/Exchange";
 import { Button, Field, Form } from "../shared/UI";
 import { demographics, money, uuid } from "../shared/api";
 import { choices, rupees } from "../operations/client";
@@ -101,8 +102,24 @@ export default function Action({
       action === "link" ||
       action === "reserve";
   const needsVerification = lookup && (!p || (module === "claims" && !claims));
+  const bridge = module === "exchange" && (create || item.link);
   const keys = (
-    fields[module][action] ?? (["accept"].includes(action) ? "" : "reason")
+    bridge
+      ? {
+          create: "partnerFields",
+          ack: "reply",
+          import: "identity reply",
+          file: "identity review",
+          export: "identity summary",
+          amend: "identity summary reason",
+          retry: "identity",
+          "renew-permission": "identity authority expires",
+          outage: "reason",
+          reject: "reason",
+          revoke: "reason",
+        }[action] || ""
+      : (fields[module][action] ??
+        (["accept"].includes(action) ? "" : "reason"))
   )
     .split(" ")
     .filter(Boolean);
@@ -194,6 +211,18 @@ export default function Action({
             <p>Confirm acceptance of this case and its handover.</p>
           )}
           {keys.map((k) => {
+            if (k === "expires")
+              return (
+                <Field
+                  key={k}
+                  type="date"
+                  name="expires"
+                  label="New permission valid through"
+                />
+              );
+            if (k === "partnerFields")
+              return <PartnerFields key={k} options={list.partners || []} />;
+            if (k === "reply") return <Reply key={k} />;
             if (k === "identity") return <Identify key={k} />;
             if (k === "payload")
               return (

@@ -9,6 +9,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 from getpass import getpass
 from pathlib import Path
+from time import perf_counter
 
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
@@ -17,6 +18,7 @@ from backend.clinical.records import Batch, catalogue, phone_index
 from backend.documents.reports import pages
 from backend.infrastructure.storage import CloudStore, LocalStore
 from backend.infrastructure.tenants import CODE
+from operations.control_totals import totals as control_totals
 
 LIMIT = 10000
 MAX = 128 * 1024 * 1024
@@ -71,7 +73,17 @@ def cipher(password, salt):
 def archive(store, scope, password):
     tenant = scope.partition("/")[2]
     rows = records(store, tenant if CODE.fullmatch(tenant) else "")
-    obj = dict(scope=scope, created=datetime.now(timezone.utc).isoformat(), data=rows)
+    # Always preserve the encrypted evidence, even if integrity checks fail.
+    try:
+        controls = control_totals(rows)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        controls = {"invalid": True}
+    obj = {
+        "scope": scope,
+        "created": datetime.now(timezone.utc).isoformat(),
+        "data": rows,
+        "controls": controls,
+    }
     salt = os.urandom(16)
     return HEADER + salt + cipher(password, salt).encrypt(json.dumps(obj).encode())
 
@@ -175,6 +187,7 @@ def validate(get, keys):
 
 
 def drill(blob, scope, password):
+    start = perf_counter()
     if len(blob) > 2 * MAX or not blob.startswith(HEADER):
         raise ValueError("Invalid snapshot.")
     offset = len(HEADER)
@@ -205,7 +218,20 @@ def drill(blob, scope, password):
             row = db.execute("SELECT body FROM docs WHERE id=?", (key,)).fetchone()
             return json.loads(row[0]) if row else None
 
-        return dict(created=obj["created"], records=len(data), **validate(get, data))
+        checks = validate(get, data)
+        recovered = control_totals(
+            {key: get(key) for key in data if not key.startswith("push-")}
+        )
+        if "controls" in obj and recovered != obj["controls"]:
+            raise ValueError("Restored control totals differ.")
+        return dict(
+            created=obj["created"],
+            records=len(data),
+            **checks,
+            controls=recovered,
+            compared="controls" in obj,
+            recoveryMs=max(1, round((perf_counter() - start) * 1000)),
+        )
 
 
 def main():

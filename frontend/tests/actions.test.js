@@ -8,6 +8,26 @@ import {
   localDay,
 } from "../src/actions/model.js";
 
+test("shift filters separate ownership and escalation", () => {
+  const rows = arrange(
+    [
+      { key: "a", kind: "case", unassigned: true, escalated: true },
+      { key: "b", kind: "order", handover: true },
+      { key: "c", kind: "delivery", escalated: true },
+    ],
+    Date.now(),
+  );
+  assert.equal(filterActions(rows, { status: "escalated" }).length, 2);
+  assert.equal(
+    filterActions(rows, { status: "handover" })[0].group,
+    "Diagnostics",
+  );
+  assert.equal(
+    filterActions(rows, { status: "unassigned" })[0].group,
+    "Requests",
+  );
+});
+
 test("clinical priority and local calendar deadlines", () => {
   const now = Date.parse("2026-12-22T19:00:00Z");
   assert.equal(localDay(now), "2026-12-23");

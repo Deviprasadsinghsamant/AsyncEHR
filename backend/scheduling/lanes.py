@@ -146,6 +146,8 @@ def arrive(tx, head, lane, cmd, actor, now):
     if head.get("day") != str(cmd.day):
         head.update(day=str(cmd.day), sequence=0)
     item = enqueue(head["active"], head, patient, cmd, now, patient.get("id"))
+    if actor["role"] == "Reception":
+        head.setdefault("pilotDesk", {})[item["id"]] = actor["id"]
     # A transferred token remains reserved in its original prefix across midnight.
     tokens = tx.get("tokens-" + lane["prefix"], {})
     while f"{lane['prefix']}{head['sequence']:02}" in tokens:
@@ -192,6 +194,10 @@ def transfer(tx, actor, cmd, now, lane, head, item):
         "Patient is already in that queue.",
     )
     head["active"].remove(item)
+    for group in ("pilotDesk", "pilotIntake"):
+        contributor = head.get(group, {}).pop(item["id"], None)
+        if contributor:
+            target.setdefault(group, {})[item["id"]] = contributor
     item.update(snapshot(other), eligible=now.isoformat(), visit=other["serviceName"])
     from backend.features import policy as features
 
@@ -307,7 +313,9 @@ def execute(tx, cmd, actor, now, live):
         site = features.site_for(tx.get(DIRECTORY_KEY), cmd.assignment)
         features.ensure(live, "opd.parallel", now, site)
     key = "event-" + str(cmd.request_id)
-    signature = digest(cmd.model_dump_json())
+    signature = digest(
+        cmd.model_dump_json(exclude={"registration"} if not cmd.registration else set())
+    )
     previous = tx.get(key)
     if previous:
         check(

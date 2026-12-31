@@ -53,7 +53,8 @@ self.addEventListener("fetch", (e) => {
 });
 self.addEventListener("push", (e) => {
   const msg = e.data?.json()?.data;
-  if (!/^(?:\/c\/org-[a-f0-9]{12}\/)?(?:portal|care)$/.test(msg?.area)) return;
+  if (!/^(?:\/c\/org-[a-f0-9]{12}\/)?(?:portal|care|desk)$/.test(msg?.area))
+    return;
   e.waitUntil(
     self.registration.showNotification("AsyncEHR", {
       body:
@@ -73,7 +74,9 @@ self.addEventListener("notificationclick", (e) => {
         ? e.notification.data
         : e.notification.data === "portal"
           ? "/portal"
-          : "/care",
+          : e.notification.data === "desk"
+            ? "/desk"
+            : "/care",
     ),
   );
 });

@@ -21,6 +21,7 @@ from backend.api.displays import displays
 from backend.api.facilities import facilities
 from backend.api.integrations import integrations
 from backend.api.outpatient import outpatient
+from backend.api.registration import registration
 from backend.api.schedule import schedule
 from backend.api.sessions import sessions
 from backend.api.voice import voice
@@ -102,6 +103,7 @@ async def protect(request: Request, call_next):
                     "",
                     "desk",
                     "desk/settings",
+                    "registration",
                     "nursing",
                     "wards",
                     "hospital",
@@ -223,6 +225,7 @@ def hospital_workspace():
 
 
 @app.get("/desk")
+@app.get("/registration")
 @app.get("/desk/settings")
 @app.get("/nursing")
 @app.get("/diagnostics")
@@ -273,6 +276,7 @@ app.include_router(
 
 app.include_router(voice(get_store, SESSION_COOKIE))
 app.include_router(sessions(get_store, SESSION_COOKIE, PORTAL_COOKIE, CLOUD))
+app.include_router(registration(get_store, SESSION_COOKIE))
 app.include_router(schedule(get_store, SESSION_COOKIE, lambda: DEMO, lambda: today()))
 app.include_router(
     charts(get_store, SESSION_COOKIE, PORTAL_COOKIE, lambda: DEMO, CLOUD)

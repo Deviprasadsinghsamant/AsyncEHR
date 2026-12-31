@@ -12,6 +12,7 @@ import {
 } from "./model";
 import { goToWork } from "./target";
 import "./actions.css";
+import { RequestPanel, Shift } from "./Workflow";
 
 const periods = [
   ["all", "Open", "inbox"],
@@ -97,6 +98,8 @@ export function PendingActions({
           ...next.more,
         ];
         next.asOf = data.asOf;
+        next.workflow = data.workflow;
+        next.warnings = next.more.length ? data.warnings : [];
       } else show(20);
       set(next);
     } catch (e) {
@@ -125,7 +128,7 @@ export function PendingActions({
     show(20);
   }
   function open(x) {
-    if (x.kind === "referral") {
+    if (["referral", "case", "delivery"].includes(x.kind)) {
       select(x);
       dialog.current?.closest("dialog")?.scrollTo(0, 0);
       return;
@@ -149,9 +152,23 @@ export function PendingActions({
               <Button icon="back" onClick={back}>
                 All actions
               </Button>
-              <b>Referral</b>
+              <b>
+                {selected.kind === "referral"
+                  ? "Referral"
+                  : selected.kind === "delivery"
+                    ? "Delivery recovery"
+                    : "Patient request"}
+              </b>
             </div>
-            <Referrals staff={staff} focus={selected.id} refresh={back} />
+            {selected.kind === "referral" ? (
+              <Referrals staff={staff} focus={selected.id} refresh={back} />
+            ) : (
+              <RequestPanel
+                selected={selected}
+                today={data.today}
+                back={back}
+              />
+            )}
           </>
         ) : (
           <>
@@ -206,6 +223,15 @@ export function PendingActions({
                     </button>
                   ))}
                 </div>
+                {!portal && !owner && (
+                  <Shift
+                    key={data.asOf}
+                    rows={rows}
+                    data={data}
+                    filter={update}
+                    done={back}
+                  />
+                )}
                 <div className="workTools">
                   <label>
                     <Icon name="search" />
@@ -234,7 +260,12 @@ export function PendingActions({
                 </div>
                 <div className="workToolbar">
                   <small aria-live="polite">
-                    {visible.length} matching · Urgent first
+                    {visible.length} matching ·{" "}
+                    {{
+                      handover: "Awaiting handover",
+                      unassigned: "Missing owner",
+                      escalated: "Escalated",
+                    }[filters.status] || "Urgent first"}
                   </small>
                   {(filters.group ||
                     filters.status !== "all" ||
@@ -297,7 +328,7 @@ export function PendingActions({
                       <strong>
                         {rows.length
                           ? "No matching actions"
-                          : data.more.length
+                          : data.more.length || data.warnings?.length
                             ? "No actions on this page"
                             : "No pending actions"}
                       </strong>

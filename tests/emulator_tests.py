@@ -40,6 +40,13 @@ PHASES = [
     "expansion",
     "rollout",
     "actions",
+    "workflow",
+    "registration",
+    "visit_summary",
+    "reconciliation",
+    "partner_review",
+    "interoperability",
+    "clinical_quality",
     "features",
 ]
 LEGACY = ["clinic", "records", "notifications", "pilot", "continuity", "organisation"]
@@ -112,7 +119,23 @@ def check_emulator():
                     [
                         "tests.test_" + name
                         for name in (
-                            PHASES if "--phases" in sys.argv else LEGACY + PHASES
+                            ["clinical_quality"]
+                            if "--quality" in sys.argv
+                            else ["interoperability"]
+                            if "--interop" in sys.argv
+                            else ["partner_review"]
+                            if "--pilot" in sys.argv
+                            else ["reconciliation"]
+                            if "--reconciliation" in sys.argv
+                            else ["visit_summary"]
+                            if "--summary" in sys.argv
+                            else ["registration"]
+                            if "--registration" in sys.argv
+                            else ["workflow", "actions", "operations", "notifications"]
+                            if "--workflow" in sys.argv
+                            else PHASES
+                            if "--phases" in sys.argv
+                            else LEGACY + PHASES
                         )
                     ]
                 )

@@ -5,6 +5,14 @@ import { createHash } from "node:crypto";
 await cp("public", "dist", { recursive: true });
 await buildSite();
 await build({
+  entryPoints: ["src/registration/tools.js"],
+  bundle: true,
+  minify: true,
+  target: "es2022",
+  format: "esm",
+  outfile: "dist/registration-tools.js",
+});
+await build({
   entryPoints: ["src/display/main.jsx"],
   bundle: true,
   external: ["/static/*"],
@@ -41,6 +49,7 @@ await build({
 const hash = createHash("sha256");
 for (const file of [
   "app.js",
+  "registration-tools.js",
   "dm-sans.woff2",
   "icon.svg",
   "app.css",

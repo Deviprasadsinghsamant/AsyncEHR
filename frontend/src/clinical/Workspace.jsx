@@ -19,6 +19,8 @@ import {
   staffCanOpen,
   destination,
 } from "../shared/navigation";
+import { VisitSummary } from "../portal/VisitSummary";
+import { Card as PatientCard } from "../registration/shared";
 import { ClinicShell, Avatar } from "../shared/ClinicShell";
 import { QueueStatus } from "../portal/QueueStatus";
 import { Privacy } from "../portal/Privacy";
@@ -40,7 +42,11 @@ export function Workspace() {
   const [entry, link] = useState(null),
     [day, date] = useState("");
   const dirty = useRef(false);
+  const [hi, setHindi] = useState(false);
   const [issued, setIssued] = useState(null);
+  const portalRead = useRef(0);
+  const [checking, setChecking] = useState(false);
+  const [accessError, setAccessError] = useState(false);
   async function refreshHome(selected = day) {
     const h = await act("home", {
       day: selected || undefined,
@@ -57,13 +63,19 @@ export function Workspace() {
   async function open(id = "", view, selected) {
     if (!selected && home?.multi)
       selected = home.active.find((x) => x.patient === id && x.dental);
+    const sequence = ++portalRead.current;
     const r = await act(
       "view",
       selected?.assignment ? { entry: selected.id } : {},
       id,
     );
+    if (portal && sequence !== portalRead.current) return;
     chart(r.chart);
-    if (portal) setHome(r);
+    if (portal) {
+      setHome(r);
+      setAccessError(false);
+      setChecking(false);
+    }
     if (view) choose(view);
     link(selected || null);
     return r.chart;
@@ -127,6 +139,40 @@ export function Workspace() {
   useEffect(() => {
     safe(start)();
   }, []);
+  // Revalidate a shared phone's grant before revealing a backgrounded summary.
+  async function resumeSummary() {
+    setChecking(true);
+    setAccessError(false);
+    try {
+      await open();
+    } catch {
+      setAccessError(true);
+    }
+  }
+  useEffect(() => {
+    if (!portal || tab !== "My records") return;
+    let hidden = false;
+    const hide = () => {
+      hidden = true;
+      portalRead.current++;
+      setChecking(true);
+    };
+    const resume = () => {
+      if (document.hidden) hide();
+      else if (hidden) {
+        hidden = false;
+        resumeSummary();
+      }
+    };
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("pagehide", hide);
+    window.addEventListener("pageshow", resume);
+    return () => {
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("pageshow", resume);
+    };
+  }, [tab]);
   function change(t) {
     if (t === tab) return;
     if (
@@ -140,6 +186,7 @@ export function Workspace() {
     if (staffSection) history.replaceState(null, "", destination(t));
     if (tab === "KPIs" && !catalog && home.staff.role === "Dentist")
       safe(refreshCatalog)();
+    if (portal && t === "My records") resumeSummary();
     choose(t);
     fail("");
     window.scrollTo(0, 0);
@@ -150,6 +197,20 @@ export function Workspace() {
     }
     if (t === "Ledger" || t === "Inbox") safe(refreshHome)();
   }
+  if (portal && checking)
+    return (
+      <Empty>
+        {accessError ? (
+          <Button onClick={resumeSummary}>
+            {hi ? "फिर से कोशिश करें" : "Retry access check"}
+          </Button>
+        ) : hi ? (
+          "पहुँच की जाँच हो रही है…"
+        ) : (
+          "Checking access…"
+        )}
+      </Empty>
+    );
   if (!home)
     return (
       <Empty>
@@ -384,23 +445,6 @@ export function Workspace() {
             </div>
           </div>
           <div className="row">
-            {portal && owner && p?.queueEnabled && tab === "My records" && (
-              <Button icon="queue" onClick={() => change("My queue")}>
-                My queue
-              </Button>
-            )}
-            {portal &&
-              owner &&
-              p?.capabilities?.["patient.booking"] !== false &&
-              tab === "My records" && (
-                <Button
-                  primary
-                  icon="calendar"
-                  onClick={() => change("Appointments")}
-                >
-                  Book a visit
-                </Button>
-              )}
             {p && !portal && (
               <Button icon="back" onClick={() => change("Patients")}>
                 All patients
@@ -419,7 +463,7 @@ export function Workspace() {
                   } else await refreshHome();
                 })}
               >
-                Refresh
+                {portal && hi ? "रीफ़्रेश करें" : "Refresh"}
               </Button>
             )}
           </div>
@@ -438,6 +482,12 @@ export function Workspace() {
               Finish visit
             </Button>
           </div>
+        )}
+        {portal && owner && p?.card && tab === "My records" && (
+          <details className="card">
+            <summary>My check-in card</summary>
+            <PatientCard person={p} />
+          </details>
         )}
         {p && !portal && <Tabs choices={choices} value={tab} change={change} />}
         {error && (
@@ -482,6 +532,12 @@ export function Workspace() {
                 </Button>
               </article>
             ))}
+            {home.multi && (
+              <small>
+                Open Pending actions for patient requests, recalls and delivery
+                issues.
+              </small>
+            )}
             {!home.deliveryIssues?.length && !home.inbox.length && (
               <Empty>All caught up.</Empty>
             )}
@@ -534,7 +590,14 @@ export function Workspace() {
           <>
             {[view, "My records"].includes(tab) && (
               <>
-                <ProgressPreview {...ctx} />
+                {portal ? (
+                  <VisitSummary
+                    key={p.id + p.overview?.asOf}
+                    {...{ p, staff, change, read, hi, setHindi }}
+                  />
+                ) : (
+                  <ProgressPreview {...ctx} />
+                )}
                 <Timeline {...ctx} />
               </>
             )}

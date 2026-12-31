@@ -14,6 +14,8 @@ import { Brand, Button, Field, Form, Modal, Empty } from "../shared/UI";
 import { Avatar } from "../shared/ClinicShell";
 import "./organisation.css";
 import { Features } from "./features/Features";
+import { Pilot } from "./pilot/Pilot";
+import { Partners } from "./Partners";
 
 const states = ["trial", "active", "past_due", "grace", "restricted", "closed"];
 const title = {
@@ -29,6 +31,7 @@ const title = {
 };
 
 function Administration({ data, refresh, leave, changed }) {
+  const [pilot, setPilot] = useState(false);
   const [features, openFeatures] = useState(false);
   const [dialog, setDialog] = useState(null),
     [role, setRole] = useState("Doctor"),
@@ -76,190 +79,226 @@ function Administration({ data, refresh, leave, changed }) {
             [
               "Clinics",
               "clinic",
-              () =>
-                document.querySelector('[aria-label="Find clinic"]')?.focus(),
-              true,
+              () => {
+                setPilot(false);
+                requestAnimationFrame(() =>
+                  document.querySelector('[aria-label="Find clinic"]')?.focus(),
+                );
+              },
+              !pilot,
             ],
             [
               "Clinic team",
               "patients",
-              () => document.getElementById("team")?.scrollIntoView(),
+              () => {
+                setPilot(false);
+                requestAnimationFrame(() =>
+                  document.getElementById("team")?.scrollIntoView(),
+                );
+              },
             ],
             ["New clinic", "plus", () => open("create")],
+            ["Pilot review", "bars", () => setPilot(true), pilot === true],
+            [
+              "Partners",
+              "file",
+              () => setPilot("partners"),
+              pilot === "partners",
+            ],
           ]}
         />
-        <header className="row">
-          <div>
-            <small>Organisation</small>
-            <h1>Clinic administration</h1>
-          </div>
-          <Button primary icon="plus" onClick={() => open("create")}>
-            New clinic
-          </Button>
-        </header>
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
-        <div className="orgGrid">
-          <section className="card stack">
-            <h2>Clinics · {clinics.length}</h2>
-            <input
-              type="search"
-              aria-label="Find clinic"
-              placeholder="Find a clinic"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-            <div className="orgList">
-              {clinics
-                .filter((c) =>
-                  c.name.toLowerCase().includes(query.toLowerCase()),
-                )
-                .map((c) => (
-                  <button
-                    key={c.id}
-                    aria-pressed={selected === c.id}
-                    onClick={() => choose(c.id)}
-                  >
-                    <Avatar name={c.name} />
-                    <span>
-                      {c.name}
-                      <small>
-                        {c.state.replace("_", " ")} · {c.id}
-                      </small>
-                    </span>
-                  </button>
-                ))}
-            </div>
-          </section>
-          <section className="card stack">
+        {pilot === "partners" ? (
+          <Partners key={selected} data={data} back={() => setPilot(false)} />
+        ) : pilot ? (
+          <Pilot key={selected} data={data} />
+        ) : (
+          <>
             <header className="row">
               <div>
-                <small>{clinic.id}</small>
-                <h2>{clinic.name}</h2>
+                <small>Organisation</small>
+                <h1>Clinic administration</h1>
               </div>
-              <div className="row">
-                <Button onClick={() => openFeatures(true)}>Features</Button>
-                <Button icon="edit" onClick={() => open("update")}>
-                  Subscription
-                </Button>
-              </div>
-            </header>
-            {features && (
-              <Features
-                key={selected}
-                clinic={clinic}
-                close={() => openFeatures(false)}
-              />
-            )}
-            <div className="orgMetrics">
-              {[
-                ["Subscription", clinic.state.replace("_", " ")],
-                ["Through", clinic.through ? dateText(clinic.through) : "Open"],
-                ["Active staff", team.filter((m) => m.enabled).length],
-              ].map(([k, v]) => (
-                <div key={k}>
-                  <small>{k}</small>
-                  <strong>{v}</strong>
-                </div>
-              ))}
-            </div>
-            <div className="row">
-              <a
-                href={(data.origin || location.origin) + deskPath(clinic.path)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Staff sign-in ↗
-              </a>
-              <a href={url + "/desk/settings"} target="_blank" rel="noreferrer">
-                Team &amp; services ↗
-              </a>
-              <a href={url + "/portal"} target="_blank" rel="noreferrer">
-                Patient portal ↗
-              </a>
-              {data.directoryRevision > 0 && (
-                <Button
-                  onClick={() =>
-                    open(
-                      data.directoryPaused
-                        ? "resume-directory"
-                        : "pause-directory",
-                    )
-                  }
-                >
-                  {data.directoryPaused
-                    ? "Resume directory"
-                    : "Pause directory"}
-                </Button>
-              )}
-            </div>
-            <header className="row">
-              <h2 id="team">Clinic team</h2>
-              <Button primary icon="plus" onClick={() => open("invite")}>
-                Invite staff
+              <Button primary icon="plus" onClick={() => open("create")}>
+                New clinic
               </Button>
             </header>
-            {!team.length && (
-              <Empty>
-                Invite your team, including a facility administrator, to get
-                started.
-              </Empty>
+            {error && (
+              <p role="alert" className="error">
+                {error}
+              </p>
             )}
-            {team.map((m) => (
-              <article key={m.id} className="orgMember">
-                <Avatar name={m.name} />
-                <div className="grow">
-                  <strong>{m.name}</strong>
-                  <small>
-                    {m.role} · +91 {m.phone}
-                  </small>
-                  {m.registration && (
-                    <small>Registration {m.registration}</small>
-                  )}
-                  {m.directoryScope && (
-                    <small>
-                      Manages ·{" "}
-                      {scopes.find((s) => s.value === m.directoryScope)
-                        ?.label || "Inactive facility"}
-                    </small>
-                  )}
+            <div className="orgGrid">
+              <section className="card stack">
+                <h2>Clinics · {clinics.length}</h2>
+                <input
+                  type="search"
+                  aria-label="Find clinic"
+                  placeholder="Find a clinic"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
+                <div className="orgList">
+                  {clinics
+                    .filter((c) =>
+                      c.name.toLowerCase().includes(query.toLowerCase()),
+                    )
+                    .map((c) => (
+                      <button
+                        key={c.id}
+                        aria-pressed={selected === c.id}
+                        onClick={() => choose(c.id)}
+                      >
+                        <Avatar name={c.name} />
+                        <span>
+                          {c.name}
+                          <small>
+                            {c.state.replace("_", " ")} · {c.id}
+                          </small>
+                        </span>
+                      </button>
+                    ))}
                 </div>
-                <b>
-                  {m.enabled
-                    ? "Active"
-                    : m.expires > Date.now() / 1000
-                      ? "Invited"
-                      : m.expires
-                        ? "Expired"
-                        : "Disabled"}
-                </b>
+              </section>
+              <section className="card stack">
+                <header className="row">
+                  <div>
+                    <small>{clinic.id}</small>
+                    <h2>{clinic.name}</h2>
+                  </div>
+                  <div className="row">
+                    <Button onClick={() => openFeatures(true)}>Features</Button>
+                    <Button icon="edit" onClick={() => open("update")}>
+                      Subscription
+                    </Button>
+                  </div>
+                </header>
+                {features && (
+                  <Features
+                    key={selected}
+                    clinic={clinic}
+                    close={() => openFeatures(false)}
+                  />
+                )}
+                <div className="orgMetrics">
+                  {[
+                    ["Subscription", clinic.state.replace("_", " ")],
+                    [
+                      "Through",
+                      clinic.through ? dateText(clinic.through) : "Open",
+                    ],
+                    ["Active staff", team.filter((m) => m.enabled).length],
+                  ].map(([k, v]) => (
+                    <div key={k}>
+                      <small>{k}</small>
+                      <strong>{v}</strong>
+                    </div>
+                  ))}
+                </div>
                 <div className="row">
-                  {m.role !== "Nurse" && !operationalRoles.includes(m.role) && (
-                    <Button onClick={() => open("directory-access", m)}>
-                      Setup access
+                  <a
+                    href={
+                      (data.origin || location.origin) + deskPath(clinic.path)
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Staff sign-in ↗
+                  </a>
+                  <a
+                    href={url + "/desk/settings"}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Team &amp; services ↗
+                  </a>
+                  <a href={url + "/portal"} target="_blank" rel="noreferrer">
+                    Patient portal ↗
+                  </a>
+                  {data.directoryRevision > 0 && (
+                    <Button
+                      onClick={() =>
+                        open(
+                          data.directoryPaused
+                            ? "resume-directory"
+                            : "pause-directory",
+                        )
+                      }
+                    >
+                      {data.directoryPaused
+                        ? "Resume directory"
+                        : "Pause directory"}
                     </Button>
-                  )}
-                  {["Doctor", "Dentist"].includes(m.role) && (
-                    <Button onClick={() => open("prescriber", m)}>
-                      Registration
-                    </Button>
-                  )}
-                  {!m.enabled && (
-                    <Button onClick={() => open("reinvite", m)}>
-                      Reinvite
-                    </Button>
-                  )}
-                  {(m.enabled || m.expires) && (
-                    <Button onClick={() => open("disable", m)}>Disable</Button>
                   )}
                 </div>
-              </article>
-            ))}
-          </section>
-        </div>
+                <header className="row">
+                  <h2 id="team">Clinic team</h2>
+                  <Button primary icon="plus" onClick={() => open("invite")}>
+                    Invite staff
+                  </Button>
+                </header>
+                {!team.length && (
+                  <Empty>
+                    Invite your team, including a facility administrator, to get
+                    started.
+                  </Empty>
+                )}
+                {team.map((m) => (
+                  <article key={m.id} className="orgMember">
+                    <Avatar name={m.name} />
+                    <div className="grow">
+                      <strong>{m.name}</strong>
+                      <small>
+                        {m.role} · +91 {m.phone}
+                      </small>
+                      {m.registration && (
+                        <small>Registration {m.registration}</small>
+                      )}
+                      {m.directoryScope && (
+                        <small>
+                          Manages ·{" "}
+                          {scopes.find((s) => s.value === m.directoryScope)
+                            ?.label || "Inactive facility"}
+                        </small>
+                      )}
+                    </div>
+                    <b>
+                      {m.enabled
+                        ? "Active"
+                        : m.expires > Date.now() / 1000
+                          ? "Invited"
+                          : m.expires
+                            ? "Expired"
+                            : "Disabled"}
+                    </b>
+                    <div className="row">
+                      {m.role !== "Nurse" &&
+                        !operationalRoles.includes(m.role) && (
+                          <Button onClick={() => open("directory-access", m)}>
+                            Setup access
+                          </Button>
+                        )}
+                      {["Doctor", "Dentist"].includes(m.role) && (
+                        <Button onClick={() => open("prescriber", m)}>
+                          Registration
+                        </Button>
+                      )}
+                      {!m.enabled && (
+                        <Button onClick={() => open("reinvite", m)}>
+                          Reinvite
+                        </Button>
+                      )}
+                      {(m.enabled || m.expires) && (
+                        <Button onClick={() => open("disable", m)}>
+                          Disable
+                        </Button>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </section>
+            </div>
+          </>
+        )}
         {action === "password" ? (
           <Modal title="Change password" close={() => setDialog(null)}>
             <Form

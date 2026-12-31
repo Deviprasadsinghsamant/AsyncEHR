@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { CareArt } from "../shared/CareArt";
 import { act, demographics } from "../shared/api";
 import { Field, Form, Button, Empty } from "../shared/UI";
+import { ExtraFields, extras } from "../registration/shared";
 export function Directory({
   active,
   resume,
@@ -73,9 +74,15 @@ export function Directory({
             <article className="line" key={person.id}>
               <div className="grow">
                 <strong>{person.name}</strong>
-                <small>{demographics(person)}</small>
+                <small>
+                  {demographics(person)} · {person.id.slice(-6)}
+                  {person.duplicateOf
+                    ? " · Duplicate of " + person.duplicateOf.slice(-6)
+                    : ""}
+                </small>
               </div>
               <Button
+                disabled={!!entry && !!person.duplicateOf}
                 onClick={safe(async () => {
                   if (entry) {
                     if (
@@ -114,6 +121,7 @@ export function Directory({
             submit={(d) =>
               write("register", {
                 ...d,
+                ...extras(d),
                 age: d.age ? Number(d.age) : undefined,
                 entry: entry?.id,
               })
@@ -141,6 +149,7 @@ export function Directory({
               max="125"
               optional
             />
+            <ExtraFields />
           </Form>
         )}
       </div>

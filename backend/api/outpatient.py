@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from backend.auth.permissions import CLINICIANS, require_access
 from backend.auth.staff import authenticate, digest
-from backend.clinical import forms, intake, referrals
+from backend.clinical import forms, intake, quality, referrals
 from backend.clinical.records import Action, Batch, as_date, check, record_key, ref
 from backend.clinical.service import audit, perform
 from backend.facilities.directory import DIRECTORY_KEY
@@ -101,6 +101,30 @@ def outpatient(store, cookie, demo, clock):
             for a in tx.get("org-staff", {}).values()
             if a["enabled"] and a["role"] == "Nurse"
         }
+
+    @router.get("/clinical-quality")
+    def review_template(request: Request, service: str, revision: int | None = None):
+        def read(tx, actor, plan, now):
+            return quality.context(tx, actor, plan, now, service, revision)[0]
+
+        return run(request, read)
+
+    @router.get("/clinical-quality/report")
+    def quality_report(request: Request, service: str, revision: int, start: str, end: str):
+        def read(tx, actor, plan, now):
+            return quality.report(tx, actor, plan, now, service, revision, start, end)
+
+        return run(request, read)
+
+    @router.post("/clinical-quality")
+    def quality_command(request: Request, cmd: Mutation):
+        def save(tx, actor, plan, now):
+            return quality.save(tx, actor, plan, now, cmd)
+
+        def recheck(tx, actor, plan, now):
+            quality.authorise(tx, actor, plan, now, cmd, replay=True)
+
+        return run(request, save, cmd, recheck=recheck)
 
     @router.get("/clinical-config")
     def config(request: Request, facility: str):
@@ -322,6 +346,30 @@ def outpatient(store, cookie, demo, clock):
     services_gate = hospital(router, run, Mutation, store, demo)
     ward_gate = wards(router, run, Mutation, store, demo)
     pending(router, run, store, demo, ward_gate, services_gate)
+    from backend.actions import routing
+
+    @router.get("/actions/request/{uid}")
+    def request_detail(request: Request, uid: str):
+        return run(
+            request,
+            lambda tx, actor, plan, now: routing.detail(tx, actor, plan, now, uid),
+        )
+
+    @router.get("/actions/delivery/{uid}")
+    def delivery_detail(request: Request, uid: str):
+        return run(
+            request,
+            lambda tx, actor, plan, now: routing.recipient(tx, actor, plan, now, uid),
+        )
+
+    @router.post("/actions")
+    def handle_request(request: Request, command: Mutation):
+        def execute(tx, actor, plan, now):
+            return routing.change(tx, actor, plan, now, command.action, command.data)
+
+        # Receipts contain no chart or assignment data. Commands never replay writes.
+        return run(request, execute, command)
+
     from backend.api.history import mount as history
 
     history(router, run, Mutation, store, demo, ward_gate, services_gate)

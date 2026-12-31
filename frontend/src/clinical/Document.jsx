@@ -18,6 +18,7 @@ const hidden = [
   "revision",
   "entry",
   "actor",
+  "task",
   "active",
   "author",
   "digest",
@@ -90,7 +91,7 @@ export function Details({ data, labels = data.signedForm?.fields }) {
                   data={v}
                   labels={key === "specialtyFields" ? labels : undefined}
                 />
-              ) : prices.includes(key) ? (
+              ) : prices.includes(key) && typeof v === "number" ? (
                 money(v)
               ) : v === true ? (
                 "Yes"
@@ -105,7 +106,7 @@ export function Details({ data, labels = data.signedForm?.fields }) {
   );
 }
 export function Document({ doc, close, children }) {
-  const issued = ["Result","Discharge"].includes(doc.kind) || doc.accountSite;
+  const issued = ["Result", "Discharge"].includes(doc.kind) || doc.accountSite;
   const printable = ["Summary", "Prescription"].includes(doc.kind);
   return (
     <Modal

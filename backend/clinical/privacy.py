@@ -54,6 +54,10 @@ def revoke(tx, p, grant):
 
 def change_contact(tx, p, data, actor, now):
     require(
+        not p.get("duplicateOf"),
+        "Resolve this duplicate before changing contact details.",
+    )
+    require(
         data.get("verified") is True, "Confirm identity and contact ownership first."
     )
     reason = string(data.get("reason"), 250)

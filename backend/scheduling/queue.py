@@ -57,6 +57,7 @@ class Command(BaseModel):
     name: str = Field(default="", max_length=80)
     phone: str = Field(default="", max_length=24)
     age: int | None = Field(default=None, ge=0, le=125, strict=True)
+    registration: dict = Field(default_factory=dict)
     chart: str = Field(default="", max_length=32)
     priority: bool = False
     urgent: bool = False
@@ -146,9 +147,15 @@ def schedule(cmd, source, dest, when, now):
 
 
 def enqueue(active, current, patient, cmd, now, appointment=None):
+    # Two verified charts may share both name and mobile number.
+    pid = patient.get("patient") or (cmd.chart if cmd.chart != "new" else "")
     duplicate = any(
-        p["phone"] == patient["phone"]
-        and p["name"].casefold() == patient["name"].casefold()
+        (
+            p["patient"] == pid
+            if pid and p.get("patient")
+            else p["phone"] == patient["phone"]
+            and p["name"].casefold() == patient["name"].casefold()
+        )
         for p in active
     )
     check(
@@ -168,6 +175,13 @@ def enqueue(active, current, patient, cmd, now, appointment=None):
         appointment=appointment,
         visit=patient.get("visit", "Walk-in"),
     )
+    if cmd.action == "walkin" and "outage" in cmd.registration:
+        from backend.registration.recovery import slip
+
+        data = cmd.registration["outage"]
+        check(isinstance(data, dict), "Invalid downtime slip.", 422)
+        _, item["arrived"] = slip(data, now)
+        item["enteredAt"] = now.isoformat()
     active.append(item)
     return item
 
@@ -236,6 +250,16 @@ def transition(cmd, live, current, origin, now, actor):
         item.pop("started", None)
     item["status"] = new
     if new in ("Completed", "Left"):
+        # Reuse the closing-day write. Only aggregate counts leave the tenant.
+        team = current.setdefault("pilotTeam", {}).setdefault(
+            item.get("facility", "clinic"), {}
+        )
+        role = "clinicians" if actor["role"] in ("Doctor", "Dentist") else actor["role"]
+        team.setdefault(role, {})[actor["id"]] = True
+        for group, name in (("pilotDesk", "Reception"), ("pilotIntake", "intake")):
+            contributor = live.get(group, {}).pop(item["id"], None)
+            if contributor:
+                team.setdefault(name, {})[contributor] = True
         item["ended"] = now.isoformat()
         current["closed"].append(item)
         live["active"].remove(item)
@@ -253,7 +277,11 @@ def execute(get, put, cmd, actor, now, patient=None):
         "Refresh the outpatient desk.",
     )
     key = str(cmd.request_id)
-    fingerprint = hashlib.sha256(cmd.model_dump_json().encode()).hexdigest()
+    fingerprint = hashlib.sha256(
+        cmd.model_dump_json(
+            exclude={"registration"} if not cmd.registration else set()
+        ).encode()
+    ).hexdigest()
     previous = get("event-" + key)
     if previous:
         check(
@@ -315,6 +343,8 @@ def execute(get, put, cmd, actor, now, patient=None):
             item = original  # Resume a pre-migration visit without resetting its start time.
         else:
             item = transition(cmd, live, source, origin, now, actor)
+    if cmd.action in ("walkin", "arrive") and actor["role"] == "Reception":
+        live.setdefault("pilotDesk", {})[item["id"]] = actor["id"]
     if cmd.action == "escalate" or (cmd.urgent and cmd.action in ("walkin", "arrive")):
         item.update(
             urgent=True,

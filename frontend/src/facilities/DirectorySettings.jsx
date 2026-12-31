@@ -8,6 +8,7 @@ import { Icon } from "../shared/Icon";
 import TransitionReview from "./TransitionReview";
 import HospitalSetup from "../wards/HospitalSetup";
 import { OperationsSettings } from "../operations/OperationsSettings";
+import { ClinicalQuality } from "../quality/ClinicalQuality";
 import { ClinicalSettings } from "./ClinicalSettings";
 import { Screens } from "./Screens";
 import { Editor } from "./Editor";
@@ -510,6 +511,14 @@ export function DirectorySettings() {
               )}
           </section>
         )}
+        {data?.outpatientV2 &&
+          facility &&
+          (data.manage || ["Doctor", "Dentist"].includes(data.staff.role)) && (
+            <ClinicalQuality
+              key={"quality" + facility + data.revision}
+              {...{ data, facility }}
+            />
+          )}
         {data?.manage && data.outpatientV2 && facility && (
           <>
             <OperationsSettings

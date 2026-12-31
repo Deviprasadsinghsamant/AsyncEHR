@@ -5,6 +5,7 @@ import { Details, Document } from "../clinical/Document";
 import { Pages, errorBox } from "./Parts";
 import { choices } from "./client";
 import { sides } from "./OrderFields";
+import { LabExchange } from "../interop/Exchange";
 
 const labels = {
   accept: "Accept order",
@@ -278,6 +279,7 @@ export function Diagnostics({ initial, query, post, staff, today, busy }) {
     [error, fail] = useState(""),
     [action, select] = useState(""),
     [doc, show] = useState(),
+    [receipt, setReceipt] = useState(null),
     [filter, search] = useState("");
   const seq = useRef(0);
   async function load(id, page = -1) {
@@ -308,7 +310,8 @@ export function Diagnostics({ initial, query, post, staff, today, busy }) {
             {r.label} · {r.name}
           </b>
           <small className="status">
-            {r.status} · {r.review} {r.needsCover && " · Assign cover"}
+            {r.status} · {r.review} {r.partnerState && " · " + r.partnerState}{" "}
+            {r.needsCover && " · Assign cover"}
           </small>
           <small>
             {r.priority} · {r.requestedBy} · {dateText(r.updated)}{" "}
@@ -322,7 +325,7 @@ export function Diagnostics({ initial, query, post, staff, today, busy }) {
     );
   }
   const rows = list?.items.filter((x) =>
-    [x.label, x.name, x.status, x.review, x.requestedBy]
+    [x.label, x.name, x.status, x.review, x.requestedBy, x.partnerState]
       .join(" ")
       .toLowerCase()
       .includes(filter.toLowerCase()),
@@ -376,7 +379,24 @@ export function Diagnostics({ initial, query, post, staff, today, busy }) {
                   current reviewer until accepted.
                 </p>
               )}
-              {r.chase && <p>Follow up by {r.chase}</p>}
+              {(r.uploadDue ||
+                (["Pending", "Acknowledged", "Awaiting verification"].includes(
+                  r.review,
+                ) &&
+                  r.reviewDue)) && (
+                <small>
+                  Review by {dateText(r.uploadDue || r.reviewDue)} ·{" "}
+                  {clock(r.uploadDue || r.reviewDue)} IST
+                </small>
+              )}
+              {r.chase && (
+                <p>
+                  Follow up by {r.chase}
+                  {r.versions.length > 1 && r.review !== "Action recorded"
+                    ? " · Previous follow-up remains open. Review the corrected report and explicitly complete the outstanding action."
+                    : ""}
+                </p>
+              )}
               {r.coverName && (
                 <small>
                   Cover · {r.coverName} through {r.through}
@@ -432,6 +452,30 @@ export function Diagnostics({ initial, query, post, staff, today, busy }) {
               </div>
             ))}
             {r.study && <small>Study · {r.study}</small>}
+            {receipt?.id === r.id && receipt.revision === r.revision && (
+              <p className="notice" role="status">
+                {receipt.duplicate
+                  ? "Identical reply already received. No clinical changes."
+                  : "Partner action recorded."}
+              </p>
+            )}
+            <LabExchange
+              key={r.id + r.revision}
+              {...{ r, busy, today }}
+              refresh={async () =>
+                (await query("order", { id: r.id })).dispatch
+              }
+              submit={async (a, d) => {
+                const result = await post(a, {
+                  ...d,
+                  id: r.id,
+                  revision: r.revision,
+                  patient: r.patient,
+                });
+                setReceipt(result);
+                await load(r.id);
+              }}
+            />
             {r.returned && <p>Returned · {r.returned}</p>}
             {r.status === "Preliminary" && (
               <div className="spec">
@@ -487,6 +531,7 @@ export function Diagnostics({ initial, query, post, staff, today, busy }) {
             ))}
             <div className="chips">
               {r.actions
+                .filter((a) => !a.startsWith("partner-"))
                 .filter(
                   (a) =>
                     (a !== "link-file" && a !== "review-file") ||
@@ -551,6 +596,30 @@ export function Diagnostics({ initial, query, post, staff, today, busy }) {
                 Refresh
               </Button>
             </header>
+            {list?.items.some((x) => x.partnerState) && (
+              <div className="bridge stack">
+                <strong>Partner reconciliation · this page</strong>
+                <div className="bridgeActions">
+                  {[
+                    ...new Set(
+                      list.items.map((x) => x.partnerState).filter(Boolean),
+                    ),
+                  ].map((state) => (
+                    <Button
+                      key={state}
+                      primary={filter === state}
+                      onClick={() => search(filter === state ? "" : state)}
+                    >
+                      {state} ·{" "}
+                      {
+                        list.items.filter((x) => x.partnerState === state)
+                          .length
+                      }
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
             <Field
               name="filter"
               label="Filter this page"

@@ -1,7 +1,7 @@
 import { takeTarget } from "../actions/target";
 import { useEffect, useState, useRef } from "react";
 import { site } from "../shared/paths";
-import { Intake } from "./Intake";
+import { Intake, intakePayload } from "./Intake";
 import { api, uuid, clock } from "../shared/api";
 import { Button, Check, Empty, Field, Form, Modal, Slot } from "../shared/UI";
 import { deskRoute, destination } from "../shared/navigation";
@@ -484,7 +484,7 @@ export function Desk() {
                   form.type,
                   walk
                     ? {
-                        ...d,
+                        ...intakePayload(d),
                         age: d.age ? Number(d.age) : undefined,
                         day: today,
                         priority: !!d.priority,
@@ -505,7 +505,7 @@ export function Desk() {
                           duration: +d.duration,
                         }
                       : {
-                          ...d,
+                          ...intakePayload(d),
                           age: d.age ? Number(d.age) : undefined,
                           duration: +d.duration,
                         },
@@ -513,7 +513,11 @@ export function Desk() {
                 )
               }
             >
-              {move ? <strong>{form.item.name}</strong> : <Intake />}
+              {move ? (
+                <strong>{form.item.name}</strong>
+              ) : (
+                <Intake walk={walk} />
+              )}
               {walk ? (
                 <>
                   {data.multi && (

@@ -12,6 +12,7 @@ import { CareArt } from "./shared/CareArt";
 import { base, page, site } from "./shared/paths";
 import { Organisation, Activate } from "./admin/Organisation";
 import { Desk } from "./desk/Desk";
+import { Registration } from "./registration/Registration";
 import { DirectorySettings } from "./facilities/DirectorySettings";
 import { Workspace } from "./clinical/Workspace";
 import "./shared/theme.css";
@@ -146,6 +147,7 @@ function App() {
       </Suspense>
     );
   if (page === "/nursing") return <Nursing />;
+  if (page === "/registration") return <Registration />;
   if (page === "/desk/settings") return <DirectorySettings />;
   return page === "/" || page === "/desk" ? <Desk /> : <Workspace />;
 }

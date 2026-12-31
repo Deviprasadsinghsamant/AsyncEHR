@@ -27,6 +27,8 @@ class Worklist:
         self.more = []
         self.sources = set()
         self.locations = {}
+        self.workflow = None
+        self.warnings = []
         self.site = ""
 
     def add(
@@ -82,11 +84,17 @@ class Worklist:
             lanes = roster(tx, self.now.date(), self.actor)
         else:
             lanes = {}
+        if multi and not self.source:
+            from .routing import queue
+
+            queue(self)
         if role in (*CLINICIANS, "Reception", "Nurse"):
             if not self.source:
                 if role == "Dentist":
                     inbox = tx.get("inbox", {})
                     for x in inbox.get("items", []):
+                        if multi and (x["kind"] != "Report received" or x.get("order")):
+                            continue
                         if x["state"] in ("Open", "Acknowledged"):
                             self.add(
                                 "inbox",
@@ -96,7 +104,7 @@ class Worklist:
                                 "Clinic inbox",
                                 x["due"],
                             )
-                    for issue in inbox.get("deliveryIssues", []):
+                    for issue in [] if multi else inbox.get("deliveryIssues", []):
                         self.add(
                             "inbox",
                             issue["id"],
@@ -280,6 +288,19 @@ class Worklist:
                     continue
                 rows = self.window(key, "Earlier " + k + " · " + name, key=key)
                 if k == "orders":
+                    if not self.source and self.role in (*CLINICIANS, VERIFY):
+                        from .deadlines import priority
+
+                        extra, missing, overflow = priority(self.tx, key, self.now)
+                        rows = rows + extra
+                        if missing:
+                            self.warnings.append(
+                                f"{name} · {missing} older pages awaiting reconciliation. Refresh to check the next two."
+                            )
+                        if overflow:
+                            self.warnings.append(
+                                f"{name} · More deadline pages. Load earlier orders before handover."
+                            )
                     orders(
                         self.tx,
                         self.actor,
@@ -447,6 +468,8 @@ def mount(router, run, store, demo, ward_gate, service_gate):
                 audit(tx, actor, "pending-actions", "", now, source or "overview")
             return dict(
                 items=view.items,
+                workflow=view.workflow,
+                warnings=view.warnings,
                 more=view.more,
                 asOf=now.isoformat(),
                 today=view.today,

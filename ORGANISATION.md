@@ -212,6 +212,18 @@ Run `.\Start-Demo.ps1`, open [Hospital services](http://127.0.0.1:8766/c/org-000
 
 See [individual exercises and limitations](system%20design/19-partner-modules.md). Device messages, partner responses and insurance decisions are simulated. Use **Refresh** to update review deadlines. No external requests are sent by the adapters.
 
+## Phase 9 · Requests and shift handover
+
+Use **Pending actions → Shift summary** for overdue work, requests without an individual owner, handovers and escalations. Choose a count to filter. Refresh before handover, check the timestamp and load earlier pages while the summary is marked partial. A summary is specific to the signed-in staff member's permissions. It never signs off a shift or closes an order.
+
+1. In parallel outpatient mode, send a fictional request from **Patient portal → Requests**. Scheduling goes to reception, billing corrections to the facility finance team and clinical questions to eligible clinicians in the chosen service. When only one eligible responder is available, work goes directly to that person. Otherwise a colleague must take the request to read and answer it. An acknowledgement remains open. Perform the actual reschedule or other authorised action in the relevant workspace before resolving the request.
+2. Under **Pending actions**, open the request and choose **Offer handover**. The sender retains responsibility until acceptance. A colleague can decline with a reason. Set request availability under **Shift summary → My request coverage**. An unavailable owner returns work to active colleagues. Reception and facility managers see a limited staffing exception if nobody is available. Restore coverage through the roster or dated grants. Request availability does not change shift assignments, appointments, ward or diagnostic cover.
+3. A doctor can add an optional team reminder when signing a consultation. It creates an internal recall. For orders, use **Orders and results** to offer time-limited cover, acknowledge the report, record an outcome and complete further action. Record direct contact independently for urgent findings. An amendment requires fresh review. Signing, releasing a report and delivering a notification do not resolve an outstanding follow-up.
+4. Under **Shift summary → Result review deadlines**, a staff member with facility management rights can enter the clinical lead's agreed deadlines in minutes. Defaults are immediate for urgent and 1,440 minutes for routine review. Changes apply to new reviews. These are configurable workflow defaults. Agree appropriate local response procedures before use.
+5. Opt in to device reminders in the profile menu. Verify the private reminder job separately. Use the staffed worklist even when notifications are unavailable. Reception can open failed deliveries, independently verify the recipient and log the alternative contact method and outcome. A failed delivery and a clinical task have separate completion records.
+
+The existing single-chair clinic inbox remains available for legacy clinics. See the [technical rollout and rehearsal](system%20design/24-workflow.md).
+
 ## Clinic isolation
 
 Each new clinic receives its own Firestore records collection and login namespace. The original clinic retains its current URLs and records. Clinic selection uses the URL prefix, never a patient-provided database name. The mobile app starts in single-chair mode until a clinic opts in. Staff sessions, charts, appointment books and catalogues remain clinic-specific. The private scheduler dispatches for enrolled clinics. Check the scheduler deadline, notification delivery and Firestore usage as clinic count grows.

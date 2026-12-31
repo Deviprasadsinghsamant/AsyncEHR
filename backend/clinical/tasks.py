@@ -24,6 +24,7 @@ def task(tx, p, d, actor, now):
             "Reschedule",
             "Refill",
             "Correction",
+            "Billing correction",
             "New visit",
             "Shared history",
             "Cancel",
@@ -33,7 +34,7 @@ def task(tx, p, d, actor, now):
     if actor["role"] == "Patient":
         allowed = {
             "Scheduling": ("Reschedule", "New visit", "Cancel"),
-            "Billing": ("Correction",),
+            "Billing": ("Correction", "Billing correction"),
         }
         require(
             kind
@@ -43,6 +44,7 @@ def task(tx, p, d, actor, now):
                     "Reschedule",
                     "Refill",
                     "Correction",
+                    "Billing correction",
                     "New visit",
                     "Shared history",
                     "Cancel",
@@ -50,7 +52,13 @@ def task(tx, p, d, actor, now):
             ),
             "Request unavailable.",
         )
-    date = as_date(d.get("due", str(now.date())))
+    if actor.get("scope") == "Billing":
+        kind = "Billing correction"
+    date = (
+        now.date()
+        if actor["role"] == "Patient"
+        else as_date(d.get("due", str(now.date())))
+    )
     require(date >= now.date(), "Use today or a future date.")
     item = dict(
         id=uuid4().hex,
@@ -63,14 +71,19 @@ def task(tx, p, d, actor, now):
         state="Open",
         at=now.isoformat(),
     )
-    inbox = tx.get("inbox", {"items": []})
-    inbox["items"].append(item)
+    from backend.actions.routing import route
+
+    managed = route(tx, item, d, actor, now)
+    inbox = tx.get("inbox", {})
+    inbox.setdefault("items", []).append(item)
     tx.put("inbox", inbox)
     sync_reminders(tx, inbox)
     if actor["role"] == "Patient":
+        if not managed:
+            notify(tx, "doctor", "incoming", now)
         key = "requests-" + actor["id"]
         req = tx.get(key, {"items": []})
-        req["items"].insert(0, item)
+        req["items"].insert(0, public_request(item))
         tx.put(key, req)
     return item
 
@@ -82,9 +95,22 @@ def sync_reminders(tx, inbox):
     tx.put("live", live)
 
 
-def resolve_task(tx, d, actor, now, review=False):
+def public_request(item):
+    return {
+        k: item[k]
+        for k in ("id", "kind", "text", "due", "state", "at", "updated", "reply")
+        if k in item
+    }
+
+
+def resolve_task(tx, d, actor, now, review=False, routed=False):
     inbox = tx.get("inbox", {"items": []})
     item = find(inbox["items"], ref(d.get("id")))
+    check(
+        routed or review or not tx.get("live", {}).get("outpatientV2"),
+        "Open Pending actions to handle this request.",
+        403,
+    )
     check(
         review or item["kind"] != "Report received", "Review the report in the chart."
     )
@@ -92,7 +118,7 @@ def resolve_task(tx, d, actor, now, review=False):
     require(status in ("Acknowledged", "Closed"), "Choose a status.")
     item.update(
         state=status,
-        reply=string(d.get("reply")),
+        reply=string(d.get("reply"), 500),
         updated=now.isoformat(),
         by=actor["id"],
     )
@@ -104,7 +130,7 @@ def resolve_task(tx, d, actor, now, review=False):
     key = "requests-" + item["author"]
     req = tx.get(key) if item["kind"] != "Report received" else None
     if req:
-        find(req["items"], item["id"]).update(item)
+        find(req["items"], item["id"]).update(public_request(item))
         tx.put(key, req)
     if req:
         notify(tx, item["patient"], "update", now)
