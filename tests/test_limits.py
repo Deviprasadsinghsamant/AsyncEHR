@@ -1,12 +1,17 @@
 """Request limits are shared fairly between visitors behind Firebase Hosting."""
 
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from argon2 import PasswordHasher
 from starlette.datastructures import Headers
 
 from backend.auth import guard
+from backend.auth.staff import hasher
 
 GOOGLE = "66.249.93.7"
 EDGE = "151.101.2.9"
@@ -53,6 +58,29 @@ class Limits(unittest.TestCase):
             [r.getMessage() for r in logs.records],
             ["Forwarding path: visitor > edge > google"],
         )
+
+    def test_two_password_checks_at_a_time(self):
+        running, most, lock = 0, 0, Lock()
+
+        def slow(self, *args):
+            nonlocal running, most
+            with lock:
+                running += 1
+                most = max(most, running)
+            time.sleep(0.05)
+            with lock:
+                running -= 1
+            return True
+
+        with (
+            patch.object(PasswordHasher, "verify", slow),
+            patch.object(PasswordHasher, "hash", slow),
+            ThreadPoolExecutor(8) as pool,
+        ):
+            jobs = [pool.submit(hasher.verify, "a", "b") for _ in range(6)]
+            jobs += [pool.submit(hasher.hash, "a") for _ in range(6)]
+            self.assertTrue(all(job.result() for job in jobs))
+        self.assertEqual(most, 2)
 
     def test_one_visitor_cannot_use_every_attempt(self):
         limit = guard.Shares(each=3, total=5, seconds=60)

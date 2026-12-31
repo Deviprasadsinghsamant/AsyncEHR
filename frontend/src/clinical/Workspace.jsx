@@ -13,7 +13,7 @@ import {
 import { Dashboard } from "../analytics/Dashboard";
 import { Progress, ProgressPreview } from "../treatment/Progress";
 import { PlanQuote, SittingBooking } from "../treatment/PlanSummary";
-import { Button, Empty, Form, Field, Tabs } from "../shared/UI";
+import { Button, Empty, Form, Field, Opening, Tabs } from "../shared/UI";
 import {
   workspaceRoute,
   staffCanOpen,
@@ -212,11 +212,13 @@ export function Workspace() {
       </Empty>
     );
   if (!home)
-    return (
+    return error ? (
       <Empty>
-        {error || "Opening workspace…"}
-        {error && <Button onClick={safe(start)}>Retry</Button>}
+        {error}
+        <Button onClick={safe(start)}>Retry</Button>
       </Empty>
+    ) : (
+      <Opening>Opening workspace…</Opening>
     );
   const { staff, today, demo, active } = home;
   const doctor = staff.role === "Dentist",

@@ -397,6 +397,26 @@ dialog::backdrop {
     font-size: 1.82rem;
   }
 }
+.opening {
+  min-height: 80vh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+.opening p {
+  margin: 0;
+}
+.opening small {
+  opacity: 0;
+  animation: opening 0.3s 2.5s forwards;
+}
+@keyframes opening {
+  to {
+    opacity: 1;
+  }
+}
 .empty {
   text-align: center;
   color: var(--muted);

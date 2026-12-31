@@ -4,7 +4,7 @@ import argparse
 import hashlib
 import json
 import os
-from datetime import datetime, timezone, UTC
+from datetime import UTC, datetime
 from getpass import getpass
 from pathlib import Path
 from uuid import uuid4
@@ -12,7 +12,7 @@ from uuid import uuid4
 from cryptography.fernet import InvalidToken
 
 from backend.infrastructure.tenants import CODE, DIRECTORY, OWNERS
-from operations.recovery import LIVE, MAX, CloudStore, archive, cipher, drill
+from operations.recovery import LIVE, CloudStore, archive, cipher, drill
 
 PROJECT, PRIMARY = LIVE.split("/")
 MANIFEST = "verified.acmanifest"
@@ -27,10 +27,11 @@ def save_set(folder, namespaces, export, password):
             raise ValueError("Invalid scope")
         path = folder / (name + ".acbak")
         with path.open("xb") as handle:
-            handle.write(export(name))
+            export(name, handle)
             handle.flush()
             os.fsync(handle.fileno())
-        files[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+        with path.open("rb") as handle:
+            files[name] = hashlib.file_digest(handle, "sha256").hexdigest()
     salt = os.urandom(16)
     encrypted = salt + cipher(password, salt).encrypt(json.dumps(files).encode())
     result = verify(folder, password, encrypted)
@@ -55,12 +56,13 @@ def verify(folder, password, encrypted=None):
         if name not in (PRIMARY, OWNERS) and not CODE.fullmatch(name):
             raise ValueError("Unknown namespace")
         path = folder / (name + ".acbak")
-        if path.is_symlink() or path.stat().st_size > 2 * MAX:
+        if path.is_symlink():
             raise ValueError("Invalid archive")
-        content = path.read_bytes()
-        if hashlib.sha256(content).hexdigest() != fingerprint:
-            raise ValueError("Wrong file")
-        result = drill(content, PROJECT + "/" + name, password)
+        with path.open("rb") as handle:
+            if hashlib.file_digest(handle, "sha256").hexdigest() != fingerprint:
+                raise ValueError("Wrong file")
+            handle.seek(0)
+            result = drill(handle, PROJECT + "/" + name, password)
         if not result["compared"]:
             raise ValueError("Missing control totals")
         count += result["records"]
@@ -79,10 +81,10 @@ def snapshot(root, password):
 
     codes = directory()
 
-    def export(name):
+    def export(name, handle):
         if name == PRIMARY and directory() != codes:
             raise ValueError("Directory changed")
-        return archive(CloudStore(PROJECT, name), PROJECT + "/" + name, password)
+        archive(CloudStore(PROJECT, name), PROJECT + "/" + name, password, handle)
 
     folder = root / (
         "clinic-" + datetime.now(UTC).strftime("%Y%m%d-%H%M%S") + "-" + uuid4().hex[:8]

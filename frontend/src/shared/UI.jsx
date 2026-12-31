@@ -159,6 +159,16 @@ export function Brand() {
     </span>
   );
 }
+// frontend/build.mjs repeats this markup in the page, so it shows before the app loads.
+export function Opening({ children }) {
+  return (
+    <div className="opening" role="status">
+      <Brand />
+      <p>{children}</p>
+      <small>Starting up. This can take a few seconds.</small>
+    </div>
+  );
+}
 export function Tabs({ choices, value, change }) {
   return (
     <nav className="tabs">

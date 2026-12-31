@@ -1,13 +1,19 @@
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Event, Semaphore
 from unittest import TestCase
 from unittest.mock import patch
 from uuid import uuid4
 
+from cryptography.fernet import InvalidToken
+from fastapi import HTTPException
+
 from backend.clinical import dictation
 from tests import test_records
+from tests.test_offline import reopen, saved
 
 
 class ContinuityTests(TestCase):
@@ -31,22 +37,21 @@ class ContinuityTests(TestCase):
 
     def test_recovery_drill(self):
         from backend import main
-        from operations.recovery import InvalidToken, archive, drill
 
         c = self.c
         c.test_billing()
         c.test_requested_report()
         password = uuid4().hex
-        blob = archive(main.store, "example", password)
+        blob = saved(main.store, "example", password)
         self.assertNotIn(b"Test Patient", blob)
-        result = drill(blob, "example", password)
+        result = reopen(blob, "example", password)
         self.assertEqual(result["charts"], 1)
         self.assertEqual(result["report_pages"], 1)
         self.assertEqual(result["ledger_entries"], 4)
         with self.assertRaises(InvalidToken):
-            drill(blob[:-30], "example", password)
+            reopen(blob[:-30], "example", password)
         with self.assertRaises(ValueError):
-            drill(blob, "wrong", password)
+            reopen(blob, "wrong", password)
         self.assertEqual(c.view(True)["id"], c.pid)
 
     def test_privacy(self):
@@ -165,6 +170,48 @@ class ContinuityTests(TestCase):
             self.assertEqual(r.json()["medicines"], ["Example A"])
             self.assertEqual(provider.call_count, 1)
             self.assertFalse(c.view()["draft"])
+
+    def test_extra_assistant_requests_are_turned_away_uncounted(self):
+        c = self.c
+        started, finish = Semaphore(0), Event()
+
+        def provider(*args, **kwargs):
+            started.release()
+            finish.wait(20)
+            raise HTTPException(502, "Provider unavailable")
+
+        def dictate():
+            return c.staff.post(
+                "/api/dictation",
+                content=b"Example note.",
+                headers={"Content-Type": "text/plain", "X-Chart": c.pid},
+            )
+
+        def used():
+            key = "dictations-" + str(test_records.today().date())
+            return test_records.main.store.run(lambda get, put: get(key))["count"]
+
+        with (
+            patch.dict(os.environ, AI_APPROVED="yes", AI_API_KEY="test"),
+            patch.object(dictation, "call", provider),
+            ThreadPoolExecutor(2) as pool,
+        ):
+            c.op("ai-permission", dict(enabled=True, scope=dictation.scope()))
+            try:
+                waiting = [pool.submit(dictate) for _ in range(2)]
+                for _ in waiting:
+                    self.assertTrue(started.acquire(timeout=20))
+                extra = dictate()
+                self.assertEqual(extra.status_code, 429, extra.text)
+                self.assertEqual(extra.headers["x-assistant"], "busy")
+                self.assertEqual(used(), 2)
+                self.assertEqual(c.view()["id"], c.pid)  # Ordinary work continues.
+            finally:
+                finish.set()
+            self.assertEqual([r.result().status_code for r in waiting], [502, 502])
+            # A failed request gives its place back.
+            self.assertEqual(dictate().status_code, 502)
+            self.assertEqual(used(), 3)
 
     def test_draft_rejects_inventions_and_masks_identifiers(self):
         c = self.c

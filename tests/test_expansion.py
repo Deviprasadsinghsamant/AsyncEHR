@@ -397,13 +397,13 @@ class Expansion(unittest.TestCase):
         from copy import copy
 
         from backend.infrastructure.storage import CloudStore
-        from operations.recovery import archive, drill
+        from tests.test_offline import reopen, saved
 
         store = copy(self.store.root)
         if isinstance(store, CloudStore):
             store.docs = store.ref((opd.CODE, "live")).parent
         password = uuid4().hex
         scope = "test/" + opd.CODE
-        recovered = drill(archive(store, scope, password), scope, password)
+        recovered = reopen(saved(store, scope, password), scope, password)
         self.assertEqual(recovered["occupied_beds"], 1)
         self.assertEqual(recovered["ledger_entries"], 3)

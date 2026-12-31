@@ -2,6 +2,8 @@
 
 ## Current expansion plan
 
+[Cost, speed and capacity](33-capacity.md) records what one clinic uses, how many the service can handle and what to change first.
+
 [Security, account recovery and data retention](32-security.md) covers the access tests, owner recovery, incident steps and what the app keeps.
 
 [15.5 release and recovery](31-stabilisation.md) covers the owner operations register, offline backup procedure, release verification and rollback.

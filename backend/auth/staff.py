@@ -5,6 +5,7 @@ import hashlib
 import secrets
 import time
 from getpass import getpass
+from threading import BoundedSemaphore
 from uuid import uuid4
 
 import pyotp
@@ -17,7 +18,22 @@ from backend.auth.permissions import LEGACY, STAFF_ROLES, workspace
 from backend.infrastructure.storage import configured_store
 from backend.scheduling.queue import phone_number
 
-hasher = PasswordHasher()
+
+class Hasher(PasswordHasher):
+    """Each check needs 64 MB of the service's 512 MB, so two run at a time."""
+
+    slots = BoundedSemaphore(2)
+
+    def hash(self, *args, **kwargs):
+        with self.slots:
+            return super().hash(*args, **kwargs)
+
+    def verify(self, *args, **kwargs):
+        with self.slots:
+            return super().verify(*args, **kwargs)
+
+
+hasher = Hasher()
 placeholder = hasher.hash(secrets.token_urlsafe())
 SESSION_AGE = 8 * 3600
 WAIT = " After five failed attempts, wait 15 minutes."

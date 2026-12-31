@@ -3,7 +3,7 @@
 import argparse
 import hashlib
 import time
-from datetime import datetime, timezone, UTC
+from datetime import UTC, datetime
 from pathlib import Path
 
 import google.auth
@@ -18,6 +18,17 @@ ORIGINS = (
     "https://healthcare.asyncbros.in",
     "https://asyncclinic-phones-136071908493.asia-south1.run.app",
 )
+
+COPIES = {
+    "/": "home.html",
+    "/desk": "index.html",
+    "/portal": "portal.html",
+    "/display": "display.html",
+    **{
+        "/static/" + name: name
+        for name in ("app.js", "registration-tools.js", "app.css", "home.js", "sw.js")
+    },
+}
 
 
 def check(ok, label):
@@ -46,12 +57,20 @@ def public(origin, compare):
     )
     get("/api/board", 401)
     if compare:
-        for asset in ("app.js", "registration-tools.js", "app.css", "home.js", "sw.js"):
-            local = (ROOT / "frontend" / "dist" / asset).read_bytes()
-            served = get("/static/" + asset).content
+        # The domain's copy comes from Firebase Hosting and the direct address's copy
+        # from the app. A release that updates only one of them fails here.
+        for path, file in COPIES.items():
+            local = (ROOT / "frontend" / "dist" / file).read_bytes()
+            served = get(path)
             check(
-                hashlib.sha256(local).digest() == hashlib.sha256(served).digest(),
-                "asset mismatch " + asset,
+                hashlib.sha256(local).digest()
+                == hashlib.sha256(served.content).digest(),
+                f"{origin} asset mismatch {file}",
+            )
+            check(
+                "frame-ancestors 'none'"
+                in served.headers.get("Content-Security-Policy", ""),
+                f"{origin}{path} page protection",
             )
     print(origin, "OK", round(time.monotonic() - start, 2), "s")
 

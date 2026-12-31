@@ -170,7 +170,7 @@ def stage(image, env):
             "--memory=512Mi",
             "--min-instances=0",
             "--max-instances=1",
-            "--concurrency=3",
+            "--concurrency=8",
             "--cpu-throttling",
             "--timeout=90s",
         )
@@ -247,6 +247,7 @@ def update_public():
         "update",
         PHONE,
         "--image=" + image,
+        "--concurrency=8",
         flags,
     )
     latest = result["status"]["latestReadyRevisionName"]
@@ -320,6 +321,7 @@ def update_public():
         cloud("services", "update-traffic", PHONE, "--to-revisions=" + old + "=100")
         raise
     print("Verified live revision", latest, url + "/admin")
+    print("Next: firebase deploy --only hosting --project " + PROJECT)
 
 
 def launch():

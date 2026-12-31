@@ -73,7 +73,10 @@ export async function api(path, body, extra = {}) {
           ? data.detail
           : "Unable to complete request. Refresh to check before retrying.",
       ),
-      { status: res.status },
+      {
+        status: res.status,
+        busy: res.headers.get("X-Assistant") === "busy",
+      },
     );
   }
   if (

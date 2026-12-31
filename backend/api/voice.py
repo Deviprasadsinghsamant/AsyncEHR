@@ -1,3 +1,6 @@
+from contextlib import contextmanager
+from threading import BoundedSemaphore
+
 from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
@@ -11,6 +14,24 @@ from backend.features.management import usage_key
 from backend.infrastructure.tenants import cookie_name
 from backend.scheduling import encounters
 from backend.scheduling.queue import today
+
+# An assistant request can wait over a minute for the provider. Two at a time leaves
+# room for everyone else. The app holds the recording and asks again.
+SLOTS = BoundedSemaphore(2)
+
+
+@contextmanager
+def assistant_slot():
+    if not SLOTS.acquire(blocking=False):
+        raise HTTPException(
+            429,
+            "The assistant is busy with other notes. Try again shortly or continue manually.",
+            headers={"X-Assistant": "busy"},
+        )
+    try:
+        yield
+    finally:
+        SLOTS.release()
 
 
 def voice(store, cookie):
@@ -67,6 +88,10 @@ def voice(store, cookie):
         return tx, staff, p
 
     def process(request, pid, raw=None, mime=None, data=None):
+        with assistant_slot():
+            return answer(request, pid, raw, mime, data)
+
+    def answer(request, pid, raw, mime, data):
         review = data is not None
 
         def authorize(get, put):

@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { whenFree } from "./retry";
 import { api } from "../shared/api";
 
 export function useChartAssistant(p, draft, voice, write) {
@@ -45,14 +46,16 @@ export function useChartAssistant(p, draft, voice, write) {
         ...next,
         rx: next.rx.map((line) => ({ ...line, id: line.medicine.id })),
       };
-      const data = await api(
-        "clinical-options",
-        {
-          patient: p.id,
-          version: p.version,
-          draft: input,
-        },
-        headers,
+      const data = await whenFree(() =>
+        api(
+          "clinical-options",
+          {
+            patient: p.id,
+            version: p.version,
+            draft: input,
+          },
+          headers,
+        ),
       );
       setResult({
         data,

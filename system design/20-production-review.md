@@ -29,7 +29,7 @@
 
 ### Recovery
 
-`python -m operations.recovery snapshot <external-file.acbak> --live --clinic <org-id>` reads the selected live tenant and can incur charges. Omit `--clinic` only for the original clinic. Use an approved encrypted destination outside the checkout and enter the passphrase at the prompt. Run `python -m operations.recovery drill <external-file.acbak> --live --clinic <org-id>` with matching scope. The drill checks the encrypted snapshot in isolation and never writes to the live database. The helper is bounded. Plan a managed backup for larger datasets and separate continuity for any external assets, project configuration, secrets and identity systems. Record the restore time, discrepancies and sign-off. A local drill alone cannot establish live recovery targets.
+`python -m operations.recovery snapshot <external-file.acbak> --live --clinic <org-id>` reads the selected live tenant and can incur charges. Omit `--clinic` only for the original clinic. Use an approved encrypted destination outside the checkout and enter the passphrase at the prompt. Run `python -m operations.recovery drill <external-file.acbak> --live --clinic <org-id>` with matching scope. The drill checks the encrypted snapshot in isolation and never writes to the live database. The helper has no size limit. Plan separate continuity for any external assets, project configuration, secrets and identity systems. Record the restore time, discrepancies and sign-off. A local drill alone cannot establish live recovery targets.
 
 ## Local checks
 

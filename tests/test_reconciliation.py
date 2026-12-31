@@ -2,13 +2,15 @@
 
 import unittest
 from copy import copy
+from unittest.mock import patch
 from uuid import uuid4
 
 from backend.infrastructure.storage import CloudStore
-from operations.recovery import archive, drill
+from operations import recovery
 from tests import test_operations as ops
 from tests import test_outpatient as opd
 from tests import test_registration as reg
+from tests.test_offline import reopen, saved
 
 
 class Finance(unittest.TestCase):
@@ -75,7 +77,9 @@ class Finance(unittest.TestCase):
             store.docs = store.ref((opd.CODE, "live")).parent
         scope = "test/" + opd.CODE
         password = uuid4().hex
-        return drill(archive(store, scope, password), scope, password)
+        # Small pages prove that a clinic is read across several requests.
+        with patch.object(recovery, "PAGE", 7):
+            return reopen(saved(store, scope, password), scope, password)
 
     def test_review(self):
         def read():

@@ -1,12 +1,97 @@
 {
   "hosting": {
     "site": "asyncclinicehr",
-    "public": "hosting",
-    "ignore": ["**/*"],
+    "public": "hosting/site",
+    "ignore": [
+      "**/.*"
+    ],
+    "headers": [
+      {
+        "regex": "^/$|^/sw[.]js$|^/static/[^/]+$|^(/c/org-[a-f0-9]{12})?/portal$|^((/c/org-[a-f0-9]{12})?/(desk|desk/settings|registration|nursing|diagnostics|billing|activate|care)|/c/org-[a-f0-9]{12}/)$",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          },
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; connect-src 'self' https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com; img-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "no-referrer"
+          },
+          {
+            "key": "Strict-Transport-Security",
+            "value": "max-age=31536000"
+          },
+          {
+            "key": "Permissions-Policy",
+            "value": "camera=(), geolocation=(), microphone=(self)"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "DENY"
+          }
+        ]
+      },
+      {
+        "regex": "^(/c/org-[a-f0-9]{12})?/display$",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-store"
+          },
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "no-referrer"
+          },
+          {
+            "key": "Strict-Transport-Security",
+            "value": "max-age=31536000"
+          },
+          {
+            "key": "Permissions-Policy",
+            "value": "camera=(), geolocation=(), microphone=(self)"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "DENY"
+          }
+        ]
+      }
+    ],
     "rewrites": [
       {
+        "regex": "^((/c/org-[a-f0-9]{12})?/(desk|desk/settings|registration|nursing|diagnostics|billing|activate|care)|/c/org-[a-f0-9]{12}/)$",
+        "destination": "/app.html"
+      },
+      {
+        "regex": "^(/c/org-[a-f0-9]{12})?/portal$",
+        "destination": "/portal.html"
+      },
+      {
+        "regex": "^(/c/org-[a-f0-9]{12})?/display$",
+        "destination": "/display.html"
+      },
+      {
         "source": "**",
-        "run": { "serviceId": "asyncclinic-phones", "region": "asia-south1" }
+        "run": {
+          "serviceId": "asyncclinic-phones",
+          "region": "asia-south1"
+        }
       }
     ]
   }

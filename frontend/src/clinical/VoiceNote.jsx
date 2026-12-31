@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { RecordingMeter, openMeter } from "./RecordingMeter";
 import { capture } from "./capture";
+import { whenFree } from "./retry";
 import { api } from "../shared/api";
 import { Button, Field, Modal } from "../shared/UI";
 import { Icon } from "../shared/Icon";
@@ -61,6 +62,7 @@ export function VoiceNote({ mode, demo, p, assistant, onDraft, close }) {
   const [stage, setStage] = useState(mode === "voice" ? "record" : "text");
   const [text, setText] = useState("");
   const [error, fail] = useState("");
+  const [held, hold] = useState(null);
   const pending = useRef(false);
   const mounted = useRef(false);
   useEffect(() => {
@@ -82,13 +84,17 @@ export function VoiceNote({ mode, demo, p, assistant, onDraft, close }) {
     try {
       if (file.size > 4194304 || !file.size)
         throw Error("Use a shorter, clear dictation.");
-      const note = await api("dictation", file, {
-        "X-Chart": p.id,
-        ...assistant.headers,
-      });
+      const headers = { "X-Chart": p.id, ...assistant.headers };
+      const note = await whenFree(
+        () => api("dictation", file, headers),
+        () => mounted.current,
+      );
       if (mounted.current) onDraft(note, file.type !== "text/plain");
     } catch (e) {
-      if (mounted.current) fallback(e.message);
+      if (mounted.current) {
+        hold(e.busy && file.type !== "text/plain" ? file : null);
+        fallback(e.message);
+      }
     } finally {
       pending.current = false;
     }
@@ -151,6 +157,11 @@ export function VoiceNote({ mode, demo, p, assistant, onDraft, close }) {
                   {error}
                 </p>
               )}
+              {held && (
+                <Button disabled={locked} onClick={() => analyse(held)}>
+                  Send recording again
+                </Button>
+              )}
               <Field
                 multi
                 optional
@@ -166,6 +177,7 @@ export function VoiceNote({ mode, demo, p, assistant, onDraft, close }) {
                   disabled={locked}
                   onClick={() => {
                     fail("");
+                    hold(null);
                     setStage("record");
                   }}
                 >

@@ -32,7 +32,7 @@ $trafficFlags = @()
 if ($StageOnly) { $trafficFlags += '--no-traffic' }
 & $Gcloud run deploy asyncclinic --project=$project --region=$region --source=. --quiet --no-allow-unauthenticated --invoker-iam-check @trafficFlags `
   --build-service-account="projects/$project/serviceAccounts/$builder" --service-account=$runtime `
-  --cpu=1 --memory=512Mi --cpu-throttling --min-instances=0 --max-instances=1 --concurrency=3 --timeout=90s `
+  --cpu=1 --memory=512Mi --cpu-throttling --min-instances=0 --max-instances=1 --concurrency=8 --timeout=90s `
   --update-env-vars=$runtimeSettings
 if ($LASTEXITCODE) { throw 'Private deployment failed. Inspect the Cloud Build log.' }
 & $Gcloud run services describe asyncclinic --project=$project --region=$region --format='value(status.url,status.latestReadyRevisionName)'

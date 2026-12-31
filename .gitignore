@@ -14,6 +14,7 @@ data/
 
 node_modules/
 frontend/dist/
+hosting/site/
 .ruff_cache/
 .pytest_cache/
 *.pyc

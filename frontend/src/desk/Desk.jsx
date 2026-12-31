@@ -3,7 +3,16 @@ import { useEffect, useState, useRef } from "react";
 import { site } from "../shared/paths";
 import { Intake, intakePayload } from "./Intake";
 import { api, uuid, clock } from "../shared/api";
-import { Button, Check, Empty, Field, Form, Modal, Slot } from "../shared/UI";
+import {
+  Button,
+  Check,
+  Empty,
+  Field,
+  Form,
+  Modal,
+  Opening,
+  Slot,
+} from "../shared/UI";
 import { deskRoute, destination } from "../shared/navigation";
 import { ClinicShell, SidebarItems } from "../shared/ClinicShell";
 import { StatStrip } from "./StatStrip";
@@ -166,11 +175,13 @@ export function Desk() {
     }
   }
   if (!data)
-    return (
+    return error ? (
       <Empty>
-        {error || "Opening clinic…"}
-        {error && <Button onClick={() => load(day)}>Retry</Button>}
+        {error}
+        <Button onClick={() => load(day)}>Retry</Button>
       </Empty>
+    ) : (
+      <Opening>Opening clinic…</Opening>
     );
   const { active, closed, appointments, staff, today, clinic, reminders } =
     data;

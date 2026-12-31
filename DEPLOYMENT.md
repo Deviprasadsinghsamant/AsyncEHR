@@ -12,7 +12,7 @@ See [phone launch](PHONE-ACCESS.md) for the separate externally accessible login
 | Service | [asyncclinic in Mumbai](https://console.cloud.google.com/run/detail/asia-south1/asyncclinic/metrics?project=asyncclinicehr) |
 | Database | [Firestore (default)](https://console.firebase.google.com/project/asyncclinicehr/firestore), native mode, `asia-south1` |
 | Clinic | AsyncBros Sol. · `asyncclinic_v1/asyncbros/records` |
-| Runtime | Python 3.13, FastAPI, built React assets, 1 CPU, 512 MiB, concurrency 3, request-based CPU, 0–1 instances per revision |
+| Runtime | Python 3.13, FastAPI, built React assets, 1 CPU, 512 MiB, concurrency 8 with two assistant requests at a time, request-based CPU, 0–1 instances per revision |
 | Reminders | [Cloud Scheduler](https://console.cloud.google.com/cloudscheduler?project=asyncclinicehr) · `asyncclinic-reminders` · every 5 minutes · Asia/Kolkata |
 | Access | Cloud Run IAM first, then a separate clinic or patient login |
 

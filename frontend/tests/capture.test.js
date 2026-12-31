@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { capture } from "../src/clinical/capture.js";
+import { whenFree } from "../src/clinical/retry.js";
 
 function fixture(t, deny = false) {
   const files = [],
@@ -116,4 +117,35 @@ test("permission denial reports a fallback", async (t) => {
   await Promise.resolve();
   assert.match(rec.errors[0], /type a note/);
   assert.equal(rec.files.length, 0);
+});
+
+test("a busy assistant is asked again without losing the note", async () => {
+  const busy = Object.assign(Error("busy"), { busy: true });
+  let calls = 0;
+  const later = async () => {
+    if (++calls < 3) throw busy;
+    return "draft";
+  };
+  assert.equal(await whenFree(later, undefined, 0), "draft");
+  assert.equal(calls, 3);
+  calls = 0;
+  const never = async () => {
+    calls++;
+    throw busy;
+  };
+  await assert.rejects(whenFree(never, undefined, 0), busy);
+  assert.equal(calls, 9);
+  calls = 0;
+  await assert.rejects(
+    whenFree(never, () => false, 0),
+    busy,
+  );
+  assert.equal(calls, 1);
+  calls = 0;
+  const broken = async () => {
+    calls++;
+    throw Error("Provider failed");
+  };
+  await assert.rejects(whenFree(broken, undefined, 0), /Provider failed/);
+  assert.equal(calls, 1);
 });

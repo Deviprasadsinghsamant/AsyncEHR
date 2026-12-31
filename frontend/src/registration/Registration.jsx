@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { ClinicShell } from "../shared/ClinicShell";
-import { Button, Field, Form, Check } from "../shared/UI";
+import { Button, Field, Form, Check, Opening } from "../shared/UI";
 import { reg, useWrite } from "./shared";
 import { Patients } from "./Patients";
 import { Migration } from "./Migration";
@@ -252,11 +252,13 @@ export function Registration() {
     reload().catch(() => {});
   }, []);
   if (!home)
-    return (
+    return error ? (
       <main className="desk stack">
-        {error || "Opening registration…"}
-        {error && <Button href="/">Back to desk</Button>}
+        {error}
+        <Button href="/">Back to desk</Button>
       </main>
+    ) : (
+      <Opening>Opening registration…</Opening>
     );
   const tabs = [
     home.canRegister && "Patients",
