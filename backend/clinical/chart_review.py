@@ -285,7 +285,12 @@ def generate(case, form=None):
                 if len(out[kind]) == 3:
                     break
         return dict(
-            **out, visits=sum(row["kind"] == "Visit" for row in case["history"])
+            **out,
+            visits=sum(row["kind"] == "Visit" for row in case["history"]),
+            sources=[
+                {k: row[k] for k in ("daysAgo", "kind", "status") if k in row}
+                for row in case["history"]
+            ],
         )
     except (ValueError, IndexError, TypeError, KeyError, AttributeError):
         raise HTTPException(

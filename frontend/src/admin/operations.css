@@ -1,0 +1,82 @@
+.orgOps {
+  max-width: 900px;
+  margin-inline: auto;
+  width: 100%;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.orgOps :where(form, details, label, div, select, input, .btn) {
+  min-width: 0;
+  max-width: 100%;
+}
+.orgOps .btn,
+.orgOps input,
+.orgOps select {
+  min-height: 44px;
+  white-space: normal;
+}
+.opsRow {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+.opsRow label {
+  flex: 1;
+}
+.opsColumns,
+.opsTabs,
+.opsMetrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.opsTabs,
+.opsMetrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.opsMetrics > div {
+  background: var(--soft);
+  padding: 14px;
+  border-radius: 12px;
+}
+.opsMetrics strong {
+  display: block;
+  color: var(--brand);
+  font-size: 1.2rem;
+}
+.opsCheck {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+.opsCheck summary {
+  padding: 6px 0;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.opsCheck[open] summary {
+  margin-bottom: 12px;
+}
+@container (max-width:32rem) {
+  .opsRow > * {
+    width: 100%;
+    flex: auto;
+  }
+  .opsColumns,
+  .opsTabs,
+  .opsMetrics {
+    grid-template-columns: 1fr;
+  }
+  .opsMetrics > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+  }
+  .opsMetrics strong {
+    font-size: 1rem;
+  }
+}

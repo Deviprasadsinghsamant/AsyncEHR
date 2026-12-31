@@ -183,7 +183,12 @@ class Outpatient(unittest.TestCase):
                 directoryRevision=2,
                 time=time,
                 name=name,
-                phone="9000000111",
+                # Different people, so only the equipment lock can reject the second booking.
+                phone={
+                    "A Person": "9000000111",
+                    "B Person": "9000000112",
+                    "C Person": "9000000113",
+                }[name],
             )
 
         book(self.first, "A Person", "09:00", 200)

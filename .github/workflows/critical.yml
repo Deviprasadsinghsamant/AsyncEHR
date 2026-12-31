@@ -6,9 +6,12 @@ concurrency:
   group: critical-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  registration:
+  release:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
+    env:
+      GOOGLE_CLOUD_PROJECT: demo-asyncclinic
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,21 +29,18 @@ jobs:
           distribution: temurin
           java-version: "21"
       - run: python -m pip install -r requirements-dev.txt
-      - run: python -m unittest tests.test_registration tests.test_visit_summary
       - run: npm ci --prefix frontend
       - run: npm --prefix frontend run build
+      - run: npm --prefix frontend test
+      - run: python -m unittest discover -s tests -q
+      - run: node frontend/tests/workflow-layout.mjs
       - run: node frontend/tests/workflow-layout.mjs --registration
       - run: node frontend/tests/workflow-layout.mjs --summary
       - run: node frontend/tests/workflow-layout.mjs --reconciliation
       - run: node frontend/tests/workflow-layout.mjs --pilot
       - run: node frontend/tests/workflow-layout.mjs --interop
       - run: node frontend/tests/workflow-layout.mjs --quality
+      - run: node frontend/tests/workflow-layout.mjs --operations
       - run: npx --yes firebase-tools@15 setup:emulators:firestore
-      - run: python -m tests.emulator_tests --summary
-      - run: python -m tests.emulator_tests --reconciliation
-      - run: python -m tests.emulator_tests --pilot
-      - run: python -m tests.emulator_tests --interop
-      - run: python -m tests.emulator_tests --quality
-      - run: python -m tests.emulator_tests --registration
-        env:
-          GOOGLE_CLOUD_PROJECT: demo-asyncclinic
+      - run: python -m tests.emulator_tests
+      - run: python -m tests.emulator_tests --load

@@ -4,6 +4,7 @@ __pycache__/
 *.sqlite*
 .env*
 *.acbak
+*.acmanifest
 *.log
 *.pem
 *credentials*.json

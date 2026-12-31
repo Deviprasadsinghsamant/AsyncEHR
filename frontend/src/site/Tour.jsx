@@ -7,7 +7,7 @@ export const stages = [
     title: "Appointments",
     heading: "Make room for walk-ins.",
     detail:
-      "Publish the slots patients can book. At reception, add a walk-in with a name and mobile number, then see both types of visit on one schedule.",
+      "Publish available appointments and register walk-ins on the same schedule. Search by phone or scan a patient card, then confirm the right chart for families sharing a number.",
     screen: "Today's appointments",
     rows: [
       ["09:30", "Isha Shah", "Completed"],
@@ -33,7 +33,7 @@ export const stages = [
     title: "Clinical records",
     heading: "Keep the visit in context.",
     detail:
-      "When a patient changes doctors, the treating clinician can review prior visits across the hospital, see who signed each record and open reports before prescribing.",
+      "The treating clinician can review visits across the hospital, compare a dictated draft with their edits and check every proposed medicine or test before signing.",
     screen: "Consultation · Mira Patel",
     rows: [
       ["01", "Visit history", "Reviewed"],
@@ -46,7 +46,7 @@ export const stages = [
     title: "Billing",
     heading: "Explain what’s due today.",
     detail:
-      "Turn approved items on an estimate into an invoice. Record partial payments, issue receipts and reconcile the day’s collections.",
+      "Trace consultations and tests to their charges. Review missing prices and unbilled work before closing the day, then issue receipts for partial or full payments.",
     screen: "Invoice · Mira Patel",
     rows: [
       ["01", "Consultation", "₹800"],
@@ -59,7 +59,7 @@ export const stages = [
     title: "Patient portal",
     heading: "Stay in touch after the visit.",
     detail:
-      "Patients can open the records you release, see upcoming visits and upload a report when their clinician requests it.",
+      "Patients can see next steps in English or Hindi, check balances, request a change and upload a report when their clinician requests it. Clinical instructions appear in the languages provided by the care team.",
     screen: "My care · Mira Patel",
     rows: [
       ["01", "Visit summary", "Available"],

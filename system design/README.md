@@ -2,6 +2,8 @@
 
 ## Current expansion plan
 
+[15.5 release and recovery](31-stabilisation.md) covers the owner operations register, offline backup procedure, release verification and rollback.
+
 [Phase 15 clinical quality](30-clinical-quality.md) covers lead access, version history, clinician corrections, de-identified evaluation and on-demand reporting by language.
 
 [Phase 14 partner interoperability](29-interoperability.md) covers facility-specific connections, lab verification, summary acknowledgements, corrections, retries and reconciliation.

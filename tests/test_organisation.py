@@ -38,15 +38,31 @@ class Workflows(unittest.TestCase):
         c = self.case
         doctor = self.client.cookies.get("clinic")
         c.login("Reception")
-        booking = self.command(
+        self.command(
             "book",
+            409,
             name="Family member",
             phone=c.person["phone"],
             target=c.date,
             time="09:30",
             age=24,
         )
-        result = self.command("walkin", name="Family member", phone=c.person["phone"])
+        booking = self.command(
+            "book",
+            chart="new",
+            name="Family member",
+            phone=c.person["phone"],
+            target=c.date,
+            time="09:30",
+            age=24,
+        )
+        self.command("walkin", 409, name="Family member", phone=c.person["phone"])
+        result = self.command(
+            "walkin",
+            chart=booking["patient"],
+            name="Family member",
+            phone=c.person["phone"],
+        )
         self.assertEqual(booking["patient"], result["patient"])
         self.assertNotEqual(c.pid, result["patient"])
         self.command("start", 403, id=result["record"])

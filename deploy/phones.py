@@ -109,7 +109,7 @@ def check_url(url, mfa):
     )
     check = get("/api/access")
     ensure(
-        check.ok and check.json() == {"staff_mfa": mfa, "release": "pilot-phone-1"},
+        check.ok and check.json() == {"staff_mfa": mfa, "release": "15.5"},
         "Verify the reviewed image and authentication mode.",
     )
     ensure(get("/api/board").status_code == 401, "Staff login check failed.")
@@ -120,6 +120,12 @@ def checked_image():
     service = private_only(PRIVATE)
     check_url(service["status"]["url"], False)
     revision = service["status"]["latestReadyRevisionName"]
+    traffic = service["status"]["traffic"]
+    ensure(
+        len(traffic) == 1 and traffic[0].get("percent") == 100
+        and traffic[0]["revisionName"] == revision,
+        "Promote the reviewed private revision first.",
+    )
     image = cloud("revisions", "describe", revision)["status"]["imageDigest"]
     ensure(
         image.startswith(REGION + "-docker.pkg.dev/" + PROJECT + "/")
@@ -254,6 +260,7 @@ def update_public():
             "/",
             "/desk",
             "/desk/settings",
+            "/registration",
             "/care",
             "/portal",
             "/display",
@@ -269,11 +276,23 @@ def update_public():
                 and ("/static/home.js" if p == "/" else "/static/display.js" if p=="/display" else "/static/app.js") in r.text,
                 p + " did not load",
             )
-        ensure(
-            requests.get(url + "/api/access", timeout=25).json().get("staff_mfa")
-            is True,
-            "MFA disabled",
-        )
+        for origin in (url, PUBLIC_URL):
+            status = requests.get(
+                origin + "/api/access", timeout=30, allow_redirects=False
+            )
+            ensure(
+                status.json() == {"staff_mfa": True, "release": "15.5"},
+                "Unexpected public release or MFA mode.",
+            )
+            ensure(
+                requests.get(origin + "/api/board", timeout=30, allow_redirects=False).status_code == 401,
+                "Check clinic login protection.",
+            )
+            asset = requests.get(origin + "/static/registration-tools.js", timeout=30)
+            ensure(
+                asset.ok and "javascript" in asset.headers.get("content-type", ""),
+                "Missing registration tools.",
+            )
         ensure(
             requests.get(url + "/api/board", timeout=25).status_code == 401,
             "Unprotected clinic board",

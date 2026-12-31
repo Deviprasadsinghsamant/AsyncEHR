@@ -1,5 +1,7 @@
 # AsyncEHR product roadmap
 
+**15.5 · Stabilisation** · [Release and recovery](31-stabilisation.md) consolidates custom-domain access, regression checks, offline recovery and owner operations. Live external interchange, professional validation, gateway billing and hospital acceptance still require separate work.
+
 **Phase 15 implementation** · [Clinical quality](30-clinical-quality.md) adds specialty lead review of template versions and language-specific measurement of omissions and incorrect additions. Facilities supply authorised evaluation pairs and reviewer decisions.
 
 **Phase 14 implementation** · [Partner interoperability](29-interoperability.md) starts the first Months 4–12 priority with file-based lab orders, independently verified results and permissioned facility summaries. Live partner acceptance and national exchange remain separate milestones.

@@ -1,5 +1,7 @@
 # Private Cloud Run handover
 
+For the current paired release, follow [15.5 operations and recovery](system%20design/31-stabilisation.md). The public [custom domain](https://healthcare.asyncbros.in) forwards to the separate phone service. Preserve both services and verify their revisions together.
+
 See [phone launch](PHONE-ACCESS.md) for the separate externally accessible login option and rollback procedure. The instructions here apply to the original IAM-private service. [Voice processing](VOICE.md) is independently disabled until configured.
 
 ## What is deployed
@@ -82,8 +84,8 @@ Blaze charges for usage beyond shared allowances. Budget alerts do not impose a 
 
 Follow the [eight-phase release review](system%20design/20-production-review.md) for tenant selection, rollout controls, stale installed clients, recovery and queue cost checks. Keep `HOSPITAL_TENANTS` unset until an approved partner rollout.
 
-- Review the separate phone service with MFA and publish only after approval. Keep this service private. Test sign-in, revocation, invite expiry, shared device privacy, authenticator recovery, rate limits and session timeout.
-- Verify Firestore rules, IAM, audit access, legal basis, consent, incident response and retention with the responsible clinic team. Deletion protection and point-in-time recovery were disabled when inspected. Decide on backups, costs, restore tests and downtime procedures before handover.
+- Review the public phone service with MFA. Keep the reminder service private. Test sign-in, revocation, invite expiry, shared device privacy, authenticator recovery, rate limits and session timeout.
+- Verify Firestore rules, IAM, audit access, legal basis, consent, incident response and retention with the responsible clinic team. Database deletion protection was enabled in Phase 15.5. Managed backups and point-in-time recovery remain off. Use the offline recovery procedure and verify an independent copy before handover.
 - Review the file renderer and its dependencies, sandbox and scan untrusted documents appropriately, and confirm whether clinic policy requires originals. The stored images are compressed visual copies. Verify legibility. The helper uses a subprocess with resource limits on Linux, which is not a full security sandbox.
 - Dentist access includes prescribing. Verify the clinician before granting the role. The dentist can supply a registration number once at first signing. Check the printed content, correction process and manual safety checks with the responsible dentist. There is no automated interaction checking or pharmacy transmission.
 - This release targets a single clinic. Resolve per-document growth limits, long-term archiving, independent tenant isolation, central subscription billing, interoperability and broader acceptance testing before wider use. See [delivery gates](system%20design/10-delivery.md).

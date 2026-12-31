@@ -396,6 +396,10 @@ def routes(root, store, admin_enabled, cloud):
                     samesite="strict",
                 )
                 result = {"ok": True}
+            elif str(data.get("action", "")).startswith("ops-"):
+                from backend.admin.operations import control as operations
+
+                result = operations(tx, actor, data, today())
             elif str(data.get("action", "")).startswith("partners-"):
                 from backend.interop.partners import manage as manage_partners
 

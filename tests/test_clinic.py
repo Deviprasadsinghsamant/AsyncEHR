@@ -64,9 +64,11 @@ class ClinicTest(unittest.TestCase):
     def test_queue(self):
         first = self.run_action("walkin", **PATIENT)
         self.run_action("walkin", 409, **PATIENT)
+        self.run_action("walkin", 409, phone=PATIENT["phone"], name="Other")
         other = self.run_action(
-            "walkin", phone=PATIENT["phone"], name="Other", priority=True
+            "walkin", phone=PATIENT["phone"], name="Other", priority=True, chart="new"
         )
+        self.assertNotEqual(first["patient"], other["patient"])
         self.run_action("defer", id=first["record"])
         self.run_action("return", id=first["record"])
         self.run_action("call", id=other["record"])

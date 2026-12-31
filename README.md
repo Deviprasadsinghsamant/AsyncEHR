@@ -2,15 +2,28 @@
 
 **Mobile-first electronic health records (EHR) and personal health records (PHR) for multispecialty care.** Built with React, FastAPI and Cloud Firestore, AsyncEHR connects the front desk, clinical teams and patients. A patient can book a doctor, follow their queue position and see released results from the same portal.
 
-**[Visit the live AsyncEHR portfolio website ↗](https://asyncclinic-phones-136071908493.asia-south1.run.app/)**
+**[Visit the live AsyncEHR portfolio website ↗](https://healthcare.asyncbros.in/)**
 
 Select **Take a product tour** to follow a fictional patient from booking and check-in through clinical documentation, billing and follow-up. No sign-in is required for the tour.
 
-[Explore all eight phases](#eight-phases-of-care) · [Run the demo](#run-the-demo) · [See AI in action](#ai-voice-and-chart-review) · [Architecture](#architecture) · [Verification](#verification)
+[Care workflows](#eight-phases-of-care) · [Recent releases](#recent-releases) · [Run the demo](#run-the-demo) · [See AI in action](#ai-voice-and-chart-review) · [Architecture](#architecture) · [Verification](#verification)
 
-> **Project status** · All eight phases are available to explore locally. Phases 1–5 cover clinic setup and outpatient care. Phases 6–8 support a fictional local clinic and a separately gated single-facility Cloud Run pilot. Hospital access defaults to off. See the [eight-phase release review](system%20design/20-production-review.md) for remaining validation, recovery and cost checks.
+> **Release 15.5** · The outpatient platform supports a supervised clinic pilot. Inpatient and specialist hospital services remain separately gated pending facility acceptance. The [release runbook](system%20design/31-stabilisation.md) covers operating limits, offline recovery, monitoring and rollback.
 
 ![AsyncEHR illustrated demo. Two of five sittings are complete. The patient has paid ₹1,500, with ₹3,500 remaining on the plan and ₹500 currently due.](docs/visit.svg)
+
+## Recent releases
+
+| Phase | What changed |
+| --- | --- |
+| [9 · Handover](system%20design/24-workflow.md) | Patients can follow a request. Clinical teams can identify overdue work and hand over responsibility with an audit trail. |
+| [10 · Registration](system%20design/25-registration.md) | Reception can distinguish people sharing a phone, scan a card, rehearse a migration and reconcile paper arrivals. |
+| [11 · Continuity](system%20design/26-visit-summary.md) | Patients see their next steps in English or Hindi. Clinicians can track care goals across visits. |
+| [12 · Reconciliation](system%20design/27-reconciliation.md) | Finance can trace services to charges, review exceptions and revisit changes after closing. |
+| [13 · Pilot review](system%20design/28-pilot.md) | Organisation owners compare partner adoption and operating costs on demand. |
+| [14 · Partner exchange](system%20design/29-interoperability.md) | Teams exchange permissioned files with acknowledgements, duplicate checks and corrections. External transport and ABDM integration remain separate work. |
+| [15 · Clinical quality](system%20design/30-clinical-quality.md) | Specialty leads review template versions and score authorised dictation samples locally by language. |
+| [15.5 · Operations](system%20design/31-stabilisation.md) | Owners record setup checks, assign incidents and reconcile external subscription payments separately from patient billing. Operators can verify encrypted backups offline. |
 
 ## One patient, two balances
 

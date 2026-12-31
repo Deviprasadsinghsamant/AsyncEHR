@@ -16,6 +16,7 @@ import "./organisation.css";
 import { Features } from "./features/Features";
 import { Pilot } from "./pilot/Pilot";
 import { Partners } from "./Partners";
+import { Operations } from "./Operations";
 
 const states = ["trial", "active", "past_due", "grace", "restricted", "closed"];
 const title = {
@@ -98,6 +99,12 @@ function Administration({ data, refresh, leave, changed }) {
               },
             ],
             ["New clinic", "plus", () => open("create")],
+            [
+              "Operations",
+              "book",
+              () => setPilot("operations"),
+              pilot === "operations",
+            ],
             ["Pilot review", "bars", () => setPilot(true), pilot === true],
             [
               "Partners",
@@ -107,7 +114,14 @@ function Administration({ data, refresh, leave, changed }) {
             ],
           ]}
         />
-        {pilot === "partners" ? (
+        {pilot === "operations" ? (
+          <Operations
+            key={selected}
+            clinic={clinic}
+            today={data.today}
+            back={() => setPilot(false)}
+          />
+        ) : pilot === "partners" ? (
           <Partners key={selected} data={data} back={() => setPilot(false)} />
         ) : pilot ? (
           <Pilot key={selected} data={data} />

@@ -1,5 +1,5 @@
 # Private deployment for this clinic. Requires an authenticated Google Cloud CLI.
-param([string]$Gcloud = 'gcloud.cmd')
+param([string]$Gcloud = 'gcloud.cmd', [switch]$StageOnly)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 if ($Gcloud -eq 'gcloud.cmd' -and (Test-Path -LiteralPath '.\.tools\google-cloud-sdk\bin\gcloud.cmd')) {
@@ -19,7 +19,7 @@ $files = & $Gcloud meta list-files-for-upload
 if ($LASTEXITCODE -or !$files) { throw 'Could not check upload manifest.' }
 foreach ($file in $files) {
   $path = $file.Replace('\','/')
-  if ($path -notmatch '^(Dockerfile|\.dockerignore|backend/([a-z_]+/)*[a-z_]+\.py|backend/requirements\.txt|frontend/dist/((app|home|display)\.(js|css)|(home|display)\.html|consultation\.webp|newsreader-(normal|italic)\.woff2|newsreader-license\.txt|dm-sans\.woff2|dm-sans-license\.txt|sw\.js|index\.html|portal\.html|icon\.svg|icon-(192|512)\.png|(portal|manifest)\.webmanifest))$') {
+  if ($path -notmatch '^(Dockerfile|\.dockerignore|backend/([a-z_]+/)*[a-z_]+\.py|backend/requirements\.txt|frontend/dist/((app|home|display)\.(js|css)|registration-tools\.js|(home|display)\.html|consultation\.webp|newsreader-(normal|italic)\.woff2|newsreader-license\.txt|dm-sans\.woff2|dm-sans-license\.txt|sw\.js|index\.html|portal\.html|icon\.svg|icon-(192|512)\.png|(portal|manifest)\.webmanifest))$') {
     throw "Unexpected source file $file"
   }
 }
@@ -28,7 +28,9 @@ if ($env:AI_SERVICE_HOST) {
   if ($env:AI_SERVICE_HOST -cnotmatch '^api[.][a-z][a-z0-9-]{1,50}[.][a-z]{2,12}$') { throw 'Check the AI service hostname.' }
   $runtimeSettings += ",AI_SERVICE_HOST=$env:AI_SERVICE_HOST"
 }
-& $Gcloud run deploy asyncclinic --project=$project --region=$region --source=. --quiet --no-allow-unauthenticated --invoker-iam-check `
+$trafficFlags = @()
+if ($StageOnly) { $trafficFlags += '--no-traffic' }
+& $Gcloud run deploy asyncclinic --project=$project --region=$region --source=. --quiet --no-allow-unauthenticated --invoker-iam-check @trafficFlags `
   --build-service-account="projects/$project/serviceAccounts/$builder" --service-account=$runtime `
   --cpu=1 --memory=512Mi --cpu-throttling --min-instances=0 --max-instances=1 --concurrency=3 --timeout=90s `
   --update-env-vars=$runtimeSettings

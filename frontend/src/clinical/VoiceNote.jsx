@@ -256,7 +256,7 @@ export function NoteReview({
           </small>
         ) : (
           data && (
-            <small className="notice" role="status">
+            <div className="notice" role="status">
               AI suggestions · {data.medicines.length} medicine ·{" "}
               {data.laboratory.length} lab · {data.imaging.length} imaging
               <br />
@@ -265,7 +265,20 @@ export function NoteReview({
                 ? " (" + data.visits + " past visits)"
                 : ""}
               . Check reports, attachments and discharge records separately.
-            </small>
+              {data.sources?.length > 0 && (
+                <details>
+                  <summary>Records included · {data.sources.length}</summary>
+                  <ul>
+                    {data.sources.map((r, i) => (
+                      <li key={i}>
+                        {r.kind} · {r.status} ·{" "}
+                        {r.daysAgo === 0 ? "Today" : r.daysAgo + "d ago"}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
           )
         )}
         <small>

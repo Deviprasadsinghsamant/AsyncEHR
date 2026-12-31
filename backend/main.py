@@ -198,7 +198,7 @@ def display_screen():
 
 @app.get("/api/access")
 def access():
-    return {"staff_mfa": external(), "release": "pilot-phone-1"}
+    return {"staff_mfa": external(), "release": "15.5"}
 
 
 @app.get("/")
