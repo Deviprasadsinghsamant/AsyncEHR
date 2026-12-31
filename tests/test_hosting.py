@@ -98,6 +98,14 @@ class Hosting(unittest.TestCase):
                 if "/static/" not in path:
                     self.assertEqual(rules(path), [])
 
+    def test_built_page_names_are_not_addresses(self):
+        # Opened directly, these files would arrive without the security headers.
+        moved = {r["source"]: r["destination"] for r in CONFIG["redirects"]}
+        self.assertEqual(set(moved), {"/" + f.name for f in SITE.glob("*.html")})
+        for source, page in moved.items():
+            self.assertEqual(served(page), SITE / source.lstrip("/"))
+            self.assertEqual(len(rules(page)), 1)
+
     def test_only_built_files_are_published(self):
         names = {str(f.relative_to(SITE).as_posix()) for f in SITE.rglob("*")}
         pages = {n for n in names if "/" not in n}

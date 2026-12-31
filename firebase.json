@@ -5,6 +5,28 @@
     "ignore": [
       "**/.*"
     ],
+    "redirects": [
+      {
+        "source": "/index.html",
+        "destination": "/",
+        "type": 302
+      },
+      {
+        "source": "/app.html",
+        "destination": "/desk",
+        "type": 302
+      },
+      {
+        "source": "/portal.html",
+        "destination": "/portal",
+        "type": 302
+      },
+      {
+        "source": "/display.html",
+        "destination": "/display",
+        "type": 302
+      }
+    ],
     "headers": [
       {
         "regex": "^/$|^/sw[.]js$|^/static/[^/]+$|^(/c/org-[a-f0-9]{12})?/portal$|^((/c/org-[a-f0-9]{12})?/(desk|desk/settings|registration|nursing|diagnostics|billing|activate|care)|/c/org-[a-f0-9]{12}/)$",
