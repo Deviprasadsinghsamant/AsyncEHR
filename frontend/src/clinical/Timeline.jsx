@@ -3,16 +3,24 @@ import { Button, Check, Field, Form } from "../shared/UI";
 import { portal } from "../shared/api";
 import { Transactions } from "../billing/Billing";
 import { Document } from "./Document";
+import { suppliedNotice } from "./PrescriptionSheet";
 import { RecordHistory } from "./RecordHistory";
 export function Timeline({ p, doctor, read, write, safe, today }) {
   const [doc, show] = useState(),
-    [message, set] = useState("");
+    [message, set] = useState(""),
+    [warning, warn] = useState("");
   async function submit(action, data) {
-    await write(action, { ...data, id: doc.id });
+    const result = await write(action, { ...data, id: doc.id });
     show(null);
+    warn(result?.supplied ? suppliedNotice : "");
   }
   return (
     <div className={doctor ? "columns" : "stack"}>
+      {warning && (
+        <p className="error wholeRow" role="alert">
+          {warning}
+        </p>
+      )}
       <section className="card stack">
         <RecordHistory {...{ p, doctor, read, write }} onOpen={show} />
       </section>

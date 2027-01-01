@@ -16,6 +16,7 @@ export const groups = {
   wardFollow: "Wards",
   wardSetup: "Setup",
   pharmacy: "Pharmacy",
+  counter: "Pharmacy",
   hospital: "Hospital",
   settings: "Setup",
   inbox: "Inbox",

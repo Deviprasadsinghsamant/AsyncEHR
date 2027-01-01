@@ -1,10 +1,17 @@
 """Half-open bed intervals in facility local time. Monetary values are preview paise."""
 
+import re
 from datetime import datetime, timedelta
 
 from backend.clinical.records import check, uid
 
 HOUR = 3600000000
+
+
+def label(name):
+    """Sort key for bed names, so that Bed 2 comes before Bed 10."""
+    parts = re.split(r"(\d+)", name.casefold())
+    return [int(x) if n % 2 else x for n, x in enumerate(parts)]
 
 
 def micros(delta):

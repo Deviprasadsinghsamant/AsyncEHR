@@ -44,6 +44,20 @@ define(
     ("opd.parallel",),
     setup="Configure nursing coverage and service intake",
 )
+define(
+    "pharmacy.counter",
+    "Pharmacy counter and buying",
+    "Care",
+    (
+        "Dentist",
+        "Doctor",
+        "Facility admin",
+        "Finance supervisor",
+        "Pharmacist",
+    ),
+    ("opd.parallel",),
+    setup="Requires a pharmacy licence and an assigned pharmacist",
+)
 define("care.plans", "Treatment and ongoing care plans", "Care", CLINICAL, site=False)
 define(
     "diagnostics.order",
@@ -165,6 +179,7 @@ PACKAGES["legacy@1"] = PACKAGES["hospital@1"] | {
     "care.plans",
     "ai.dictation",
     "pharmacy.dispense",
+    "pharmacy.counter",
     *(
         "hospital." + m
         for m in (

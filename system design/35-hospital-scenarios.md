@@ -127,6 +127,8 @@ The specialty headings, scan safety questions, order warnings, the seven-day rep
 
 ## Not built yet
 
-Larger, later: outpatient pharmacy with purchasing, housekeeping and linen, equipment maintenance, medical records department, staff rosters and payroll.
+The outpatient pharmacy has its own guide: [36 · Pharmacy](36-pharmacy.md).
+
+Larger, later: housekeeping and linen, equipment maintenance, medical records department, staff rosters and payroll.
 
 Needs a partner or an agreement: scan image viewing through PACS, lab machines, insurers, ABDM and online payments.

@@ -302,6 +302,7 @@ dialog {
   overscroll-behavior: contain;
 }
 dialog > header {
+  flex-wrap: nowrap;
   margin-bottom: 20px;
 }
 dialog::backdrop {

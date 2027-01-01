@@ -54,12 +54,14 @@ if DEMO:
     from backend.clinical.dictation import configure_demo
     from backend.demo import seed, seed_directory
     from backend.demo_outpatient import seed_parallel
+    from backend.demo_pharmacy import seed_pharmacy
 
     configure_demo()
 
     seed(store)
     seed_directory(store)
     seed_parallel(store)
+    seed_pharmacy(store)
 
     if not scope(store, OWNERS).run(lambda get, put: get(staff_key("9000000099"))):
         bootstrap(store, "9000000099", "Demo owner", "demo-owner-only")
@@ -226,7 +228,6 @@ if ADMIN:
 
 @app.get("/hospital")
 @app.get("/wards")
-@app.get("/pharmacy")
 def hospital_workspace():
     from backend.wards.rollout import enabled
 
@@ -244,6 +245,7 @@ def hospital_workspace():
 @app.get("/transfers")
 @app.get("/safety")
 @app.get("/library")
+@app.get("/pharmacy")
 @app.get("/billing")
 @app.get("/activate")
 @app.get("/care")

@@ -19,6 +19,9 @@
   flex-wrap: wrap;
   gap: 10px;
 }
+.ops dialog > header {
+  flex-wrap: nowrap;
+}
 .ops .card,
 .orderSpec {
   gap: 14px;

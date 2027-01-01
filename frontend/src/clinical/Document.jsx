@@ -1,6 +1,7 @@
 import { IssuedSheet } from "../operations/IssuedSheet";
 import { Modal, Button } from "../shared/UI";
 import { PrescriptionSheet } from "./PrescriptionSheet";
+import { BillSheet, CreditSheet } from "../pharmacy/Sheets";
 import { diagnosisText } from "./diagnosis";
 import { dateText, clock, money, demographics } from "../shared/api";
 const hidden = [
@@ -131,13 +132,19 @@ const letters = {
 export function Document({ doc, close, children }) {
   const issued = ["Result", "Discharge"].includes(doc.kind) || doc.accountSite;
   const printable = ["Summary", "Prescription"].includes(doc.kind);
+  const pharmacy = {
+    "Pharmacy bill": () => <BillSheet bill={doc.content} />,
+    "Pharmacy credit note": () => <CreditSheet note={doc.content} />,
+  }[doc.kind];
   return (
     <Modal
       title={doc.kind}
-      className={issued || printable ? "rxDialog" : undefined}
+      className={issued || printable || pharmacy ? "rxDialog" : undefined}
       close={close}
     >
-      {issued ? (
+      {pharmacy ? (
+        pharmacy()
+      ) : issued ? (
         <IssuedSheet doc={doc} />
       ) : printable ? (
         <PrescriptionSheet doc={doc} />

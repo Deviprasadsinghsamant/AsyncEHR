@@ -20,7 +20,7 @@ export function OperationsSettings({ facility, revision, refresh }) {
   return (
     <section className="card stack">
       <header>
-        <h2>Diagnostics & billing access</h2>
+        <h2>Diagnostics, billing & pharmacy access</h2>
         <Button onClick={() => toggle(!open)}>
           {open ? "Close" : "Configure"}
         </Button>
@@ -30,12 +30,13 @@ export function OperationsSettings({ facility, revision, refresh }) {
         <>
           <p>
             {data.enabled
-              ? "Active for new visits."
+              ? "Tests and billing are active for new visits."
               : "After assignment a finance supervisor must review tariffs and activate this facility in Billing."}
           </p>
           <small>
-            Invite operators, verifiers and finance staff through the
-            organisation console. A grant covers this facility only.
+            Invite operators, verifiers, finance staff and pharmacists through
+            the organisation console. Access covers this facility only. A
+            pharmacist also needs the pharmacy settings filled in.
           </small>
           <Field
             name="user"

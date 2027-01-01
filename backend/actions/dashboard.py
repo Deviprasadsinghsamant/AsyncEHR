@@ -341,6 +341,56 @@ class Worklist:
                 else:
                     finance(self.actor, k, rows, self.add)
 
+    def pharmacy(self):
+        """Prescriptions to fill today, and orders and tills to approve."""
+        manages = self.actor.get("directoryScope")
+        if (
+            self.source
+            or not self.plan.get("outpatientV2")
+            or not (manages or self.role in ("Pharmacist", "Finance supervisor"))
+        ):
+            return
+        from backend.pharmacy import buying, counter, shop
+
+        for site, name in shop.places(self.tx, self.actor, self.plan, self.now).items():
+            self.site = site
+            self.locations[site] = name
+            if self.role == "Pharmacist":
+                rows = self.tx.get(counter.day_key(site, self.today), {}).values()
+                waiting = [x for x in rows if x["state"] == counter.WAITING]
+                if waiting:
+                    self.add(
+                        "counter",
+                        site,
+                        "Fill prescriptions",
+                        f"{len(waiting)} waiting",
+                        "Pharmacy",
+                    )
+            else:
+                for x in self.tx.get("shop-open-" + site, {}).values():
+                    if x["status"] == buying.WAITING:
+                        self.add(
+                            "counter",
+                            x["id"],
+                            "Approve a purchase order",
+                            x["supplierName"],
+                            "Facility manager or finance",
+                            detail=buying.rupees(x["total"]),
+                        )
+                # Finance supervisors already see every till in their own list.
+                if self.role == "Finance supervisor":
+                    continue
+                for x in counter.differences(self.tx, site):
+                    self.add(
+                        "counter",
+                        site,
+                        "Approve a till difference",
+                        x["till"],
+                        "Facility manager",
+                        detail=buying.rupees(abs(x["variance"])),
+                        suffix=x["id"],
+                    )
+
     def wards(self, book):
         self.site = book["facility"]
         self.locations[self.site] = self.plan["items"][self.site]["name"]
@@ -471,6 +521,7 @@ def mount(router, run, store, demo, ward_gate, service_gate):
             view.clinic()
             view.bookings()
             view.operations()
+            view.pharmacy()
             if (
                 plan.get("outpatientV2")
                 and plan.get("wardPilot")

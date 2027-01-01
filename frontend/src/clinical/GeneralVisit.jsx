@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Visit } from "./Visit";
 import { Document } from "./Document";
+import { suppliedNotice } from "./PrescriptionSheet";
 import { api, uuid } from "../shared/api";
 import { Button, Field, Form } from "../shared/UI";
 import { RecordHistory } from "./RecordHistory";
@@ -197,8 +198,9 @@ export function GeneralVisit({ note, close, cache, dirty }) {
               <Form
                 label="Sign correction"
                 submit={async (d) => {
-                  await write("correct", { id: doc.id, ...d });
+                  const r = await write("correct", { id: doc.id, ...d });
                   show(null);
+                  if (r.supplied) fail(suppliedNotice);
                   amend(false);
                 }}
               >

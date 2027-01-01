@@ -46,6 +46,11 @@
   padding: clamp(12px, 3vw, 30px);
   color: #102d42;
 }
+main .wardPage {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
 .wardPage :is(h1, h2, p) {
   margin: 0;
 }

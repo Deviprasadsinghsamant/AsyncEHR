@@ -44,6 +44,9 @@ def project(tx, book, actor, w, now):
         if state == "Blocked" and actor["role"] != "Reception":
             entry["reason"] = b.get("reason")
         beds.append(entry)
+    # The cloud database does not keep the order of entries within a record. Beds must
+    # not change places on the board between two refreshes.
+    beds.sort(key=lambda b: (occupancy.label(b["name"]), b["id"]))
     queue = []
     for s in w["queue"].values():
         row = dict(s)

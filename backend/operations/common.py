@@ -92,7 +92,7 @@ def setup(tx, plan, facility, actor, now, data=None):
     people = {
         a["id"]: dict(name=a["name"], role=a["role"])
         for a in tx.get("org-staff", {}).values()
-        if a["enabled"] and a["role"] in ROLES
+        if a["enabled"] and a["role"] in (*ROLES, "Pharmacist")
     }
     config = plan.setdefault("operations", {}).setdefault(facility, {"grants": {}})
     if data is None:

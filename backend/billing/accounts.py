@@ -151,13 +151,15 @@ def save_shift(tx, s):
                 "cash",
                 "opening",
                 "variance",
+                "reason",
+                "desk",
             )
         },
     )
     tx.put("shift-" + s["id"], s)
 
 
-def manage_shift(tx, site, actor, action, d, now):
+def manage_shift(tx, site, actor, action, d, now, desk="Billing"):
     day = str(now.date())
     if action == "open":
         check(not report(tx, day).get("close"), "Business day already closed.")
@@ -170,6 +172,7 @@ def manage_shift(tx, site, actor, action, d, now):
             name=actor["name"],
             facility=site,
             till=till,
+            desk=desk,
             lock=key,
             day=day,
             opened=now.isoformat(),
@@ -199,6 +202,10 @@ def manage_shift(tx, site, actor, action, d, now):
             )
             counted = integer(d.get("counted"), 10**12, 0)
             expected = s["opening"] + s["cash"]
+            require(
+                counted == expected or str(d.get("reason") or "").strip(),
+                "The cash does not match the till. Count again, or write the reason.",
+            )
             s.update(
                 counted=counted,
                 expected=expected,

@@ -59,6 +59,7 @@ KEEP = (
     "implant-",
     "package-",
     "transfer-",
+    "shop-",
     "catalogue",
     "audit-",
 )
@@ -111,12 +112,17 @@ MONEY = {
     "depositBalance",
     "discount",
     "due",
+    "gross",
     "invoiced",
+    "mrp",
     "net",
     "price",
+    "refunded",
     "returnedToDeposit",
+    "rounding",
     "tariff",
     "tax",
+    "taxable",
     "total",
     "unbilled",
 }
@@ -130,7 +136,8 @@ README = """AsyncEHR clinic records
 
 Open index.html to find a patient. Each patient page holds the profile and every
 signed document, including report pages. It opens in any browser without internet.
-registers.html holds police cases, incidents, feedback, disease reports, implants,
+pharmacy-bills, pharmacy-stock, pharmacy-purchases and schedule-h1-register list what
+the clinic's own pharmacy sold, holds and bought. registers.html holds police cases, incidents, feedback, disease reports, implants,
 referrals and transfers.
 
 The CSV files open in a spreadsheet. Amounts are in rupees. Times are India time.
@@ -265,6 +272,89 @@ def keys(rows, prefix, pattern=".*"):
         for k in rows
         if k.startswith(prefix) and re.fullmatch(pattern, k[len(prefix) :])
     ]
+
+
+def pharmacy(rows, folder):
+    """The clinic's own pharmacy. Empty files when it has none."""
+
+    def bills():
+        for key in keys(rows, "shop-sale-", "[0-9a-f]{32}"):
+            c = rows[key]
+            for note in (c, *c["credits"]):
+                for x in note["lines"]:
+                    yield (
+                        note["number"],
+                        note["at"],
+                        "Bill" if note is c else "Return",
+                        c["name"],
+                        c["address"],
+                        (c["prescriber"] or {}).get("name", ""),
+                        *(x[k] for k in ("name", "maker", "lot", "expiry", "units")),
+                        x["unit"],
+                        rupees(x["net"]),
+                        rupees(note["amount"]),
+                        note["method"],
+                        note["reference"],
+                        c["patient"],
+                    )
+
+    folder.table(
+        "pharmacy-bills",
+        "Number,Date,Type,Patient,Address,Doctor,Medicine,Maker,Batch,Expiry,Quantity,"
+        "Unit,Amount,Bill total,Method,Reference,Patient ID".split(","),
+        bills(),
+    )
+    folder.table(
+        "pharmacy-stock",
+        "Medicine,Maker,Batch,Expiry,For sale,Set aside,Unit,Cost of stock".split(","),
+        (
+            (
+                *(x[k] for k in ("name", "maker")),
+                *(b[k] for k in ("lot", "expiry", "units", "aside")),
+                x["unit"],
+                rupees(b["value"]),
+            )
+            for key in keys(rows, "shop-shelf-")
+            for x in sorted(rows[key].values(), key=lambda x: x["id"])
+            for b in sorted(x["batches"].values(), key=lambda b: b["expiry"])
+        ),
+    )
+    folder.table(
+        "pharmacy-purchases",
+        "Supplier,Licence,Address,Bill,Date,Medicine,Maker,Batch,Expiry,Packs,"
+        "Free packs,Units in a pack,Cost with GST,Bill total".split(","),
+        (
+            (
+                *(r[k] for k in ("supplierName", "licence", "address", "number")),
+                r["date"],
+                *(x[k] for k in ("name", "maker", "lot", "expiry", "packs", "free")),
+                x["size"],
+                rupees(x["net"] + x["tax"]),
+                rupees(r["total"]),
+            )
+            for key in keys(rows, "shop-receipt-", "[0-9a-f]{32}")
+            for r in [rows[key]]
+            for x in r["lines"]
+        ),
+    )
+    fields = (
+        "at number name address doctor doctorAddress medicine maker lot expiry units "
+        "unit"
+    ).split()
+    sold = [
+        x
+        for key in keys(rows, "shop-h1-", r".*-20\d\d-\d\d-\d+")
+        for x in rows[key].values()
+    ]
+    folder.table(
+        "schedule-h1-register",
+        "Date,Bill,Patient,Address,Doctor,Doctor's address,Medicine,Maker,Batch,Expiry,"
+        "Quantity,Unit".split(","),
+        (
+            [x[k] for k in fields]
+            for x in sorted(sold, key=lambda x: (x["at"], x["medicine"]))
+        ),
+    )
 
 
 def export(rows, folder, clinic, restricted=False):
@@ -430,6 +520,7 @@ def export(rows, folder, clinic, restricted=False):
             for key in orders
         ),
     )
+    pharmacy(rows, folder)
     entries = [rows[k] for k in keys(rows, "safety-", "[0-9a-f]{32}")]
     moves = [rows[k] for k in keys(rows, "transfer-", "[0-9a-f]{32}")]
     carried = [rows[k] for k in keys(rows, "implant-", "[0-9a-f]{32}")]

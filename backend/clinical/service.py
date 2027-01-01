@@ -47,6 +47,7 @@ from backend.clinical.tasks import resolve_task, task
 from backend.documents import reports
 from backend.facilities.directory import DIRECTORY_KEY
 from backend.notifications.reminders import notify
+from backend.pharmacy import counter as pharmacy
 from backend.safety import implants
 from backend.scheduling import calendar, encounters
 from backend.scheduling.availability import availability, publish, reserve
@@ -86,6 +87,8 @@ def visible(item, actor):
             "Referral reply",
             "Imported summary",
             "Prescription",
+            "Pharmacy bill",
+            "Pharmacy credit note",
             "Image",
             "Report",
             "Result",
@@ -582,6 +585,9 @@ def write(tx, actor, cmd, now, demo):
         )
         if opened:
             response["reports"] = opened
+        pharmacy.arrived(
+            tx, p, response["documentId"], encounter and encounter["facility"], now
+        )
         if d.get("recallDue"):
             recall = task(
                 tx,
@@ -629,6 +635,8 @@ def write(tx, actor, cmd, now, demo):
             meta["released"],
         )
         meta["correction"] = correction["id"]
+        if target["kind"] == "Prescription" and pharmacy.withdrawn(tx, target["id"]):
+            response["supplied"] = True
         if meta.get("authorOnly"):
             # The reason can repeat private details, so it follows the same rule.
             correction.update(

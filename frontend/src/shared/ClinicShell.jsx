@@ -261,7 +261,10 @@ export function ClinicShell({
     services.push(secondary("Codes & order sets", "/library", "book"));
   if (finance)
     services.push(secondary("Billing & accounts", "/billing", "wallet"));
-  if (staff.role === "Pharmacist")
+  if (
+    staff.role === "Pharmacist" ||
+    (multi && (staff.role === "Finance supervisor" || staff.directoryScope))
+  )
     services.push(secondary("Pharmacy", "/pharmacy", "book"));
   if (wards && (hasDesk || ["Nurse", "Facility admin"].includes(staff.role)))
     services.push(secondary("Ward census", "/wards", "bed"));

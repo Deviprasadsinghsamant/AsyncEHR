@@ -1,0 +1,193 @@
+.tillBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.medicineFind {
+  position: relative;
+}
+.medicineFind ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  border: 1px solid #cfdcdf;
+  border-radius: 12px;
+  overflow: hidden;
+  background: white;
+}
+.medicineFind li {
+  border-top: 1px solid #e3ebee;
+  padding: 0;
+}
+.medicineFind li:first-child {
+  border-top: 0;
+}
+.medicineFind li:not(:has(button)) {
+  padding: 12px 14px;
+}
+.medicineFind li button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.medicineFind li button:is(:hover, :focus-visible) {
+  background: #eef7f5;
+}
+.pharmacyPage :is(.medicineFind, .cartName, .rxLine, .batch, .plainTable) small,
+.billSheet small,
+.pharmacyPage dialog small {
+  display: block;
+  margin-top: 3px;
+}
+.cartLine {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(90px, 1fr) minmax(0, 2fr) auto;
+  align-items: end;
+  gap: 12px;
+  border-top: 1px solid #e3ebee;
+  padding-top: 14px;
+}
+.cartName {
+  align-self: center;
+}
+.cartNotes {
+  grid-column: 1 / -1;
+}
+.cartNotes p {
+  margin: 4px 0;
+}
+.rxLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid #e3ebee;
+  padding: 12px 0;
+}
+.batch {
+  border-top: 1px solid #e3ebee;
+  padding-top: 12px;
+}
+.batch p {
+  margin: 4px 0 8px;
+}
+.billTotals {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.billTotals div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.billTotals dd {
+  margin: 0;
+}
+.billTotals .due {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+dialog.deliveryDialog {
+  width: min(900px, 96vw);
+}
+.deliveryLine {
+  border: 1px solid #dae6e7;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin: 0;
+  min-width: 0;
+}
+.deliveryLine legend {
+  font-weight: 700;
+  padding: 0 6px;
+  overflow-wrap: anywhere;
+}
+.lineFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr));
+  align-items: end;
+  gap: 12px;
+  margin-top: 8px;
+}
+.lineFields > * {
+  min-width: 0;
+}
+.lineEnd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+.billScroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.billSheet .billTitle {
+  grid-column: 1 / -1;
+  font-weight: 700;
+  text-align: right;
+}
+.billSheet .billTitle + dd {
+  display: none;
+}
+.billSheet header > * {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.billSheet table {
+  font-size: 0.9rem;
+  overflow-wrap: normal;
+}
+.billSheet :is(td, th) {
+  padding: 6px;
+  vertical-align: top;
+}
+.reportTables {
+  display: grid;
+  gap: 16px;
+}
+.plainTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.plainTable caption {
+  text-align: left;
+  font-weight: 700;
+  padding-bottom: 6px;
+}
+.plainTable :is(td, th) {
+  border-top: 1px solid #e3ebee;
+  padding: 8px 10px 8px 0;
+  text-align: left;
+  vertical-align: top;
+}
+@media (max-width: 640px) {
+  .cartLine {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .cartName {
+    grid-column: 1 / -1;
+  }
+  .rxLine {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media print {
+  .billScroll {
+    overflow: visible;
+  }
+}

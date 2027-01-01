@@ -15,6 +15,7 @@ export function goToWork(row) {
     wardFollow: "/wards",
     wardSetup: "/wards",
     pharmacy: "/pharmacy",
+    counter: "/pharmacy",
     hospital: "/hospital",
     intake: "/nursing",
     referral: "/desk",

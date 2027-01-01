@@ -73,6 +73,7 @@ Partner responses and payments are recorded locally. The device and exchange ada
 | --- | --- |
 | **Reception** | Register a walk-in with a name and mobile number, resolve ambiguous chart matches, prioritise the queue and reschedule appointments. |
 | **Dentist** | Open the chart with **Start visit**, review history, mark findings on a 32-tooth chart, adapt a treatment template and sign a printable prescription. |
+| **Pharmacist** | Fill signed prescriptions, sell by batch and expiry, print bills, take returns, order from suppliers and keep the Schedule H1 register. |
 | **Patient** | Book a published slot, follow shared treatment progress, view released records and upload a report against an open request. Private notes stay separate from the clinic chart. |
 | **Organisation owner** | Create clinic workspaces, manage subscription status, invite clinical and operational staff, and revoke access. |
 
@@ -179,7 +180,7 @@ npm.cmd --prefix frontend run build
 | [Nursing intake](http://127.0.0.1:8766/c/org-000000000002/nursing) · [Phase 4 walkthrough](ORGANISATION.md#phase-4--specialty-encounters-and-nursing-intake) | `9000000077` | `demo-visit-only` |
 | [Diagnostics](http://127.0.0.1:8766/c/org-000000000002/diagnostics) · Lab, imaging, verification | `9000000061`, `9000000062`, `9000000063` | `demo-visit-only` |
 | [Billing](http://127.0.0.1:8766/c/org-000000000002/billing) · Cashier, supervisor · [Phase 5 walkthrough](ORGANISATION.md#phase-5--diagnostics-and-billing) | `9000000064`, `9000000065` | `demo-visit-only` |
-| [Pharmacy](http://127.0.0.1:8766/c/org-000000000002/pharmacy) · Pharmacist · [Inpatient walkthrough](ORGANISATION.md#phase-7--inpatient-continuity) | `9000000066` | `demo-visit-only` |
+| [Pharmacy](http://127.0.0.1:8766/c/org-000000000002/pharmacy) · Pharmacist · [Pharmacy guide](system%20design/36-pharmacy.md) · [Inpatient walkthrough](ORGANISATION.md#phase-7--inpatient-continuity) | `9000000066` | `demo-visit-only` |
 | [Hospital services](http://127.0.0.1:8766/c/org-000000000002/hospital) · Doctor, nurse, manager · [Phase 8 simulation](system%20design/19-partner-modules.md) | `9000000088`, `9000000077`, `9000000000` | `demo-visit-only` |
 | [Ward census](http://127.0.0.1:8766/c/org-000000000002/wards) · Doctor, two nurses · [Phase 6 simulation](ORGANISATION.md#phase-6--inpatient-foundation) | `9000000088`, `9000000077`, `9000000078` | `demo-visit-only` |
 | [Two-room patient booking](http://127.0.0.1:8766/c/org-000000000002/portal) | `demo-patient` | `demo-visit-only` |
@@ -219,6 +220,8 @@ The [API suites](tests) cover conflicting bookings, duplicate requests, clinic b
 
 For the [Firestore emulator suites](tests/emulator_tests.py), install Java and the Firebase Firestore emulator JAR, then run `.\.venv\Scripts\python.exe -m tests.emulator_tests`. Add `--phases` for the focused suites or `--load` for the two-room traffic exercise. The [release review](system%20design/20-production-review.md) includes the measured read counts and lower-read queue settings. Repeat under real site conditions before increasing capacity.
 
+Firestore does not keep the order of entries within a record, and the local database does. Run `.\.venv\Scripts\python.exe -m tests.shuffled 1` to repeat the API tests with the order mixed up. A different number mixes it differently.
+
 ## Project guide
 
 | Area | Start here |
@@ -228,7 +231,7 @@ For the [Firestore emulator suites](tests/emulator_tests.py), install Java and t
 | Product direction | [90-day pilot and one-year roadmap](system%20design/21-product-roadmap.md) |
 | Multispecialty pilot | [Multispecialty and hospital review](system%20design/13-hospital-review.md) · [Implementation roadmap](system%20design/18-implementation-plan.md) |
 | Care workflows | [Scheduling](backend/scheduling) · [Diagnostics](backend/operations) · [Billing](backend/billing) · [Inpatient care](backend/wards) · [Partner services](backend/expansion) |
-| Staff interfaces | [Waiting-room display](frontend/src/display) · [Diagnostics and finance](frontend/src/operations) · [Wards and pharmacy](frontend/src/wards) · [Hospital services](frontend/src/expansion) |
+| Staff interfaces | [Waiting-room display](frontend/src/display) · [Diagnostics and finance](frontend/src/operations) · [Wards](frontend/src/wards) · [Pharmacy](frontend/src/pharmacy) · [Hospital services](frontend/src/expansion) |
 | Web application | [React entry](frontend/src/main.jsx) · [Desk](frontend/src/desk) · [Clinical workspace](frontend/src/clinical) · [Patient portal](frontend/src/portal) · [Shared components](frontend/src/shared) |
 | Backend | [FastAPI routes](backend/api) · [Authentication](backend/auth) · [Storage](backend/infrastructure/storage.py) · [Report requests](backend/documents) · [Reminders](backend/notifications) |
 | Deployment | [Cloud Run](DEPLOYMENT.md) · [Phone access](PHONE-ACCESS.md) · [Recovery](OPERATIONS.md) · [Release scripts](deploy) |

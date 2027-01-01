@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from backend.clinical.records import as_date, check, integer, ref, require, string
-from backend.wards import directory
+from backend.wards import directory, occupancy
 from backend.wards.medicines import point
 
 NIL = "Nil by mouth"
@@ -118,7 +118,7 @@ def sheet(tx, book, actor, d, now):
                     **{k: v for k, v in done.get(x["id"], {}).items() if k != "actor"},
                 )
             )
-        rows.sort(key=lambda x: x["bed"])
+        rows.sort(key=lambda x: occupancy.label(x["bed"]))
         result.append(dict(ward=wid, name=w["name"], rows=rows))
     return dict(day=day, meal=meal, wards=result)
 

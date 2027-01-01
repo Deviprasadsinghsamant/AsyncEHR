@@ -1,5 +1,4 @@
-import { takeTarget } from "../actions/target";
-import { StaffShell, SidebarItems } from "../shared/ClinicShell";
+import { SidebarItems } from "../shared/ClinicShell";
 import { useState, useEffect } from "react";
 import { Form, Field, Button } from "../shared/UI";
 import { money } from "../shared/api";
@@ -114,8 +113,8 @@ function Order({ m, data, save }) {
     </section>
   );
 }
-export default function Pharmacy() {
-  const [target] = useState(takeTarget);
+/** Medicines for admitted patients. Opened from the pharmacy page. */
+export default function WardOrders({ target }) {
   const [data, set] = useState(),
     [error, fail] = useState(""),
     [tab, change] = useState("Orders"),
@@ -141,162 +140,151 @@ export default function Pharmacy() {
     else await refresh();
   }
   return (
-    <StaffShell workspace="Pharmacy" data={data}>
-      <main className="nursePage wardPage stack">
-        <div className="wardLine">
-          <div>
-            <h1>Pharmacy</h1>
-          </div>
-          <Button disabled={busy} onClick={() => refresh()}>
-            Refresh
-          </Button>
-        </div>
-        <SidebarItems
-          title="Inventory"
-          items={["Orders", "Batches", "Receive", "History"]
-            .filter(
-              (x) =>
-                x !== "Receive" ||
-                data?.capabilities?.["pharmacy.dispense"] !== false,
-            )
-            .map((x, i) => [
-              x,
-              ["inbox", "book", "plus", "history"][i],
-              () => change(x),
-              x === tab,
-              busy,
-            ])}
-        />
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
-        {data?.capabilities?.["pharmacy.dispense"] === false && (
-          <small>
-            Complete outstanding orders and reconcile stock. New receipts are
-            paused.
-          </small>
-        )}
-        {tab === "Receive" &&
-          data &&
-          data.capabilities?.["pharmacy.dispense"] !== false && (
-            <Form
-              className="wardBox stack"
-              label="Receive stock"
-              submit={(d) =>
-                save("receive-stock", {
-                  ...d,
-                  packs: Number(d.packs),
-                  size: Number(d.size),
-                  price: rupees(d.price),
-                })
-              }
-            >
+    <div className="wardPage stack">
+      <div className="wardLine">
+        <h2>Ward orders</h2>
+        <Button disabled={busy} onClick={() => refresh()}>
+          Refresh
+        </Button>
+      </div>
+      <SidebarItems
+        title="Inventory"
+        items={["Orders", "Batches", "Receive", "History"]
+          .filter(
+            (x) =>
+              x !== "Receive" ||
+              data?.capabilities?.["pharmacy.dispense"] !== false,
+          )
+          .map((x, i) => [
+            x,
+            ["inbox", "book", "plus", "history"][i],
+            () => change(x),
+            x === tab,
+            busy,
+          ])}
+      />
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {data?.capabilities?.["pharmacy.dispense"] === false && (
+        <small>
+          Complete outstanding orders and reconcile stock. New receipts are
+          paused.
+        </small>
+      )}
+      {tab === "Receive" &&
+        data &&
+        data.capabilities?.["pharmacy.dispense"] !== false && (
+          <Form
+            className="wardBox stack"
+            label="Receive stock"
+            submit={(d) =>
+              save("receive-stock", {
+                ...d,
+                packs: Number(d.packs),
+                size: Number(d.size),
+                price: rupees(d.price),
+              })
+            }
+          >
+            <Field
+              name="medicine"
+              label="Medicine · include strength and form"
+            />
+            <div className="grid">
+              <Field name="lot" label="Batch / lot" />
+              <Field name="expiry" type="date" label="Expiry" />
+              <Field name="packs" label="Packs" type="number" min={1} />
+              <Field name="size" label="Units per pack" type="number" min={1} />
+              <Field name="unit" label="Base unit" placeholder="tablet" />
               <Field
-                name="medicine"
-                label="Medicine · include strength and form"
+                name="price"
+                label="Price per unit (₹)"
+                inputMode="decimal"
               />
-              <div className="grid">
-                <Field name="lot" label="Batch / lot" />
-                <Field name="expiry" type="date" label="Expiry" />
-                <Field name="packs" label="Packs" type="number" min={1} />
-                <Field
-                  name="size"
-                  label="Units per pack"
-                  type="number"
-                  min={1}
-                />
-                <Field name="unit" label="Base unit" placeholder="tablet" />
-                <Field
-                  name="price"
-                  label="Price per unit (₹)"
-                  inputMode="decimal"
-                />
-              </div>
-            </Form>
+            </div>
+          </Form>
+        )}
+      {tab === "Orders" && data && (
+        <div className="careGrid">
+          {Object.values(data.queue)
+            .sort(
+              (a, b) => Number(b.rx === target.id) - Number(a.rx === target.id),
+            )
+            .map((m) => (
+              <Order key={m.rx + m.version} m={m} data={data} save={save} />
+            ))}
+          {!Object.keys(data.queue).length && (
+            <p>No outstanding medication orders.</p>
           )}
-        {tab === "Orders" && data && (
-          <div className="careGrid">
-            {Object.values(data.queue)
-              .sort(
-                (a, b) =>
-                  Number(b.rx === target.id) - Number(a.rx === target.id),
-              )
-              .map((m) => (
-                <Order key={m.rx + m.version} m={m} data={data} save={save} />
-              ))}
-            {!Object.keys(data.queue).length && (
-              <p>No outstanding medication orders.</p>
-            )}
-          </div>
-        )}
-        {tab === "Batches" && data && (
-          <div className="careGrid">
-            {!Object.keys(data.batches).length && (
-              <p>Use Receive to add a medicine batch.</p>
-            )}
-            {Object.values(data.batches).map((b) => (
-              <section className="wardBox stack" key={b.id + b.version}>
-                <h2>{b.medicine}</h2>
-                <strong>
-                  {b.lot} · Expires {b.expiry}
-                </strong>
-                <p>
-                  {b.onHand - b.reserved} available · {b.reserved} reserved ·{" "}
-                  {b.onHand} on hand
-                </p>
-                <small>
-                  {b.size} per pack · {money(b.price)} per {b.unit}
-                </small>
-                <details>
-                  <summary>Record wastage</summary>
-                  <Form
-                    label="Confirm wastage"
-                    submit={(d) =>
-                      save("waste-stock", {
-                        ...d,
-                        units: Number(d.units),
-                        batch: b.id,
-                        batchVersion: b.version,
-                      })
-                    }
-                  >
-                    <Field
-                      name="units"
-                      label="Base units"
-                      type="number"
-                      min={1}
-                      max={b.onHand - b.reserved}
-                    />
-                    <Field name="reason" label="Reason" />
-                  </Form>
-                </details>
-              </section>
-            ))}
-          </div>
-        )}
-        {tab === "History" && history && (
-          <>
-            <Pages {...history} load={refresh} />
-            {history.items.map((x) => (
-              <section key={x.id} className="wardBox">
-                <b>
-                  {x.medicine} · {x.lot} · {x.action}
-                </b>
-                <p>
-                  {x.units} {x.unit} · {x.balance} on hand · {x.reserved}{" "}
-                  reserved
-                </p>
-                <small>
-                  {x.by} · {stamp(x.at)} · {x.reason}{" "}
-                  {x.credit > 0 && money(x.credit) + " returned"}
-                </small>
-              </section>
-            ))}
-          </>
-        )}
-      </main>
-    </StaffShell>
+        </div>
+      )}
+      {tab === "Batches" && data && (
+        <div className="careGrid">
+          {!Object.keys(data.batches).length && (
+            <p>Use Receive to add a medicine batch.</p>
+          )}
+          {Object.values(data.batches).map((b) => (
+            <section className="wardBox stack" key={b.id + b.version}>
+              <h2>{b.medicine}</h2>
+              <strong>
+                {b.lot} · Expires {b.expiry}
+              </strong>
+              <p>
+                {b.onHand - b.reserved} available · {b.reserved} reserved ·{" "}
+                {b.onHand} on hand
+              </p>
+              <small>
+                {b.size} per pack · {money(b.price)} per {b.unit}
+              </small>
+              <details>
+                <summary>Record wastage</summary>
+                <Form
+                  label="Confirm wastage"
+                  submit={(d) =>
+                    save("waste-stock", {
+                      ...d,
+                      units: Number(d.units),
+                      batch: b.id,
+                      batchVersion: b.version,
+                    })
+                  }
+                >
+                  <Field
+                    name="units"
+                    label="Base units"
+                    type="number"
+                    min={1}
+                    max={b.onHand - b.reserved}
+                  />
+                  <Field name="reason" label="Reason" />
+                </Form>
+              </details>
+            </section>
+          ))}
+        </div>
+      )}
+      {tab === "History" && history && (
+        <>
+          <Pages {...history} load={refresh} />
+          {history.items.map((x) => (
+            <section key={x.id} className="wardBox">
+              <b>
+                {x.medicine} · {x.lot} · {x.action}
+              </b>
+              <p>
+                {x.units} {x.unit} · {x.balance} on hand · {x.reserved} reserved
+              </p>
+              <small>
+                {x.by} · {stamp(x.at)} · {x.reason}{" "}
+                {x.credit > 0 && money(x.credit) + " returned"}
+              </small>
+            </section>
+          ))}
+        </>
+      )}
+    </div>
   );
 }

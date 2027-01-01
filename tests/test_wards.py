@@ -118,6 +118,22 @@ class Wards(unittest.TestCase):
         )
         return next((x.json() for x in replies if x.status_code == 200), None)
 
+    def test_beds_keep_their_places(self):
+        # The cloud database may return the entries of a record in any order.
+        names = ["Bed 1", "Bed 2", "Bed 10", "Window 1"]
+
+        def mix(get, put):
+            w = get("ward-" + self.east)
+            beds = [
+                dict(next(iter(w["beds"].values())), id=uuid4().hex, name=x)
+                for x in names
+            ]
+            w["beds"] = {b["id"]: b for b in (beds[n] for n in (2, 0, 3, 1))}
+            put("ward-" + self.east, w)
+
+        self.store.run(mix)
+        self.assertEqual([b["name"] for b in self.beds()], names)
+
     def test_claims_expiry_and_access(self):
         w = self.east
         r, s = [self.send(self.b, "accept", self.request(i)) for i in (1, 2)]

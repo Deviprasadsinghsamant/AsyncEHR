@@ -1,0 +1,37 @@
+{
+  "about": "Worked examples for pharmacy bills. Amounts are in paise. Both backend/pharmacy/counter.py and frontend/src/pharmacy/bill.js must match them.",
+  "lines": [
+    {
+      "mrp": 10000, "size": 10, "units": 10, "percent": 0, "rate": 5, "registered": true,
+      "gross": 10000, "discount": 0, "net": 10000, "taxable": 9524, "tax": 476
+    },
+    {
+      "mrp": 10000, "size": 15, "units": 4, "percent": 10, "rate": 12, "registered": true,
+      "gross": 2666, "discount": 266, "net": 2400, "taxable": 2143, "tax": 257
+    },
+    {
+      "mrp": 4550, "size": 1, "units": 3, "percent": 5, "rate": 5, "registered": false,
+      "gross": 13650, "discount": 682, "net": 12968, "taxable": 12968, "tax": 0
+    },
+    {
+      "mrp": 11800, "size": 1, "units": 1, "percent": 0, "rate": 18, "registered": true,
+      "gross": 11800, "discount": 0, "net": 11800, "taxable": 10000, "tax": 1800
+    },
+    {
+      "mrp": 8999, "size": 7, "units": 7, "percent": 0, "rate": 0, "registered": true,
+      "gross": 8999, "discount": 0, "net": 8999, "taxable": 8999, "tax": 0
+    },
+    {
+      "mrp": 5000, "size": 10, "units": 10, "percent": 100, "rate": 5, "registered": true,
+      "gross": 5000, "discount": 5000, "net": 0, "taxable": 0, "tax": 0
+    }
+  ],
+  "totals": [
+    { "total": 12400, "amount": 12400 },
+    { "total": 12968, "amount": 12900 },
+    { "total": 99, "amount": 99 },
+    { "total": 100, "amount": 100 },
+    { "total": 199, "amount": 100 },
+    { "total": 0, "amount": 0 }
+  ]
+}

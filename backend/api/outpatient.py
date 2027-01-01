@@ -400,5 +400,8 @@ def outpatient(store, cookie, demo, clock):
     from backend.api.library import mount as library
 
     library(router, run, Mutation)
+    from backend.api.pharmacy import mount as pharmacy
+
+    pharmacy(router, run, Mutation)
     mount(router, run, Mutation)
     return router

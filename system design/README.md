@@ -2,7 +2,7 @@
 
 ## Current expansion plan
 
-[Hospital scenarios](35-hospital-scenarios.md) covers scan appointments, transfers between hospitals, diagnoses, order sets, health packages, disease reports, implants, ward infections, meals, police cases, incidents, feedback and private notes, and lists what is not built yet.
+[Hospital scenarios](35-hospital-scenarios.md) covers scan appointments, transfers between hospitals, diagnoses, order sets, health packages, disease reports, implants, ward infections, meals, police cases, incidents, feedback and private notes, and lists what is not built yet. [Outpatient pharmacy](36-pharmacy.md) covers counter sales, stock, purchasing, returns and registers.
 
 [Support, invoices and leaving clinics](34-commercial.md) covers help requests, trial notices, printable invoices and the readable export for a clinic that leaves.
 

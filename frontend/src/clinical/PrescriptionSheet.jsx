@@ -11,6 +11,10 @@ function Block({ label, children }) {
   ) : null;
 }
 
+/** Shown after a doctor cancels a prescription the pharmacy has already filled. */
+export const suppliedNotice =
+  "Prescription cancelled. The pharmacy has already given some of these medicines, so call the patient now.";
+
 export function PrescriptionSheet({ doc }) {
   const c = doc.content,
     rx = c.rx || [],

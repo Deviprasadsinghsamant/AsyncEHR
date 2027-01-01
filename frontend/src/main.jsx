@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-const Pharmacy = lazy(() => import("./wards/Pharmacy"));
+const Pharmacy = lazy(() => import("./pharmacy/Pharmacy"));
 const Hospital = lazy(() => import("./expansion/Hospital"));
 const Bookings = lazy(() => import("./operations/Bookings"));
 const Transfers = lazy(() => import("./transfers/Transfers"));

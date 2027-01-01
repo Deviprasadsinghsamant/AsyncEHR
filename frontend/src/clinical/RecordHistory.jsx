@@ -34,6 +34,8 @@ const groups = {
     "Quote",
     "Credit",
     "Acceptance",
+    "Pharmacy bill",
+    "Pharmacy credit note",
   ],
 };
 const glyph = {

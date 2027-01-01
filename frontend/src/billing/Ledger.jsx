@@ -187,6 +187,14 @@ export function Ledger({
               ["Net cash", r.cash],
             ]}
           />
+          {r.pharmacy && (
+            <small>
+              Includes pharmacy sales of {money(r.pharmacy.sales)}
+              {r.pharmacy.refunds > 0 &&
+                ` and refunds of ${money(r.pharmacy.refunds)}`}
+              .
+            </small>
+          )}
         </section>
         {closed ? (
           <section className="card stack">
