@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../shared/Icon";
+import { teams } from "./features";
 import { stages, TourDialog, Wave } from "./Tour";
 
 const links = [
-  ["Platform", "platform"],
+  ["Features", "platform"],
   ["Solutions", "solutions"],
   ["Voice & AI", "voice"],
   ["FAQ", "faq"],
@@ -120,8 +121,8 @@ function Hero({ tour }) {
           <em>connected.</em>
         </h1>
         <p>
-          Connect reception, nursing, doctors and billing in one hospital
-          workspace. Follow each patient from check-in to their next visit.
+          One workspace for reception, doctors, nurses, labs, pharmacy and
+          billing. Follow each patient from check-in to their next visit.
         </p>
         <div className="heroActions">
           <button className="pill solid" onClick={() => tour(0)}>
@@ -170,6 +171,85 @@ function Hero({ tour }) {
             <Wave />
           </div>
         </a>
+      </div>
+    </section>
+  );
+}
+
+const step = (title) => stages.findIndex((x) => x.title === title);
+
+function Features({ tour }) {
+  const [shown, show] = useState([]);
+  return (
+    <section className="bound section platform" id="platform">
+      <div className="overline">Features</div>
+      <h2>
+        What each team <em>can do.</em>
+      </h2>
+      <p className="lead">
+        Choose a team, or read through them all. Your clinic starts with the
+        features it needs.
+      </p>
+      <nav className="teamLinks" aria-label="Features by team">
+        {teams.map(({ id, name, icon }) => (
+          <a key={id} href={"#" + id}>
+            <Icon name={icon} />
+            {name}
+          </a>
+        ))}
+      </nav>
+      <div className="teams">
+        {teams.map(
+          ({ id, name, icon, summary, note, pilot, items, ...team }) => {
+            const open = shown.includes(id);
+            return (
+              <article key={id} id={id}>
+                <div className="teamIntro">
+                  <Icon name={icon} />
+                  <h3>
+                    {name} {pilot && <b className="pilotTag">Pilot</b>}
+                  </h3>
+                  <p>{summary}</p>
+                  {note && <p className="teamNote">{note}</p>}
+                  <div className="teamActions">
+                    {team.tour && (
+                      <button
+                        className="textLink"
+                        aria-label={"See an example for " + name}
+                        onClick={() => tour(step(team.tour))}
+                      >
+                        See an example <Icon name="arrow" />
+                      </button>
+                    )}
+                    <button
+                      className="textLink explain"
+                      aria-label={
+                        (open ? "Hide" : "Show") + " details for " + name
+                      }
+                      aria-expanded={open}
+                      aria-controls={id + "-list"}
+                      onClick={() =>
+                        show(
+                          open ? shown.filter((x) => x !== id) : [...shown, id],
+                        )
+                      }
+                    >
+                      {open ? "Hide details" : "Show details"}
+                    </button>
+                  </div>
+                </div>
+                <ul id={id + "-list"} className={open ? "open" : ""}>
+                  {items.map(([title, detail]) => (
+                    <li key={title}>
+                      <strong>{title}</strong>
+                      <p>{detail}</p>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            );
+          },
+        )}
       </div>
     </section>
   );
@@ -264,7 +344,11 @@ const answers = [
   ],
   [
     "Which healthcare settings does AsyncEHR support?",
-    "Clinics can schedule several doctors and specialties, collect vitals, manage orders, and reconcile patient accounts. Ward admissions, bedside care, pharmacy, theatre and discharge workflows are available to approved hospital pilots. Availability depends on your facility’s configuration.",
+    "Clinics can schedule several doctors and specialties, collect vitals, manage orders, and reconcile patient accounts. Ward admissions, bedside care, ward medicines, theatre and discharge are available to approved hospital pilots. What you can use depends on how your clinic is set up.",
+  ],
+  [
+    "What is not included yet?",
+    "Viewing scan images, direct links to lab machines, insurance claims, ABDM and online payments each need an outside partner, so they are not available yet. Medicine interaction checks, GST filing and payroll are not included either.",
   ],
   [
     "How do patients access their records?",
@@ -285,7 +369,7 @@ export function Site() {
   return (
     <div id="top">
       <a href="#platform" className="skip">
-        Skip to the platform
+        Skip to features
       </a>
       <Header />
       <main>
@@ -302,33 +386,7 @@ export function Site() {
             </button>
           ))}
         </div>
-        <section className="bound section platform" id="platform">
-          <div className="overline">The platform</div>
-          <h2>
-            From check-in to <em>follow-up.</em>
-          </h2>
-          <div className="featureList">
-            {stages.map(({ title, heading, detail, icon }, i) => (
-              <article key={title}>
-                <div className="featureName">
-                  <Icon name={icon} />
-                  {title}
-                </div>
-                <div>
-                  <h3>{heading}</h3>
-                  <p>{detail}</p>
-                </div>
-                <button
-                  className="round"
-                  aria-label={"Preview " + title}
-                  onClick={() => start(i)}
-                >
-                  <Icon name="arrow" />
-                </button>
-              </article>
-            ))}
-          </div>
-        </section>
+        <Features tour={start} />
         <Voice />
         <section className="section bound" id="solutions">
           <div className="overline">Solutions</div>
@@ -343,7 +401,15 @@ export function Site() {
                 <p>{desc}</p>
                 <button
                   className="textLink"
-                  onClick={() => start([0, 2, 5][i])}
+                  onClick={() =>
+                    start(
+                      step(
+                        ["Appointments", "Clinical records", "Pending actions"][
+                          i
+                        ],
+                      ),
+                    )
+                  }
                 >
                   {
                     [

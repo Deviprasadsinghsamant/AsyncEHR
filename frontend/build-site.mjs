@@ -52,7 +52,7 @@ export async function buildSite() {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AsyncEHR · Healthcare software for clinics and hospitals</title>
-<meta name="description" content="Explore AsyncEHR, a healthcare platform for clinics and hospital outpatient teams. Manage appointments, clinical notes, prescriptions, billing and patient records.">
+<meta name="description" content="AsyncEHR is software for clinics and hospital outpatient teams. Manage appointments, queues, clinical notes, prescriptions, tests, pharmacy, billing and a patient portal.">
 <meta name="theme-color" content="#fcfbf7">
 <meta property="og:title" content="AsyncEHR · Healthcare, connected.">
 <meta property="og:description" content="Take an interactive tour from check-in to follow-up.">

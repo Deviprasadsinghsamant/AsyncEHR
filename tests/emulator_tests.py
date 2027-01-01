@@ -43,6 +43,7 @@ PHASES = [
     "implants",
     "packages",
     "pharmacy",
+    "housekeeping",
     "wards",
     "ward_care",
     "inpatient_continuity",
@@ -102,7 +103,7 @@ def check_emulator():
                     time.sleep(0.2)
             else:
                 raise SystemExit("Local Firestore emulator timed out.")
-            from backend import demo_outpatient, demo_pharmacy
+            from backend import demo_housekeeping, demo_outpatient, demo_pharmacy
             from backend.wards import rollout
             from tests import (
                 test_clinic,
@@ -121,6 +122,7 @@ def check_emulator():
                 patch.object(test_outpatient, "LocalStore", store),
                 patch.object(demo_outpatient, "LocalStore", store),
                 patch.object(demo_pharmacy, "LocalStore", store),
+                patch.object(demo_housekeeping, "LocalStore", store),
                 patch.object(rollout, "LocalStore", store),
             ):
                 if "--load" in sys.argv:
@@ -133,6 +135,8 @@ def check_emulator():
                         for name in (
                             ["pharmacy"]
                             if "--pharmacy" in sys.argv
+                            else ["housekeeping"]
+                            if "--housekeeping" in sys.argv
                             else ["clinical_quality"]
                             if "--quality" in sys.argv
                             else ["interoperability"]

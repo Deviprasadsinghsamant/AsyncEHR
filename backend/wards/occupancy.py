@@ -66,7 +66,7 @@ def change(tx, w, b, now, actor, to, reason="", **extra):
             expires=b.get("expires"),
         ),
     )
-    for key in ("admission", "expires", "owner", "reason"):
+    for key in ("admission", "expires", "owner", "reason", "cleaned", "again"):
         b.pop(key, None)
     b.update(
         occupied=occupied,

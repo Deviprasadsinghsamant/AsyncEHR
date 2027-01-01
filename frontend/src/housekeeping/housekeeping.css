@@ -1,0 +1,203 @@
+.housePage > .tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.housePage > .tabs button {
+  flex: none;
+}
+.dayBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dayBar label {
+  flex: 0 1 200px;
+}
+.roundList > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid #e3ebee;
+  padding: 8px 0;
+}
+.roundList > div:first-child {
+  border-top: 0;
+}
+.roundList .check {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+}
+.roundList .check span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.housePage :is(.roundList, .roundRow, dialog, .totals) small {
+  display: block;
+  margin-top: 2px;
+}
+.roundRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 10px 16px;
+  border-top: 1px solid #e3ebee;
+  padding: 12px 0;
+}
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.slot {
+  min-width: 92px;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 1px solid #cfdcdf;
+  border-left-width: 5px;
+  border-radius: 10px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.slot {
+  display: block;
+  cursor: pointer;
+}
+.slot b,
+.slot small {
+  display: block;
+}
+.slot[data-state="Done"] {
+  border-left-color: #007968;
+  background: #eef7f5;
+}
+.slot[data-state="Done late"],
+.slot[data-state="Due"] {
+  border-left-color: #a96800;
+  background: #fff9ec;
+}
+.slot:is(
+  [data-state="Overdue"],
+  [data-state="Missed"],
+  [data-state="Sent back"]
+) {
+  border-left-color: #c35934;
+  background: #fff7f2;
+}
+.housePage .task > .chips {
+  justify-content: flex-end;
+}
+.urgentJob {
+  border-left: 4px solid #c35934;
+  padding-left: 12px !important;
+}
+.tableScroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.houseTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+}
+.houseTable caption {
+  text-align: left;
+  font-weight: 700;
+  padding-bottom: 6px;
+}
+.houseTable :is(td, th) {
+  border-top: 1px solid #e3ebee;
+  padding: 9px 12px 9px 0;
+  text-align: left;
+  vertical-align: top;
+}
+.houseTable thead th {
+  font-size: 0.85rem;
+}
+.pieceGrid,
+.timeList {
+  border: 1px solid #dae6e7;
+  border-radius: 14px;
+  padding: 10px 14px 14px;
+  margin: 0;
+  min-width: 0;
+}
+.pieceGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(112px, 100%), 1fr));
+  align-items: end;
+  gap: 10px 14px;
+}
+.pieceGrid > label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:is(.pieceGrid, .timeList) legend {
+  font-weight: 700;
+  padding: 0 6px;
+}
+.timeList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.timeList span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.timeList input {
+  width: auto;
+  min-width: 118px;
+}
+dialog.wideDialog {
+  width: min(760px, 96vw);
+}
+.wasteColour {
+  display: inline-block;
+  border: 1px solid #17332f55;
+  border-radius: 7px;
+  padding: 1px 9px;
+  color: #17332f;
+  background: white;
+  font-weight: 650;
+}
+.wasteColour[data-colour="Yellow"] {
+  background: #ffe066;
+}
+.wasteColour[data-colour="Red"] {
+  background: #b3261e;
+  color: white;
+}
+.wasteColour[data-colour="Blue"] {
+  background: #1d5fa8;
+  color: white;
+}
+.wasteColour[data-colour="General"] {
+  background: #e4e9ea;
+}
+.invoiceSheet.houseSheet :is(td, th) {
+  text-align: left;
+}
+.planSign {
+  width: 20%;
+}
+.struck > :is(b, small:first-of-type) {
+  text-decoration: line-through;
+}
+@media (max-width: 640px) {
+  .roundRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .housePage .task:has(> .chips) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

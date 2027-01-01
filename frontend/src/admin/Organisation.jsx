@@ -6,6 +6,7 @@ const operationalRoles = [
   "Cashier",
   "Finance supervisor",
   "Pharmacist",
+  "Housekeeping",
 ];
 import { useEffect, useState } from "react";
 import { api, dateText } from "../shared/api";
@@ -464,17 +465,19 @@ function Administration({ data, refresh, leave, changed }) {
                       onChange={(e) => setRole(e.target.value)}
                     />
                     <small>
-                      {operationalRoles.includes(role)
-                        ? "Assign a facility and coverage end date in Team & services after activation."
-                        : role === "Nurse"
-                          ? "Assigned intake and observations only. Set duty coverage in Team & services."
-                          : role === "Doctor"
-                            ? "Assigned outpatient care. Medical registration is required for general medicine signing."
-                            : role === "Facility admin"
-                              ? "Manages setup only, without patient chart access."
-                              : role === "Dentist"
-                                ? "Existing dental workspace with clinical access."
-                                : "Existing reception desk access."}
+                      {role === "Housekeeping"
+                        ? "Cleaning, linen and waste only, without patient records. Give access in Housekeeping settings after activation."
+                        : operationalRoles.includes(role)
+                          ? "Assign a facility and coverage end date in Team & services after activation."
+                          : role === "Nurse"
+                            ? "Assigned intake and observations only. Set duty coverage in Team & services."
+                            : role === "Doctor"
+                              ? "Assigned outpatient care. Medical registration is required for general medicine signing."
+                              : role === "Facility admin"
+                                ? "Manages setup only, without patient chart access."
+                                : role === "Dentist"
+                                  ? "Existing dental workspace with clinical access."
+                                  : "Existing reception desk access."}
                     </small>
                   </>
                 )}

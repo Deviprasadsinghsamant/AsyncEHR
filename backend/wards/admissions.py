@@ -20,7 +20,7 @@ from backend.wards import infection, kitchen, medicines, occupancy
 
 FINAL = ("Declined", "Withdrawn", "Ended", "Departed")
 SETUP = ("create", "pause", "grant", "rate", "add-bed")
-BED_ACTIONS = ("block", "unblock", "clean")
+BED_ACTIONS = ("block", "unblock", "clean", "reclean")
 NOTES = ("orders", "carePlan", "observations", "medications", "alerts")
 
 
@@ -223,6 +223,16 @@ def drop_hold(tx, w, r, actor, now, why):
 def handle_bed(tx, w, actor, action, d, now):
     allowed(actor["role"] in (*CLINICIANS, "Nurse"))
     b = bed(w, d.get("bed"), d.get("bedVersion"))
+    if action == "reclean":
+        # Housekeeping said it was clean, and the nurse found that it is not.
+        check(
+            b["state"] == "Cleaning" and b.get("cleaned"),
+            "Check bed status before continuing.",
+        )
+        b.pop("cleaned")
+        b["again"] = reason(d)
+        directory.save(tx, w, now)
+        return {"id": b["id"], "version": b["version"]}
     old, new = {
         "block": ("Available", "Blocked"),
         "unblock": ("Blocked", "Available"),

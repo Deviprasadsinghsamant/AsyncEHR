@@ -96,6 +96,10 @@ Code: [implants.py](../backend/safety/implants.py).
 
 Code: [infection.py](../backend/wards/infection.py), [kitchen.py](../backend/wards/kitchen.py).
 
+## Housekeeping
+
+Cleaning rounds, requests, linen, laundry and the medical waste register have their own guide: [37 · Housekeeping](37-housekeeping.md). When a patient leaves a ward bed, housekeeping sees the bed, marks it as cleaned, and a nurse then makes it available.
+
 ## Safety and feedback
 
 | Need | Where |
@@ -129,6 +133,6 @@ The specialty headings, scan safety questions, order warnings, the seven-day rep
 
 The outpatient pharmacy has its own guide: [36 · Pharmacy](36-pharmacy.md).
 
-Larger, later: housekeeping and linen, equipment maintenance, medical records department, staff rosters and payroll.
+Larger, later: equipment maintenance, medical records department, staff rosters and payroll.
 
 Needs a partner or an agreement: scan image viewing through PACS, lab machines, insurers, ABDM and online payments.

@@ -265,12 +265,22 @@ export function ClinicShell({
     staff.role === "Pharmacist" ||
     (multi && (staff.role === "Finance supervisor" || staff.directoryScope))
   )
-    services.push(secondary("Pharmacy", "/pharmacy", "book"));
+    services.push(secondary("Pharmacy", "/pharmacy", "pill"));
+  if (
+    multi &&
+    staff.role &&
+    staff.role !== "Owner" &&
+    (staff.role === "Housekeeping" ||
+      capabilities?.["facility.housekeeping"] !== false)
+  )
+    services.push(secondary("Housekeeping", "/housekeeping", "broom"));
   if (wards && (hasDesk || ["Nurse", "Facility admin"].includes(staff.role)))
     services.push(secondary("Ward census", "/wards", "bed"));
   if (
     wards &&
-    !["Imaging operator", "Pharmacist", "Cashier"].includes(staff.role)
+    !["Imaging operator", "Pharmacist", "Cashier", "Housekeeping"].includes(
+      staff.role,
+    )
   )
     services.push(secondary("Hospital services", "/hospital", "clinic"));
   if (hasDesk || staff.role === "Facility admin")

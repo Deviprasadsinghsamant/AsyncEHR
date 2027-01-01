@@ -291,6 +291,9 @@ class Worklist:
         from backend.safety.register import pending as safety
 
         safety(self.tx, self.actor, self.plan, self.now, self.add, locate)
+        from backend.housekeeping.report import pending as housekeeping
+
+        housekeeping(self.tx, self.actor, self.plan, self.now, self.add, locate)
         self.site = ""
 
     def operations(self):

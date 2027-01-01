@@ -53,6 +53,7 @@ if DEMO:
     from backend.auth.staff import staff_key
     from backend.clinical.dictation import configure_demo
     from backend.demo import seed, seed_directory
+    from backend.demo_housekeeping import seed_housekeeping
     from backend.demo_outpatient import seed_parallel
     from backend.demo_pharmacy import seed_pharmacy
 
@@ -62,6 +63,7 @@ if DEMO:
     seed_directory(store)
     seed_parallel(store)
     seed_pharmacy(store)
+    seed_housekeeping(store)
 
     if not scope(store, OWNERS).run(lambda get, put: get(staff_key("9000000099"))):
         bootstrap(store, "9000000099", "Demo owner", "demo-owner-only")
@@ -112,6 +114,7 @@ async def protect(request: Request, call_next):
                     "wards",
                     "hospital",
                     "pharmacy",
+                    "housekeeping",
                     "diagnostics",
                     "bookings",
                     "transfers",
@@ -246,6 +249,7 @@ def hospital_workspace():
 @app.get("/safety")
 @app.get("/library")
 @app.get("/pharmacy")
+@app.get("/housekeeping")
 @app.get("/billing")
 @app.get("/activate")
 @app.get("/care")

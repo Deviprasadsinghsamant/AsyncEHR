@@ -9,6 +9,7 @@ OPERATIONS = (
     "Cashier",
     "Finance supervisor",
 )
+HOUSEKEEPING = "Housekeeping"
 STAFF_ROLES = (
     "Dentist",
     "Reception",
@@ -16,6 +17,7 @@ STAFF_ROLES = (
     "Facility admin",
     "Nurse",
     "Pharmacist",
+    HOUSEKEEPING,
     *OPERATIONS,
 )
 
@@ -25,6 +27,8 @@ def workspace(role):
         return "billing" if role in ("Cashier", "Finance supervisor") else "diagnostics"
     if role == "Pharmacist":
         return "pharmacy"
+    if role == HOUSEKEEPING:
+        return "housekeeping"
     if role == "Nurse":
         return "nursing"
     return None

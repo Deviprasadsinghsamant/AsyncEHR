@@ -403,5 +403,8 @@ def outpatient(store, cookie, demo, clock):
     from backend.api.pharmacy import mount as pharmacy
 
     pharmacy(router, run, Mutation)
+    from backend.api.housekeeping import mount as housekeeping
+
+    housekeeping(router, run, Mutation, lambda: hospital_enabled(demo()))
     mount(router, run, Mutation)
     return router

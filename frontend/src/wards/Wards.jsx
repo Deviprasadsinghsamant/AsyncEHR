@@ -75,7 +75,11 @@ function Board({ home, census, open }) {
                   <b>Bed {b.name}</b>
                   <span>{b.state}</span>
                   <small>
-                    {b.issue || person?.label || b.reason || b.kind}
+                    {b.issue ||
+                      person?.label ||
+                      b.reason ||
+                      (b.cleaned && "Cleaned, confirm it") ||
+                      b.kind}
                   </small>
                   {b.expires && <small>Until {clock(b.expires)}</small>}
                   {person?.isolation && (
@@ -175,8 +179,16 @@ function Bed({ bed, save }) {
         {bed.kind} · {bed.state}
       </b>
       <p>
-        {bed.reason} · Since {stamp(bed.since)}
+        {[bed.reason, "Since " + stamp(bed.since)].filter(Boolean).join(" · ")}
       </p>
+      {bed.cleaned && (
+        <p className="notice">
+          Housekeeping cleaned this bed: {bed.cleaned.by},{" "}
+          {stamp(bed.cleaned.at)}
+          {bed.cleaned.note && ". " + bed.cleaned.note}. Look at it before you
+          confirm.
+        </p>
+      )}
       {action ? (
         <Form
           label={
@@ -196,6 +208,19 @@ function Bed({ bed, save }) {
         </Form>
       ) : (
         <p role="alert">Check the admission record before changing this bed.</p>
+      )}
+      {bed.cleaned && (
+        <details>
+          <summary>Not clean?</summary>
+          <Form
+            label="Send back to housekeeping"
+            submit={(d) =>
+              save("reclean", { ...d, bed: bed.id, bedVersion: bed.version })
+            }
+          >
+            <Field name="reason" label="What is not clean" maxLength={500} />
+          </Form>
+        </details>
       )}
     </div>
   );

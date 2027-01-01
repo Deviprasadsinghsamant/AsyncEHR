@@ -77,6 +77,10 @@ def seed_parallel(root):
 
     if "9000000066" not in staff:
         provision(store, "9000000066", "Mira Pharmacy", "Pharmacist", "demo-visit-only")
+    if "9000000067" not in staff:
+        provision(
+            store, "9000000067", "Hema Housekeeping", "Housekeeping", "demo-visit-only"
+        )
     if "9000000078" not in staff:
         provision(store, "9000000078", "Nisha Nurse", "Nurse", "demo-visit-only")
     if "9000000077" not in store.run(lambda get, put: get("org-staff") or {}):

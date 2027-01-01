@@ -137,7 +137,8 @@ README = """AsyncEHR clinic records
 Open index.html to find a patient. Each patient page holds the profile and every
 signed document, including report pages. It opens in any browser without internet.
 pharmacy-bills, pharmacy-stock, pharmacy-purchases and schedule-h1-register list what
-the clinic's own pharmacy sold, holds and bought. registers.html holds police cases, incidents, feedback, disease reports, implants,
+the clinic's own pharmacy sold, holds and bought. cleaning-rounds, cleaning-requests,
+linen-register and medical-waste hold the housekeeping records. registers.html holds police cases, incidents, feedback, disease reports, implants,
 referrals and transfers.
 
 The CSV files open in a spreadsheet. Amounts are in rupees. Times are India time.
@@ -357,6 +358,130 @@ def pharmacy(rows, folder):
     )
 
 
+def housekeeping(rows, folder):
+    """Cleaning, linen and medical waste. Empty files when nothing was recorded."""
+    areas = {
+        k: x["name"]
+        for key in keys(rows, "house-", "[0-9a-f]{32}")
+        for k, x in rows[key]["areas"].items()
+    }
+
+    def rounds():
+        for key in sorted(
+            keys(rows, "house-day-", r"[0-9a-f]{32}-\d{4}-\d\d-\d\d"),
+            key=lambda k: k[-10:],
+        ):
+            for area, done in sorted(
+                rows[key].get("rounds", {}).items(), key=lambda x: areas.get(x[0], "")
+            ):
+                for slot, x in sorted(done.items()):
+                    seen = x.get("check") or {}
+                    yield (
+                        key[-10:],
+                        slot,
+                        areas.get(area, ""),
+                        x["at"],
+                        x["worker"],
+                        x["by"],
+                        "Yes" if x["late"] else "",
+                        "; ".join(x["missed"]),
+                        x["note"],
+                        seen.get("by", ""),
+                        {True: "Clean", False: "Sent back"}.get(seen.get("ok"), ""),
+                        seen.get("note", ""),
+                    )
+            for x in rows[key].get("removed", []):
+                e = x["entry"]
+                yield (
+                    *(key[-10:], x["slot"], areas.get(x["area"], ""), e["at"]),
+                    *(e["worker"], e["by"], "", "; ".join(e["missed"]), e["note"]),
+                    *(x["by"], "Taken back", x["reason"]),
+                )
+            for x in sorted(
+                rows[key].get("tasks", {}).values(), key=lambda x: (x["at"], x["name"])
+            ):
+                yield (
+                    *(key[-10:], "", x["name"], x["at"], x["worker"], x["by"]),
+                    *("", "", x["note"], "", "", ""),
+                )
+
+    folder.table(
+        "cleaning-rounds",
+        "Day,Round,Place or job,Recorded,Cleaned by,Recorded by,Late,Steps left out,"
+        "Note,Checked by,Check,Check note".split(","),
+        rounds(),
+    )
+    fields = "number kind place urgent note at by status worker doneAt result".split()
+    folder.table(
+        "cleaning-requests",
+        "Number,Needed,Place,Urgent,Note,Asked,Asked by,Status,Cleaned by,Closed,"
+        "Result".split(","),
+        (
+            ["Yes" if x.get(k) is True else x.get(k) or "" for k in fields]
+            for x in sorted(
+                (
+                    x
+                    for key in keys(rows, "house-jobs-", r"[0-9a-f]{32}-\d+")
+                    for x in rows[key].values()
+                ),
+                key=lambda x: (x["at"], x["id"]),
+            )
+        ),
+    )
+    folder.table(
+        "linen-register",
+        "Recorded,By,Event,Place,Movement,Linen,Pieces,Note".split(","),
+        (
+            (
+                *(x[k] for k in ("at", "by", "what", "where")),
+                part["title"],
+                piece["name"],
+                piece["count"],
+                x["note"],
+            )
+            for x in sorted(
+                (
+                    x
+                    for key in keys(rows, "house-linen-log-", r"[0-9a-f]{32}-\d+")
+                    for x in rows[key].values()
+                ),
+                key=lambda x: (x["at"], x["id"]),
+            )
+            for part in x["parts"]
+            for piece in part["pieces"]
+        ),
+    )
+
+    def bags():
+        for key in sorted(
+            keys(rows, "house-waste-", r"[0-9a-f]{32}-\d{4}-\d\d"),
+            key=lambda k: k[-7:],
+        ):
+            book = rows[key]
+            for x in sorted(book["bags"].values(), key=lambda x: (x["at"], x["id"])):
+                gone = book["trips"].get(x.get("sent"), {})
+                yield (
+                    *(x[k] for k in ("at", "colour", "bags")),
+                    f"{x['grams'] / 1000:.3f}",
+                    *(x[k] for k in ("place", "codes", "by")),
+                    *(gone.get(k, "") for k in ("at", "operator", "vehicle")),
+                    gone.get("receipt", ""),
+                    "Yes" if x.get("void") else "",
+                    "; ".join(
+                        f"{c['at'][:10]} {c['by']}: was {c['bags']} bags, "
+                        f"{c['grams'] / 1000:.3f} kg. {c['reason']}"
+                        for c in x.get("changes", [])
+                    ),
+                )
+
+    folder.table(
+        "medical-waste",
+        "Recorded,Colour,Bags,Weight in kg,Place,Bar codes,By,Handed over,Collector,"
+        "Vehicle,Receipt,Struck out,Corrections".split(","),
+        bags(),
+    )
+
+
 def export(rows, folder, clinic, restricted=False):
     people = keys(rows, "patient-", "[0-9a-f]{32}")
     held = set()
@@ -521,6 +646,7 @@ def export(rows, folder, clinic, restricted=False):
         ),
     )
     pharmacy(rows, folder)
+    housekeeping(rows, folder)
     entries = [rows[k] for k in keys(rows, "safety-", "[0-9a-f]{32}")]
     moves = [rows[k] for k in keys(rows, "transfer-", "[0-9a-f]{32}")]
     carried = [rows[k] for k in keys(rows, "implant-", "[0-9a-f]{32}")]

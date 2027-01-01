@@ -42,6 +42,45 @@ export const stages = [
     ],
   },
   {
+    icon: "pulse",
+    title: "Diagnostics",
+    heading: "Follow an order through review.",
+    detail:
+      "Nurses record vitals. Lab and imaging teams track orders, verify reports and route results to the clinician. The doctor decides what patients can see.",
+    screen: "Orders · Mira Patel",
+    rows: [
+      ["01", "Vitals", "Recorded"],
+      ["02", "Lab report", "Verified"],
+      ["03", "Next steps", "For review"],
+    ],
+  },
+  {
+    icon: "clock",
+    title: "Test booking",
+    heading: "Offer a time they can keep.",
+    detail:
+      "Reception sees the earliest free time for each scan or test. When a day is full, the next free day comes up. Staff read it out, and nothing is booked until the patient agrees.",
+    screen: "Ultrasound · Earliest times",
+    rows: [
+      ["Mon", "24 of 24 booked", "Full"],
+      ["Tue", "09:40", "Earliest"],
+      ["Tue", "Mira Patel", "Agreed"],
+    ],
+  },
+  {
+    icon: "pill",
+    title: "Pharmacy",
+    heading: "Sell the right batch first.",
+    detail:
+      "Signed prescriptions reach the counter on their own. The earliest expiry is picked first and expired stock is blocked. The bill also goes to the patient’s record.",
+    screen: "Counter · Mira Patel",
+    rows: [
+      ["01", "Paracetamol 500 mg", "10 tablets"],
+      ["02", "Batch PX21", "Exp 08/27"],
+      ["03", "Bill", "Paid"],
+    ],
+  },
+  {
     icon: "wallet",
     title: "Billing",
     heading: "Explain what’s due today.",
@@ -81,16 +120,29 @@ export const stages = [
     ],
   },
   {
-    icon: "pulse",
-    title: "Diagnostics",
-    heading: "Follow an order through review.",
+    icon: "arrow",
+    title: "Transfers",
+    heading: "Send the papers with the patient.",
     detail:
-      "Nurses record vitals. Lab and imaging teams track orders, verify reports and route results to the clinician. The doctor decides what patients can see.",
-    screen: "Orders · Mira Patel",
+      "A doctor accepts or declines a patient from another hospital and says where they should arrive. Letters list allergies and implants. Two hospitals using AsyncEHR can link and see each other’s answers.",
+    screen: "Referrals & transfers",
     rows: [
-      ["01", "Vitals", "Recorded"],
-      ["02", "Lab report", "Verified"],
-      ["03", "Next steps", "For review"],
+      ["01", "City Hospital", "Accepted"],
+      ["02", "Letter", "Signed"],
+      ["03", "Patient", "On the way"],
+    ],
+  },
+  {
+    icon: "flag",
+    title: "Safety registers",
+    heading: "Keep problems from getting lost.",
+    detail:
+      "Staff record police cases, incidents, complaints and implants in one place. Managers see what still needs an answer. After a recall, search by maker and lot to find the patients.",
+    screen: "Safety & feedback",
+    rows: [
+      ["01", "Near miss", "In review"],
+      ["02", "Complaint", "Reply due"],
+      ["03", "Implant recall", "2 patients"],
     ],
   },
   {

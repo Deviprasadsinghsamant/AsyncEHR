@@ -2,7 +2,7 @@ import { site } from "../shared/paths";
 
 // Carry only opaque references between screens. The destination reauthorises every read.
 export function goToWork(row) {
-  const { kind, id, lane, ward, module, facility, dental } = row;
+  const { kind, id, lane, ward, module, facility, dental, tab } = row;
   const pages = {
     order: "/diagnostics",
     booking: "/bookings",
@@ -16,6 +16,7 @@ export function goToWork(row) {
     wardSetup: "/wards",
     pharmacy: "/pharmacy",
     counter: "/pharmacy",
+    housekeeping: "/housekeeping",
     hospital: "/hospital",
     intake: "/nursing",
     referral: "/desk",
@@ -25,7 +26,11 @@ export function goToWork(row) {
     settings: "/desk/settings",
     inbox: "/care",
   };
-  const token = [kind, id, lane || ward || module || facility || ""].join(".");
+  const token = [
+    kind,
+    id,
+    tab || lane || ward || module || facility || "",
+  ].join(".");
   const path = site(pages[kind]);
   const hash =
     kind === "draft" && dental

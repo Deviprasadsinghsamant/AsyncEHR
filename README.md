@@ -87,7 +87,7 @@ Open **Pending actions** in the sidebar or mobile menu to see the work available
 - Patients see requested uploads, appointments, shared next steps and treatment progress within their portal permissions. Organisation admins see subscription reviews and the selected clinic’s onboarding tasks.
 - Treating clinicians can open **Medical history** from the queue, ward or linked hospital case. Search the patient’s hospital timeline by clinician, specialty, date or complaint. Signed records belong to the chart across doctors in the same tenant. Private drafts, author-only entries and other organisations’ charts stay separate. A phone number alone never grants history access.
 
-The [portfolio tour](frontend/src/site/Tour.jsx) includes an eight-step tour with fictional examples. Hospital pilots still require the relevant rollout gates.
+The [portfolio tour](frontend/src/site/Tour.jsx) includes a twelve-step tour with fictional examples. The [feature list](frontend/src/site/features.js) on the same page is grouped by team. Update it when a feature is released, and mark pilots as pilots. Hospital pilots still require the relevant rollout gates.
 
 ## Clinic and hospital feature management
 
@@ -181,6 +181,7 @@ npm.cmd --prefix frontend run build
 | [Diagnostics](http://127.0.0.1:8766/c/org-000000000002/diagnostics) · Lab, imaging, verification | `9000000061`, `9000000062`, `9000000063` | `demo-visit-only` |
 | [Billing](http://127.0.0.1:8766/c/org-000000000002/billing) · Cashier, supervisor · [Phase 5 walkthrough](ORGANISATION.md#phase-5--diagnostics-and-billing) | `9000000064`, `9000000065` | `demo-visit-only` |
 | [Pharmacy](http://127.0.0.1:8766/c/org-000000000002/pharmacy) · Pharmacist · [Pharmacy guide](system%20design/36-pharmacy.md) · [Inpatient walkthrough](ORGANISATION.md#phase-7--inpatient-continuity) | `9000000066` | `demo-visit-only` |
+| [Housekeeping](http://127.0.0.1:8766/c/org-000000000002/housekeeping) · Supervisor, manager · [Housekeeping guide](system%20design/37-housekeeping.md) | `9000000067`, `9000000000` | `demo-visit-only` |
 | [Hospital services](http://127.0.0.1:8766/c/org-000000000002/hospital) · Doctor, nurse, manager · [Phase 8 simulation](system%20design/19-partner-modules.md) | `9000000088`, `9000000077`, `9000000000` | `demo-visit-only` |
 | [Ward census](http://127.0.0.1:8766/c/org-000000000002/wards) · Doctor, two nurses · [Phase 6 simulation](ORGANISATION.md#phase-6--inpatient-foundation) | `9000000088`, `9000000077`, `9000000078` | `demo-visit-only` |
 | [Two-room patient booking](http://127.0.0.1:8766/c/org-000000000002/portal) | `demo-patient` | `demo-visit-only` |
@@ -231,7 +232,7 @@ Firestore does not keep the order of entries within a record, and the local data
 | Product direction | [90-day pilot and one-year roadmap](system%20design/21-product-roadmap.md) |
 | Multispecialty pilot | [Multispecialty and hospital review](system%20design/13-hospital-review.md) · [Implementation roadmap](system%20design/18-implementation-plan.md) |
 | Care workflows | [Scheduling](backend/scheduling) · [Diagnostics](backend/operations) · [Billing](backend/billing) · [Inpatient care](backend/wards) · [Partner services](backend/expansion) |
-| Staff interfaces | [Waiting-room display](frontend/src/display) · [Diagnostics and finance](frontend/src/operations) · [Wards](frontend/src/wards) · [Pharmacy](frontend/src/pharmacy) · [Hospital services](frontend/src/expansion) |
+| Staff interfaces | [Waiting-room display](frontend/src/display) · [Diagnostics and finance](frontend/src/operations) · [Wards](frontend/src/wards) · [Pharmacy](frontend/src/pharmacy) · [Housekeeping](frontend/src/housekeeping) · [Hospital services](frontend/src/expansion) |
 | Web application | [React entry](frontend/src/main.jsx) · [Desk](frontend/src/desk) · [Clinical workspace](frontend/src/clinical) · [Patient portal](frontend/src/portal) · [Shared components](frontend/src/shared) |
 | Backend | [FastAPI routes](backend/api) · [Authentication](backend/auth) · [Storage](backend/infrastructure/storage.py) · [Report requests](backend/documents) · [Reminders](backend/notifications) |
 | Deployment | [Cloud Run](DEPLOYMENT.md) · [Phone access](PHONE-ACCESS.md) · [Recovery](OPERATIONS.md) · [Release scripts](deploy) |

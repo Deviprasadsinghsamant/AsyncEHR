@@ -41,6 +41,8 @@ def project(tx, book, actor, w, now):
             entry.update(admission=b["admission"], expires=b.get("expires"))
             if b["admission"] not in w["queue"]:
                 entry["issue"] = "Missing admission in census"
+        if state == "Cleaning" and b.get("cleaned"):
+            entry["cleaned"] = b["cleaned"]
         if state == "Blocked" and actor["role"] != "Reception":
             entry["reason"] = b.get("reason")
         beds.append(entry)

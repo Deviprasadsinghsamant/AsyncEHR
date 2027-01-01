@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 
 from backend.admin.subscription import policy as lifecycle
-from backend.auth.permissions import STAFF_ROLES
+from backend.auth.permissions import HOUSEKEEPING, STAFF_ROLES
 from backend.expansion.common import MODULES
 from backend.scheduling.queue import check
 
@@ -57,6 +57,14 @@ define(
     ),
     ("opd.parallel",),
     setup="Requires a pharmacy licence and an assigned pharmacist",
+)
+define(
+    "facility.housekeeping",
+    "Housekeeping, linen and medical waste",
+    "Care",
+    (*DESK, "Nurse", "Facility admin", HOUSEKEEPING),
+    ("opd.parallel",),
+    setup="A facility manager lists the places to clean",
 )
 define("care.plans", "Treatment and ongoing care plans", "Care", CLINICAL, site=False)
 define(
@@ -180,6 +188,7 @@ PACKAGES["legacy@1"] = PACKAGES["hospital@1"] | {
     "ai.dictation",
     "pharmacy.dispense",
     "pharmacy.counter",
+    "facility.housekeeping",
     *(
         "hospital." + m
         for m in (

@@ -94,6 +94,8 @@
 }
 .ops .task .btn {
   min-width: 78px;
+  /* A narrow column must not split a word. */
+  overflow-wrap: normal;
 }
 .ops summary {
   cursor: pointer;

@@ -509,3 +509,7 @@ kbd {
     padding: 4px 0;
   }
 }
+.mobileDemo {
+  flex: none;
+  white-space: nowrap;
+}

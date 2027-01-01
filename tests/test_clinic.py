@@ -142,6 +142,10 @@ class ClinicTest(unittest.TestCase):
         self.assertIn("/static/home.js", home.text)
         self.assertNotIn("/static/app.js", home.text)
         self.assertNotIn("demo-visit-only", home.text)
+        # The feature list is readable without running any script.
+        for feature in ("Test and scan booking", "Batch recall", "Records export"):
+            self.assertIn(feature, home.text)
+        self.assertRegex(home.text, r"Hospital wards\W.{0,40}Pilot")
         for page in ("/desk", "/care", "/portal", "/admin", "/activate"):
             self.assertIn("/static/app.js", self.client.get(page).text)
         for asset in (

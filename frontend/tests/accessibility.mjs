@@ -1,6 +1,7 @@
 // Checks the running fictional demo for common accessibility faults.
 // Start the demo, then run (the flag is only needed before Node 22):
 // node --experimental-websocket tests/accessibility.mjs http://127.0.0.1:8766
+// Add a page name such as pharmacy, or home, to check that page only.
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,10 +15,12 @@ const chrome =
   (process.platform === "win32"
     ? "C:/Program Files/Google/Chrome/Application/chrome.exe"
     : "google-chrome");
+const only =
+  process.argv[3] && "/" + process.argv[3].replace(/^(\/|home$)/, "");
 const second = "/c/org-000000000002";
 const password = "demo-visit-only";
 const visits = [
-  ["", null, ["/desk", "/portal", "/activate"]],
+  ["", null, ["/", "/desk", "/portal", "/activate"]],
   ["", "9000000000", ["/desk", "/care", "/registration"]],
   ["portal", "demo-patient", ["/portal"]],
   [second, "9000000001", ["/desk", "/bookings", "/transfers", "/safety"]],
@@ -34,12 +37,19 @@ const visits = [
       "/safety",
     ],
   ],
-  [second, "9000000000", ["/bookings", "/transfers", "/safety", "/pharmacy"]],
+  [
+    second,
+    "9000000000",
+    ["/bookings", "/transfers", "/safety", "/pharmacy", "/housekeeping"],
+  ],
   [second, "9000000077", ["/nursing", "/safety"]],
+  [second, "9000000067", ["/housekeeping"]],
   [second, "9000000061", ["/diagnostics"]],
   [second, "9000000065", ["/billing"]],
   [second, "9000000066", ["/pharmacy"]],
 ];
+if (only && !visits.some(([, , pages]) => pages.includes(only)))
+  throw Error("No such page in this check: " + only);
 
 // Buttons that open a panel, checked after the desk itself.
 const panels = [
@@ -50,6 +60,12 @@ const panels = [
 ];
 // Forms on the shared registers. A button that a role does not have is skipped.
 const forms = {
+  "/": [
+    ["Sign in"],
+    ["Navigation"],
+    ["Show details for Front desk"],
+    ["See an example for Pharmacy"],
+  ],
   "/bookings": [
     ["Offer time"],
     ["Day list"],
@@ -103,6 +119,26 @@ const forms = {
     ["Reports", "Open and print"],
     ["Settings"],
     ["Ward orders"],
+  ],
+  "/housekeeping": [
+    ["Partly done"],
+    ["Add a job"],
+    ["Requests"],
+    ["Requests", "Ask for cleaning"],
+    ["Requests", "Record extra cleaning"],
+    ["Linen"],
+    ["Linen", "Linen round"],
+    ["Linen", "Count linen"],
+    ["Linen", "Change East ward"],
+    ["Waste"],
+    ["Waste", "Record waste bags"],
+    ["Waste", "Hand over"],
+    ["Waste", "Open and print"],
+    ["Reports"],
+    ["Settings"],
+    ["Settings", "Add places"],
+    ["Settings", "Change Hema Housekeeping"],
+    ["Settings", "Add a person"],
   ],
 };
 
@@ -260,7 +296,9 @@ try {
       socket.send(JSON.stringify({ id, method, params, sessionId }));
     });
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  for (const [area, account, pages] of visits) {
+  for (const [area, account, every] of visits) {
+    const pages = every.filter((x) => !only || x === only);
+    if (!pages.length) continue;
     // A separate browser context keeps each person's session apart.
     const { browserContextId } = await send("Target.createBrowserContext");
     const { targetId } = await send("Target.createTarget", {
@@ -320,7 +358,7 @@ try {
         };
         await open(path);
         await report("");
-        if (!account) continue;
+        if (!account && !forms[path]) continue;
         const extra = ["/desk", "/portal"].includes(path)
           ? panels
           : forms[path] || [];
@@ -329,7 +367,7 @@ try {
           let found = true;
           for (const step of steps) {
             found &&= await run(
-              `(()=>{const b=[...document.querySelectorAll("button")].find(b=>b.getClientRects().length&&(b.ariaLabel||b.textContent.trim())===${JSON.stringify(step)});b?.click();return !!b})()`,
+              `(()=>{const b=[...document.querySelectorAll("button")].find(b=>b.getClientRects().length&&((b.ariaLabel||b.textContent.trim())+":").startsWith(${JSON.stringify(step + ":")}));b?.click();return !!b})()`,
             );
             await pause(900);
           }
