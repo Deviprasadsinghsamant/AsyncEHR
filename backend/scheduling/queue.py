@@ -10,6 +10,8 @@ from zoneinfo import ZoneInfo
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.auth.jobs import clinician
+
 IST = ZoneInfo("Asia/Kolkata")
 
 
@@ -200,7 +202,7 @@ def transition(cmd, live, current, origin, now, actor):
     item = find(live["active"], cmd.id)
     if item["status"] == "In consultation" and cmd.action in ("return", "leave"):
         check(
-            actor["role"] in ("Doctor", "Dentist"),
+            clinician(actor),
             "Only a clinician can release a visit.",
             403,
         )
@@ -215,7 +217,7 @@ def transition(cmd, live, current, origin, now, actor):
     if item.get("urgent"):
         if cmd.action in ("acknowledge", "start") and not item.get("acknowledged"):
             check(
-                actor["role"] in ("Doctor", "Dentist"),
+                clinician(actor),
                 "Only a clinician can acknowledge.",
                 403,
             )
@@ -224,7 +226,7 @@ def transition(cmd, live, current, origin, now, actor):
                 return item
         if cmd.action in ("priority", "defer", "leave"):
             check(
-                actor["role"] in ("Doctor", "Dentist") and item.get("acknowledged"),
+                clinician(actor) and item.get("acknowledged"),
                 "Clinical acknowledgement and review required.",
                 403,
             )
@@ -254,7 +256,7 @@ def transition(cmd, live, current, origin, now, actor):
         team = current.setdefault("pilotTeam", {}).setdefault(
             item.get("facility", "clinic"), {}
         )
-        role = "clinicians" if actor["role"] in ("Doctor", "Dentist") else actor["role"]
+        role = "clinicians" if clinician(actor) else actor["role"]
         team.setdefault(role, {})[actor["id"]] = True
         for group, name in (("pilotDesk", "Reception"), ("pilotIntake", "intake")):
             contributor = live.get(group, {}).pop(item["id"], None)

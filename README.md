@@ -182,6 +182,7 @@ npm.cmd --prefix frontend run build
 | [Billing](http://127.0.0.1:8766/c/org-000000000002/billing) · Cashier, supervisor · [Phase 5 walkthrough](ORGANISATION.md#phase-5--diagnostics-and-billing) | `9000000064`, `9000000065` | `demo-visit-only` |
 | [Pharmacy](http://127.0.0.1:8766/c/org-000000000002/pharmacy) · Pharmacist · [Pharmacy guide](system%20design/36-pharmacy.md) · [Inpatient walkthrough](ORGANISATION.md#phase-7--inpatient-continuity) | `9000000066` | `demo-visit-only` |
 | [Housekeeping](http://127.0.0.1:8766/c/org-000000000002/housekeeping) · Supervisor, manager · [Housekeeping guide](system%20design/37-housekeeping.md) | `9000000067`, `9000000000` | `demo-visit-only` |
+| [Whole clinic](http://127.0.0.1:8766/c/org-000000000002/desk) · Manager: queue, bookings, patients, billing, reports, team and settings · [Small clinics guide](system%20design/38-one-person-several-jobs.md) | `9000000068` | `demo-visit-only` |
 | [Hospital services](http://127.0.0.1:8766/c/org-000000000002/hospital) · Doctor, nurse, manager · [Phase 8 simulation](system%20design/19-partner-modules.md) | `9000000088`, `9000000077`, `9000000000` | `demo-visit-only` |
 | [Ward census](http://127.0.0.1:8766/c/org-000000000002/wards) · Doctor, two nurses · [Phase 6 simulation](ORGANISATION.md#phase-6--inpatient-foundation) | `9000000088`, `9000000077`, `9000000078` | `demo-visit-only` |
 | [Two-room patient booking](http://127.0.0.1:8766/c/org-000000000002/portal) | `demo-patient` | `demo-visit-only` |

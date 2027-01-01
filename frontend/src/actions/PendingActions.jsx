@@ -10,6 +10,7 @@ import {
   ownerActions,
   patientActions,
 } from "./model";
+import { position } from "../shared/jobs";
 import { goToWork } from "./target";
 import "./actions.css";
 import { RequestPanel, Shift } from "./Workflow";
@@ -180,7 +181,11 @@ export function PendingActions({
             <div className="workToolbar">
               <div>
                 <strong>
-                  {portal ? "My care" : owner ? "Organisation" : staff.role}
+                  {portal
+                    ? "My care"
+                    : owner
+                      ? "Organisation"
+                      : position(staff)}
                 </strong>
                 <small role="status">
                   {busy

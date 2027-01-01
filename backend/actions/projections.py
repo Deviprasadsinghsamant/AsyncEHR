@@ -206,16 +206,20 @@ def orders(tx, actor, site, now, rows, add, first):
             )
 
 
-def finance(actor, kind, rows, add):
+def finance(actor, kind, rows, add, alone=False):
     supervisor = actor["role"] == "Finance supervisor"
     for r in rows:
         if finished(kind + "-", r):
             continue
         if kind == "shifts":
+            if actor.get("directoryScope") and r.get("desk") == "Pharmacy":
+                # Managers find these in their pharmacy list.
+                continue
             if not supervisor and r["operator"] != actor["id"]:
                 continue
             if r["state"] == "Variance" and (
-                not supervisor or actor["id"] in (r["operator"], r.get("countedBy"))
+                not supervisor
+                or (actor["id"] in (r["operator"], r.get("countedBy")) and not alone)
             ):
                 continue
             title = (

@@ -94,7 +94,7 @@ def look(tx, actor, plan, site, now, held, action, d):
         "Unsupported action.",
         422,
     )
-    return buying.read(tx, site, action, d)
+    return buying.read(tx, actor, site, now, action, d)
 
 
 def act(tx, actor, plan, site, now, action, d):

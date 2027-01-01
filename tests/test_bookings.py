@@ -5,6 +5,7 @@ from datetime import timedelta
 from unittest.mock import patch
 from uuid import uuid4
 
+from backend.auth.staff import staff_key
 from backend.clinical.records import Batch
 from backend.facilities.directory import DIRECTORY_KEY
 from backend.notifications import reminders
@@ -44,6 +45,15 @@ class Bookings(unittest.TestCase):
             put(DIRECTORY_KEY, plan)
 
         self.store.run(manager)
+
+    def scope(self, value):
+        """What the dentist manages."""
+
+        def save(get, put):
+            key = staff_key("9000000000")
+            put(key, dict(get(key), directoryScope=value))
+
+        self.store.run(save)
 
     def slot(self, c, action, status=200, read=False, key=None, **fields):
         return self.post(
@@ -362,6 +372,7 @@ class Bookings(unittest.TestCase):
             [r["id"] for r in self.slot(self.lab, "desk", read=True)["waiting"]], [lab]
         )
         self.slot(self.lab, "offer", 403, read=True, id=scan)
+        self.scope("")
         self.slot(self.a, "offer", 403, read=True, id=scan)
         self.book(lab)
         # The same patient cannot be in two places at once.
@@ -373,6 +384,11 @@ class Bookings(unittest.TestCase):
         other = self.slot(self.a, "day", read=True, day=self.day)["rooms"]
         self.assertTrue(other[0]["items"][0]["hidden"])
         self.assertNotIn("Test person", str(other))
+        # A doctor who also manages the clinic works the front desk.
+        self.scope("*")
+        self.slot(self.a, "offer", read=True, id=scan)
+        other = self.slot(self.a, "day", read=True, day=self.day)["rooms"]
+        self.assertIn("Test person", str(other))
         # A lab booking never blocks sample collection.
         row = self.api(self.lab, "order", read=True, id=lab)
         self.api(self.lab, "accept", id=lab, revision=row["revision"], queue="Lab")

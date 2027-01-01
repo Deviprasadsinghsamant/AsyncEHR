@@ -1,9 +1,11 @@
 from fastapi import APIRouter, Request
 
 from backend.admin.subscription import check_intake, policy
+from backend.auth.jobs import front
 from backend.auth.staff import authenticate, digest
 from backend.clinical.records import Action, Batch, check
 from backend.clinical.service import audit
+from backend.facilities.directory import DIRECTORY_KEY
 from backend.features import policy as features
 from backend.infrastructure.tenants import cookie_name
 from backend.registration import identity, migration, recovery
@@ -33,7 +35,10 @@ def registration(store, cookie):
             )
             live = tx.get("live", empty_live())
             now = today()
-            intake = actor["role"] in ("Reception", "Dentist")
+            intake = (
+                actor["role"] == "Dentist"
+                or front(actor, str(now.date()))["role"] == "Reception"
+            )
             manager = actor.get("directoryScope") == "*" and actor["role"] in (
                 "Dentist",
                 "Doctor",
@@ -49,6 +54,10 @@ def registration(store, cookie):
                     "staff": actor,
                     "clinic": policy(live, now.date())["name"],
                     "multi": bool(live.get("outpatientV2")),
+                    "wards": bool(
+                        live.get("outpatientV2")
+                        and tx.get(DIRECTORY_KEY, {}).get("wardPilot")
+                    ),
                     "capabilities": features.caps(live, now),
                     "config": identity.config(tx),
                     "today": str(now.date()),

@@ -1,5 +1,6 @@
 """INR self-pay ledger. All amounts in paise, no floats or payment gateway."""
 
+from backend.admin.support import manages
 from backend.clinical.records import (
     FDI,
     as_date,
@@ -41,7 +42,7 @@ def day_view(tx, day):
 
 
 def close_day(tx, d, actor, now):
-    check(actor["role"] == "Dentist", "Dentist must approve closing.", 403)
+    check(manages(actor), "The dentist or a manager closes the day.", 403)
     day = as_date(d.get("day"))
     require(day <= now.date(), "Cannot close a future day.")
     daily = report(tx, day)

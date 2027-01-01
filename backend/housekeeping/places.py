@@ -7,18 +7,10 @@ guidelines. Each clinic decides its own places and times.
 import re
 from datetime import timedelta
 
-from backend.auth.permissions import HOUSEKEEPING, STAFF_ROLES, allow
-from backend.clinical.records import (
-    as_date,
-    check,
-    integer,
-    ref,
-    require,
-    string,
-    uid,
-)
-from backend.safety.register import names
-from backend.wards.occupancy import label
+from backend.auth.permissions import HOUSEKEEPING
+from backend.clinical.records import check, integer, require, string, uid
+from backend.facilities import crew
+from backend.facilities.crew import find, given, name_for, ordered
 
 # Managers can give these roles access. Managing a facility already includes it.
 HELPERS = (HOUSEKEEPING, "Nurse", "Reception", "Facility admin")
@@ -47,24 +39,6 @@ def opened(tx, site):
     return house
 
 
-def rights(actor, plan, site, now, house):
-    """What this person may do at one facility. Any staff member may ask for cleaning."""
-    check(
-        site in names(plan) and actor["role"] in STAFF_ROLES,
-        "Facility unavailable.",
-        403,
-    )
-    if allow(actor, "directory.manage", site):
-        return {"report", "work", "lead", "manage"}
-    found = {"report"}
-    person = (house or {}).get("people", {}).get(actor["id"], {})
-    if person.get("through", "") >= str(now.date()):
-        found.add("work")
-        if person["lead"]:
-            found.add("lead")
-    return found
-
-
 def permit(held, right):
     needed = dict(
         work="A facility manager can give you access to housekeeping.",
@@ -72,33 +46,6 @@ def permit(held, right):
         manage="Only a facility manager can change these settings.",
     )
     check(right in held, needed.get(right, ""), 403)
-
-
-def eligible(tx):
-    return {
-        m["id"]: dict(name=m["name"], role=m["role"])
-        for m in tx.get("org-staff", {}).values()
-        if m["enabled"] and m["role"] in HELPERS
-    }
-
-
-def find(group, key, what):
-    row = group.get(ref(key))
-    check(row, what + " unavailable. Refresh the page.", 404)
-    return row
-
-
-def name_for(group, key, value, what):
-    """A name that no other active entry uses."""
-    name = string(value, 60)
-    check(
-        not any(
-            x["id"] != key and x["active"] and x["name"].casefold() == name.casefold()
-            for x in group.values()
-        ),
-        f"Another {what} already has this name.",
-    )
-    return name
 
 
 def times(value):
@@ -184,25 +131,7 @@ def area(tx, actor, house, now, d):
 
 
 def person(tx, actor, house, now, d):
-    member = ref(d.get("member"))
-    if not d.get("through"):
-        check(house["people"].pop(member, None), "Access was already removed.")
-        return
-    until = as_date(d["through"])
-    check(
-        member in eligible(tx) and until >= now.date(),
-        "Choose an active staff member and a date from today.",
-    )
-    house["people"][member] = dict(through=str(until), lead=d.get("lead") is True)
-
-
-def given(value, now):
-    """A date that has already come, or nothing."""
-    if not value:
-        return ""
-    day = as_date(value)
-    require(day <= now.date(), "Choose a date that has already come.")
-    return str(day)
+    crew.grant(tx, house, HELPERS, now, d)
 
 
 def worker(tx, actor, house, now, d):
@@ -271,17 +200,10 @@ def change(tx, actor, site, now, action, d):
     return dict(version=house["version"])
 
 
-def ordered(group, retired=False):
-    return sorted(
-        (x for x in group.values() if retired or x["active"]),
-        key=lambda x: (not x["active"], label(x["name"]), x["id"]),
-    )
-
-
 def view(tx, house, now):
     """Everything on the settings page."""
     house = house or blank()
-    known = eligible(tx)
+    known = crew.eligible(tx, HELPERS)
     return dict(
         version=house["version"],
         areas=[

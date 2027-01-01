@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from backend.admin.subscription import notice, policy
 from backend.admin.support import manages
+from backend.auth import jobs
 from backend.auth.permissions import workspace
 from backend.auth.staff import authenticate, digest
 from backend.clinical.records import Batch, check, fields
@@ -15,7 +16,14 @@ from backend.features import policy as features
 from backend.infrastructure.tenants import cookie_name
 from backend.notifications.reminders import notify
 from backend.scheduling import calendar, encounters, lanes
-from backend.scheduling.queue import Command, day_key, empty_day, empty_live, execute
+from backend.scheduling.queue import (
+    Command,
+    day_key,
+    empty_day,
+    empty_live,
+    execute,
+    today,
+)
 from backend.scheduling.roster import roster
 
 
@@ -25,11 +33,21 @@ class Note(BaseModel):
     data: dict[str, str] = Field(max_length=5)
 
 
-def authorize(tx, request, cookie):
+def authorize(tx, request, cookie, treating=False):
+    """Who is at the desk. A manager works it like reception. Notes need the doctor."""
     actor = authenticate(
         tx.get, request.cookies.get(cookie_name(cookie), ""), directory=True
     )
     live = tx.get("live", empty_live())
+    # In a one-chair clinic the dentist already runs the desk, and a doctor first
+    # has to finish setting up.
+    if not treating and (
+        live.get("outpatientV2")
+        or actor["role"] != "Dentist"
+        and actor["role"] != "Doctor"
+        and tx.get(DIRECTORY_KEY)
+    ):
+        actor = jobs.front(actor, str(today().date()))
     if workspace(actor["role"]):
         raise HTTPException(
             403,
@@ -125,7 +143,7 @@ def schedule(store, staff_cookie, demo, clock):
     def encounter(request: Request, uid: str, note: Note | None = None):
         def run(get, put):
             tx = Batch(get)
-            actor, live = authorize(tx, request, staff_cookie)
+            actor, live = authorize(tx, request, staff_cookie, treating=True)
             now = clock()
             row = encounters.owned(tx, actor, uid, now)
             if request.method == "GET":

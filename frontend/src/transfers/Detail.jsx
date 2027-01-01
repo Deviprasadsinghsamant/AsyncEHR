@@ -82,11 +82,13 @@ function Arrival({ c, options, home, submit }) {
             {p.name} · {demographics(p)}
           </Button>
         ))}
-      {!person && people && home.staff.role === "Reception" && (
-        <Button icon="plus" onClick={() => pick({ fresh: true })}>
-          New patient
-        </Button>
-      )}
+      {!person &&
+        people &&
+        (home.staff.role === "Reception" || home.staff.front) && (
+          <Button icon="plus" onClick={() => pick({ fresh: true })}>
+            New patient
+          </Button>
+        )}
       {known && (
         <Form
           label="Mark arrived"

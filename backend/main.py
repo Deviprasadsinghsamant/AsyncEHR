@@ -28,6 +28,7 @@ from backend.api.support import support
 from backend.api.voice import voice
 from backend.auth.edge import SessionEnvelope
 from backend.auth.guard import external, guard
+from backend.auth.jobs import desk
 from backend.infrastructure.storage import LocalStore, configured_store
 from backend.infrastructure.tenants import CODE, OWNERS, clinic, scope
 from backend.scheduling.queue import (
@@ -136,6 +137,11 @@ async def protect(request: Request, call_next):
         request.scope["path"] = "/" + rest
     else:
         clinic.set("")
+    desk.set(
+        request.headers.get("x-clinic-desk", "")[:20]
+        if request.scope["path"].startswith(("/api/v2/operations", "/api/v2/pharmacy"))
+        else ""
+    )
     blocked = guard(request)
     if blocked is not None:
         return blocked

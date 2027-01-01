@@ -26,16 +26,27 @@ The [local demo](http://127.0.0.1:8766/admin) uses mobile `9000000099` and passp
 5. **Disable** revokes staff sessions and pending invitations. **Reinvite** provisions a new code for a disabled account. Existing staff accounts created before the roster feature may need administrative migration. Keep old operator tools for those accounts.
 6. Share the clinic's patient portal link with patients alongside their individual chart invitations. Patients need their own access grant.
 
+### Show the product on a live clinic
+
+Fill one empty clinic with invented people, so that you can show every role on the live site. Never use a clinic that treats real patients. The sample dentist manages the whole clinic, and the sample doctors can open every chart in it.
+
+1. Extend the clinic's subscription in the owner console, and finish or close any visit still open in its queue.
+2. Run `.\.venv\Scripts\python.exe -B -m operations.showcase --project PROJECT --clinic CLINIC` in your own terminal. Type a new private password and add the setup key it shows to your authenticator app. The published demo passwords are refused.
+3. All 12 sample staff use that password and the same authenticator entry. One account accepts each six-digit code once, so wait for the next code before signing in to the same account again. The patient portal needs the password only.
+4. On each later day, run the same command with `--today` to put the sample patients back in the queue.
+
+The clinic changes to parallel care, which cannot be undone. The command stops before any change if the clinic already has departments, an open visit or one of the sample mobile numbers. Existing staff and charts are left as they are. Ward care stays closed. To end access, use **Disable** on each sample account in the owner console, and revoke the patient's access from the chart. The sample mobile numbers may belong to real people, so never call or message them.
+
 ## Phase 1 · Team and services
 
 The directory is a planning workspace. Opening it does not migrate existing appointments. The legacy dental calendar remains unchanged until parallel outpatient care is enabled. In parallel mode, duty assignments and intake settings control routing. Clinicians can add the service fee to an estimate.
 
-1. In **Organisation → Clinic team**, invite a **Facility admin** with all-facility scope, or use **Setup access** to delegate to a named existing account. A grant covers the selected clinic only. Owner login and clinic login remain separate. A dedicated administrator gets no chart permissions.
+1. In **Organisation → Clinic team**, invite a **Facility admin** with all-facility scope, or use **Manager access** to delegate to a named existing account. A grant covers the selected clinic only. Owner login and clinic login remain separate. A manager also covers the front desk, billing and reports, and never opens clinical notes. In a small clinic, give this access to the doctor who runs it: see [One person, several jobs](system%20design/38-one-person-several-jobs.md).
 2. Sign in as that staff member using **Team & services** at `/desk/settings` or the clinic’s `/c/{code}/desk/settings` link. Choose **Custom setup** for a new facility or **Solo dental practice** to preview Chair 1 and a sample Monday–Saturday shift. The latter proposes a duty only when there is exactly one active dentist. Confirm once with **Create directory**.
 3. Add a facility if needed, select it and set up **Departments** and **Rooms**. Choose an existing specialty or add one. Under **Services** assign the department, specialty, duration, optional fee and optional nursing intake. A service without current coverage is flagged.
 4. Under **Doctors** invite a doctor or use an existing named clinician. Deliver the activation link and one-time code privately. Use the organisation console for replacement invitations. A new **Doctor** account can view its own duties. It cannot use the dental workspace. Editing directory credentials records metadata only. Check the authorised prescriber workflow separately.
 5. Under **Assignments** choose a doctor, service, room, duty days, IST shift and effective dates. A leave range pauses the duty while keeping the shift reserved. Split overnight work into daytime shifts. Overlaps for the same practitioner or room are rejected across this clinic's sites. Use **Include inactive** to find and reactivate a retired assignment. Deactivating a directory profile leaves login intact. Use **Disable** in the owner console to revoke login.
-6. For site-specific managers select a single facility in **Setup access**. They can schedule eligible clinicians from the clinic roster and manage that site's rooms, departments and services. Only all-site managers can create sites, manage global specialties and credential metadata, or invite doctors from the directory. Reception without a grant sees operational information for the primary facility. Remove a grant to stop editing on the next request.
+6. For site-specific managers select a single facility in **Manager access**. They can schedule eligible clinicians from the clinic roster and manage that site's rooms, departments and services. Only all-site managers can create sites, manage global specialties and credential metadata, or invite doctors from the directory. Reception without a grant sees operational information for the primary facility. Remove a grant to stop editing on the next request.
 
 **Rollback.** The owner can pause and resume an initialised directory for the selected clinic without losing configuration. Pause before reverting a release. Do not deploy a legacy build that lacks role checks while new directory-only accounts remain enabled. Disable those accounts and invalidate their sessions first. Keep the directory and command receipts intact for recovery.
 

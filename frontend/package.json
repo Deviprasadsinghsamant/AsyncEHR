@@ -18,7 +18,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test tests/search.test.js tests/capture.test.js tests/display.test.js tests/actions.test.js tests/features.test.js tests/order-rules.test.js tests/diagnosis.test.js tests/pharmacy.test.js tests/housekeeping.test.js",
+    "test": "node --test tests/search.test.js tests/capture.test.js tests/display.test.js tests/actions.test.js tests/features.test.js tests/order-rules.test.js tests/diagnosis.test.js tests/pharmacy.test.js tests/housekeeping.test.js tests/menu.test.js",
     "format": "prettier --write src public/sw.js build.mjs"
   }
 }

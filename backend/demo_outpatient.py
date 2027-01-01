@@ -1,6 +1,6 @@
 """Repeatable two-room demo for the local, fictional-data launcher only."""
 
-from backend.auth.staff import provision
+from backend.auth.staff import provision, staff_key
 from backend.demo import seed_directory, seed_portal
 from backend.facilities.bootstrap import practitioner_id, propose, stable
 from backend.facilities.directory import DIRECTORY_KEY
@@ -10,6 +10,7 @@ from backend.scheduling.queue import empty_live, today
 from backend.scheduling.roster import allocate
 
 CODE = "org-000000000002"
+MANAGER = "9000000068"
 
 
 DEPARTMENTS = {
@@ -21,7 +22,7 @@ DEPARTMENTS = {
 }
 
 
-def seed_operations(get, put, plan):
+def seed_operations(get, put, plan, service=""):
     if not plan or "operations" in plan:
         return
     site = plan["primary"]
@@ -42,7 +43,6 @@ def seed_operations(get, put, plan):
         ],
         1,
     ):
-        service = stable(CODE, "demo/service") if code == "OPD" else ""
         entry = dict(
             code=code,
             name=name,
@@ -51,7 +51,7 @@ def seed_operations(get, put, plan):
             price=price,
             version=i,
             active=True,
-            service=service,
+            service=service if code == "OPD" else "",
             template="",
             requirements="",
             facility=site,
@@ -81,6 +81,16 @@ def seed_parallel(root):
         provision(
             store, "9000000067", "Hema Housekeeping", "Housekeeping", "demo-visit-only"
         )
+    if MANAGER not in staff:
+        provision(store, MANAGER, "Kavya Manager", "Facility admin", "demo-visit-only")
+
+        def everywhere(get, put):
+            key, team = staff_key(MANAGER), get("org-staff")
+            put(key, dict(get(key), directoryScope="*"))
+            team[MANAGER]["directoryScope"] = "*"
+            put("org-staff", team)
+
+        store.run(everywhere)
     if "9000000078" not in staff:
         provision(store, "9000000078", "Nisha Nurse", "Nurse", "demo-visit-only")
     if "9000000077" not in store.run(lambda get, put: get("org-staff") or {}):
@@ -92,7 +102,7 @@ def seed_parallel(root):
         def upgrade(get, put):
             tx = Batch(get)
             plan = tx.get(DIRECTORY_KEY)
-            seed_operations(tx.get, tx.put, plan)
+            seed_operations(tx.get, tx.put, plan, stable(CODE, "demo/service"))
             seed_wards(tx.get, tx.put, plan, today())
             seed_expansion(tx.get, tx.put, plan)
             if plan and not plan.get("wardPilot"):
@@ -174,7 +184,7 @@ def seed_parallel(root):
             queueVisibility=True,
         )
         allocate(plan)
-        seed_operations(get, put, plan)
+        seed_operations(get, put, plan, service)
         seed_wards(get, put, plan, today())
         seed_expansion(get, put, plan)
         plan["nurses"] = {

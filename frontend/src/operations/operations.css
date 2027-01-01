@@ -161,6 +161,11 @@
 .issuedSheet {
   overflow-wrap: anywhere;
 }
+.jobSwitch [aria-pressed="true"] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
 .packageTests {
   border: 1px solid #dae6e7;
   border-radius: 14px;

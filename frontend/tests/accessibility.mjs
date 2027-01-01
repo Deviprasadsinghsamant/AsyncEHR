@@ -42,6 +42,11 @@ const visits = [
     "9000000000",
     ["/bookings", "/transfers", "/safety", "/pharmacy", "/housekeeping"],
   ],
+  [
+    second,
+    "9000000068",
+    ["/desk", "/registration", "/billing", "/desk/settings"],
+  ],
   [second, "9000000077", ["/nursing", "/safety"]],
   [second, "9000000067", ["/housekeeping"]],
   [second, "9000000061", ["/diagnostics"]],

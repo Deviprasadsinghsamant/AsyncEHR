@@ -1,5 +1,6 @@
 import { cacheName } from "../analytics/reports";
 import { site, page, base } from "./paths";
+import { deskFor } from "./jobs";
 export const portal = page === "/portal";
 export const demographics = (person) =>
   person.dob
@@ -52,6 +53,7 @@ export async function api(path, body, extra = {}) {
         : {}),
       "X-Clinic": "1",
       "X-Clinic-Protocol": "2",
+      "X-Clinic-Desk": deskFor(page, path),
       ...extra,
       "Content-Type": file ? body.type : "application/json",
     },

@@ -586,6 +586,7 @@ export function Workspace() {
           <Ledger
             {...ctx}
             report={home.report}
+            mayClose={doctor || staff.directoryScope === "*"}
             day={day}
             select={safe(refreshHome)}
           />

@@ -10,6 +10,7 @@ const operationalRoles = [
 ];
 import { useEffect, useState } from "react";
 import { api, dateText } from "../shared/api";
+import { roleName } from "../shared/jobs";
 import { site, deskPath } from "../shared/paths";
 import { Brand, Button, Field, Form, Modal, Empty } from "../shared/UI";
 import { Avatar } from "../shared/ClinicShell";
@@ -27,7 +28,7 @@ const title = {
   prescriber: "Clinician registration",
   disable: "Disable account",
   reinvite: "Replace invitation",
-  "directory-access": "Team & services access",
+  "directory-access": "Manager access",
   "pause-directory": "Pause directory",
   "resume-directory": "Resume directory",
 };
@@ -260,8 +261,7 @@ function Administration({ data, refresh, leave, changed }) {
                 </header>
                 {!team.length && (
                   <Empty>
-                    Invite your team, including a facility administrator, to get
-                    started.
+                    Invite your team, including a manager, to get started.
                   </Empty>
                 )}
                 {team.map((m) => (
@@ -270,7 +270,7 @@ function Administration({ data, refresh, leave, changed }) {
                     <div className="grow">
                       <strong>{m.name}</strong>
                       <small>
-                        {m.role} · +91 {m.phone}
+                        {roleName(m.role)} · +91 {m.phone}
                       </small>
                       {m.registration && (
                         <small>Registration {m.registration}</small>
@@ -296,7 +296,7 @@ function Administration({ data, refresh, leave, changed }) {
                       {m.role !== "Nurse" &&
                         !operationalRoles.includes(m.role) && (
                           <Button onClick={() => open("directory-access", m)}>
-                            Setup access
+                            Manager access
                           </Button>
                         )}
                       {["Doctor", "Dentist"].includes(m.role) && (
@@ -457,7 +457,10 @@ function Administration({ data, refresh, leave, changed }) {
                         "Doctor",
                         "Nurse",
                         ...operationalRoles,
-                        "Facility admin",
+                        {
+                          value: "Facility admin",
+                          label: roleName("Facility admin"),
+                        },
                         "Dentist",
                         "Reception",
                       ]}
@@ -474,7 +477,7 @@ function Administration({ data, refresh, leave, changed }) {
                             : role === "Doctor"
                               ? "Assigned outpatient care. Medical registration is required for general medicine signing."
                               : role === "Facility admin"
-                                ? "Manages setup only, without patient chart access."
+                                ? "Runs the clinic: queue, bookings, patients, billing, reports, team and settings. Cannot open clinical notes."
                                 : role === "Dentist"
                                   ? "Existing dental workspace with clinical access."
                                   : "Existing reception desk access."}
@@ -482,29 +485,43 @@ function Administration({ data, refresh, leave, changed }) {
                   </>
                 )}
                 {(action === "directory-access" ||
-                  (action === "invite" && role === "Facility admin")) && (
+                  (action === "invite" &&
+                    ["Facility admin", "Doctor", "Dentist"].includes(
+                      role,
+                    ))) && (
                   <>
                     <Field
-                      label="Manage team and services"
+                      key={role}
+                      label="Runs the clinic"
                       name="directoryScope"
                       options={
-                        action === "invite"
+                        action === "invite" && role === "Facility admin"
                           ? scopes
                           : [
-                              { value: "", label: "No setup permissions" },
-                              ...scopes,
+                              { value: "", label: "No, own work only" },
+                              ...scopes.map((x) => ({
+                                ...x,
+                                label:
+                                  "Yes, " +
+                                  (x.value === "*"
+                                    ? "every facility"
+                                    : "only " + x.label),
+                              })),
                             ]
                       }
                       defaultValue={
                         member?.directoryScope ||
-                        (action === "invite" ? "*" : "")
+                        (action === "invite" && role === "Facility admin"
+                          ? "*"
+                          : "")
                       }
                       optional
                     />
                     <small>
-                      All facilities allows initial setup, adding sites,
-                      inviting doctors and editing specialties. This does not
-                      grant chart access.
+                      A manager sets up the clinic and also covers the front
+                      desk, billing and reports. In a small clinic, give this to
+                      the doctor who runs it. It does not open other doctors'
+                      notes.
                     </small>
                   </>
                 )}

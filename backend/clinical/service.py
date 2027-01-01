@@ -5,6 +5,8 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from backend.admin.subscription import check_intake, policy
+from backend.auth.jobs import clinician
+from backend.auth.permissions import CLINICIANS
 from backend.auth.portal import grant, portal_actor
 from backend.auth.staff import authenticate, digest
 from backend.billing.ledger import bill, close_day, day_view
@@ -62,6 +64,9 @@ def audit(tx, actor, action, patient, now, target=""):
         at=now.isoformat(),
         target=target,
     )
+    if "post" in actor:
+        # Which of their jobs this person was doing.
+        item["job"] = actor["role"]
     tx.put("audit-" + uuid4().hex, item)
     if patient:
         key = "access-" + patient
@@ -70,35 +75,54 @@ def audit(tx, actor, action, patient, now, target=""):
         tx.put(key, log)
 
 
+def treated(item, actor):
+    """A doctor who also runs the desk reads what they wrote themselves, and every
+    record when no other doctor works at the clinic."""
+    if not clinician(actor):
+        return False
+    # Older timeline entries carry only the author's name.
+    mine = (
+        item["actor"] == actor["id"]
+        if "actor" in item
+        else item.get("author") == actor["name"]
+    )
+    return mine or bool(actor.get("sole"))
+
+
+FOR_DOCTORS = (
+    "Visit",
+    "Specialty summary",
+    "Procedure",
+    "Summary",
+    "Discharge",
+    "Referral outcome",
+    "Referral letter",
+    "Transfer letter",
+    "Referral received",
+    "Referral reply",
+    "Imported summary",
+    "Prescription",
+    "Pharmacy bill",
+    "Pharmacy credit note",
+    "Image",
+    "Report",
+    "Result",
+    "Addendum",
+    private.KIND,
+)
+
+
 def visible(item, actor):
     if item.get("authorOnly") and actor["role"] != "Patient":
         return private.readable(item, actor)
     if actor["role"] == "Doctor":
-        return item["kind"] in (
-            "Visit",
-            "Specialty summary",
-            "Procedure",
-            "Summary",
-            "Discharge",
-            "Referral outcome",
-            "Referral letter",
-            "Transfer letter",
-            "Referral received",
-            "Referral reply",
-            "Imported summary",
-            "Prescription",
-            "Pharmacy bill",
-            "Pharmacy credit note",
-            "Image",
-            "Report",
-            "Result",
-            "Addendum",
-            private.KIND,
-        )
+        return item["kind"] in FOR_DOCTORS
     if actor["role"] == DENTIST:
         return True
     if actor["role"] == "Reception":
-        return item["kind"] in FINANCIAL
+        return item["kind"] in FINANCIAL or (
+            item["kind"] in FOR_DOCTORS and treated(item, actor)
+        )
     scope = actor["scope"]
     if item.get("patientOnly") and scope != "Patient":
         return False
@@ -298,7 +322,7 @@ def write(tx, actor, cmd, now, demo):
         }
     if action == "resolve" and doctor:
         return {"patient": resolve_task(tx, d, actor, now)}
-    if action == "close-day" and doctor:
+    if action == "close-day" and not portal:
         close_day(tx, d, actor, now)
         return {}
     if action == "register" and doctor:
@@ -695,6 +719,14 @@ def perform(store, cookie, cmd, portal=False, demo=False, scoped=None):
             if portal
             else authenticate(tx.get, cookie, directory=bool(scoped))
         )
+        if not portal and "post" in actor and clinician(actor):
+            actor["sole"] = (
+                sum(
+                    m["enabled"] and m["role"] in CLINICIANS
+                    for m in tx.get("org-staff", {}).values()
+                )
+                == 1
+            )
         if scoped:
             row = encounters.owned(tx, actor, scoped, now)
             forms.privileged(tx, row, actor, now)
@@ -817,8 +849,9 @@ def perform(store, cookie, cmd, portal=False, demo=False, scoped=None):
                     "Clinician required.",
                     403,
                 )
+                # The doctor who runs a small clinic has nobody else to record it.
                 if (
-                    actor["role"] == DENTIST
+                    (actor["role"] == DENTIST or actor.get("directoryScope") == "*")
                     and cmd.data.get("registration")
                     and not actor.get("registration")
                 ):
@@ -826,7 +859,7 @@ def perform(store, cookie, cmd, portal=False, demo=False, scoped=None):
                     require(
                         any(c.isdigit() for c in registration)
                         and registration.isprintable(),
-                        "Enter your dental council registration number.",
+                        "Enter your council registration number.",
                     )
                     staff_key = cookie.partition(".")[0]
                     account = tx.get(staff_key)

@@ -13,10 +13,11 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from fastapi import HTTPException
 
+from backend.auth import jobs
 from backend.auth.guard import external
 from backend.auth.permissions import LEGACY, STAFF_ROLES, workspace
 from backend.infrastructure.storage import configured_store
-from backend.scheduling.queue import phone_number
+from backend.scheduling.queue import phone_number, today
 
 
 class Hasher(PasswordHasher):
@@ -70,6 +71,8 @@ def provision(store, phone, name, role, password, replace=False, *, owner=False)
             failures=[],
             enabled=True,
         )
+        if old and old.get("jobs"):
+            user["jobs"] = old["jobs"]
         if old and role == old["role"] and "directoryScope" in old:
             user["directoryScope"] = old["directoryScope"]
         elif role == "Facility admin":
@@ -78,7 +81,7 @@ def provision(store, phone, name, role, password, replace=False, *, owner=False)
         if not owner:
             roster[phone_number(phone)] = {
                 k: user[k]
-                for k in ("id", "name", "role", "enabled", "directoryScope")
+                for k in ("id", "name", "role", "enabled", "directoryScope", "jobs")
                 if k in user
             }
             put("org-staff", roster)
@@ -215,6 +218,15 @@ def authenticate(get, cookie, logout=None, *, directory=False, owner=False):
     key, user, mark = session(get, cookie)
     if not logout and mark in user.get("locked", []):
         raise HTTPException(423, "Screen locked. Enter your password to continue.")
+    actor = {
+        k: user[k]
+        for k in ("id", "name", "role", "registration", "directoryScope")
+        if user.get(k)
+    }
+    day = str(today().date())
+    extra = jobs.current(user.get("jobs"), day)
+    if extra:
+        actor["jobs"] = extra
     if logout:
         del user["sessions"][mark]
         logout(key, user)
@@ -224,7 +236,12 @@ def authenticate(get, cookie, logout=None, *, directory=False, owner=False):
     elif directory:
         if user["role"] not in STAFF_ROLES:
             raise HTTPException(403, "Staff access required.")
+        return jobs.at_desk(actor, day)
     elif user["role"] not in LEGACY:
+        # The patient list and the ledger cover the whole clinic.
+        actor = jobs.front(actor, day)
+        if actor["role"] in LEGACY and "*" in actor["where"]:
+            return actor
         raise HTTPException(
             403,
             "Workspace unavailable.",
@@ -237,11 +254,7 @@ def authenticate(get, cookie, logout=None, *, directory=False, owner=False):
                 else "directory"
             },
         )
-    return {
-        k: user[k]
-        for k in ("id", "name", "role", "registration", "directoryScope")
-        if user.get(k)
-    }
+    return actor
 
 
 if __name__ == "__main__":

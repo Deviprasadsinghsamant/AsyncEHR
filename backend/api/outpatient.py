@@ -5,6 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
+from backend.auth.jobs import beside
 from backend.auth.permissions import CLINICIANS, require_access
 from backend.auth.staff import authenticate, digest
 from backend.clinical import forms, intake, quality, referrals
@@ -390,10 +391,26 @@ def outpatient(store, cookie, demo, clock):
     history(router, run, Mutation, store, demo, ward_gate, services_gate)
     from backend.api.bookings import mount as bookings
 
-    bookings(router, run, Mutation)
+    def at_front(request, fn, command=None, recheck=None, **options):
+        """The same routes, for people who also run the front desk."""
+
+        def wear(f):
+            return lambda tx, actor, plan, now: f(
+                tx, beside(actor, str(now.date())), plan, now
+            )
+
+        return run(
+            request,
+            wear(fn),
+            command,
+            recheck=wear(recheck) if recheck else None,
+            **options,
+        )
+
+    bookings(router, at_front, Mutation)
     from backend.api.transfers import mount as transfers
 
-    transfers(router, run, Mutation)
+    transfers(router, at_front, Mutation)
     from backend.api.safety import mount as safety
 
     safety(router, run, Mutation)

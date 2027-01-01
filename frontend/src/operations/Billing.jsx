@@ -153,7 +153,7 @@ function Transaction({ action, account: a, submit }) {
     </Form>
   );
 }
-function Shift({ data, supervisor, staff, submit, load, active, select }) {
+function Shift({ data, staff, submit, load, active, select }) {
   const s = data.shift;
   return (
     <section className="card stack">
@@ -216,19 +216,16 @@ function Shift({ data, supervisor, staff, submit, load, active, select }) {
           </details>
         </>
       )}
-      {s.state === "Variance" &&
-        supervisor &&
-        s.operator !== staff.id &&
-        s.countedBy !== staff.id && (
-          <Form
-            label="Approve variance"
-            submit={(d) =>
-              submit("approve", { ...d, shift: s.id, version: s.version })
-            }
-          >
-            <Field name="reason" label="Approval note" />
-          </Form>
-        )}
+      {data.mayApprove && (
+        <Form
+          label="Approve variance"
+          submit={(d) =>
+            submit("approve", { ...d, shift: s.id, version: s.version })
+          }
+        >
+          <Field name="reason" label="Approval note" />
+        </Form>
+      )}
       <h3>Postings</h3>
       {data.items.map((x) => (
         <article key={x.id} className="line">
@@ -245,7 +242,7 @@ function Shift({ data, supervisor, staff, submit, load, active, select }) {
     </section>
   );
 }
-export function Billing({ initial, query, post, busy, staff, today }) {
+export function Billing({ initial, query, post, busy, staff, today, off }) {
   const supervisor = staff.role === "Finance supervisor";
   const [tab, choose] = useState("Accounts"),
     [data, set] = useState(),
@@ -291,7 +288,8 @@ export function Billing({ initial, query, post, busy, staff, today }) {
   useEffect(() => {
     if (initial?.kind === "account") load("Accounts", -1, initial.id);
     else if (initial?.kind === "shift") load("Shifts", -1, initial.id);
-    else if (initial?.kind === "tariff" && supervisor) load("Tariffs");
+    // Nothing else works until someone in charge has switched billing on.
+    else if ((off || initial?.kind === "tariff") && supervisor) load("Tariffs");
     else load();
   }, [initial]);
   async function manage(action, d) {
@@ -398,7 +396,7 @@ export function Billing({ initial, query, post, busy, staff, today }) {
       {shift && (
         <Shift
           data={shift}
-          {...{ supervisor, staff, active }}
+          {...{ staff, active }}
           load={(page) => load("Shifts", page, shift.shift.id)}
           submit={manage}
           select={(s) => {

@@ -1,6 +1,6 @@
 """Resolve named outpatient duties against current staff, never display labels."""
 
-from backend.auth.permissions import CLINICIANS
+from backend.auth.jobs import clinician, covers
 from backend.facilities.bootstrap import people, stable
 from backend.facilities.directory import DIRECTORY_KEY, joined
 from backend.infrastructure.tenants import clinic, default_id
@@ -34,8 +34,10 @@ def roster(tx, day, actor):
         provider = rows[duty["practitioner"]]
         site, room, service = (rows[duty[k]] for k in ("facility", "room", "service"))
         specialty = rows[service["specialty"]]
-        own = actor["role"] in CLINICIANS and provider["account"] == actor["id"]
-        if not own and actor["role"] not in ("Reception", "Patient"):
+        own = clinician(actor) and provider["account"] == actor["id"]
+        if not own and not (
+            actor["role"] in ("Reception", "Patient") and covers(actor, site["id"])
+        ):
             continue
         state = duty["state"]
         if not all(

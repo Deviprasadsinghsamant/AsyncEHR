@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta
 
+from backend.auth.jobs import front, reception
 from backend.auth.permissions import CLINICIANS, allow
 from backend.clinical.records import as_date, check, record_key, ref, require, string
 from backend.features import policy as features
@@ -30,8 +31,9 @@ def desks(tx, actor, plan, now):
         for k, r in plan.get("items", {}).items()
         if r["kind"] == "facility" and r["active"]
     }
-    if actor["role"] == "Reception":
-        keys = {x["facility"] for x in roster(tx, now.date(), actor).values()}
+    if reception(actor):
+        desk = front(actor, str(now.date()))
+        keys = {x["facility"] for x in roster(tx, now.date(), desk).values()}
     elif actor["role"] in (*CLINICIANS, *OPERATOR):
         keys = set(sites(tx, actor, plan, now))
     else:
@@ -50,7 +52,7 @@ def enter(tx, actor, plan, now, site, setup=False):
     )
     check(
         plan.get("operations", {}).get(site, {}).get("enabled"),
-        "The finance supervisor must activate diagnostics at this facility first.",
+        "Tests are not switched on here yet. A manager or finance supervisor does this in Billing, under Tariffs.",
     )
     return site in booking
 
@@ -61,7 +63,7 @@ def order(tx, site, actor, key, now):
         row
         and row["facility"] == site
         and row["destination"] == "In-house"
-        and (actor["role"] == "Reception" or dx.assigned(row, actor, now, tx)),
+        and (reception(actor) or dx.assigned(row, actor, now, tx)),
         "Order unavailable.",
         403,
     )
@@ -70,7 +72,11 @@ def order(tx, site, actor, key, now):
 
 def hides(actor, requester):
     # A doctor sees that a time is taken, but not another doctor's patient.
-    return actor["role"] in CLINICIANS and requester != actor["id"]
+    return (
+        actor["role"] in CLINICIANS
+        and requester != actor["id"]
+        and not reception(actor)
+    )
 
 
 def queue(room, day, entries, actor):

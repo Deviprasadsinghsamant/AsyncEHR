@@ -371,3 +371,43 @@
   color: #8c1d18;
   font-size: 0.85rem;
 }
+
+.navMore {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+}
+.navMore summary {
+  cursor: pointer;
+  list-style: none;
+}
+.navMore summary::-webkit-details-marker {
+  display: none;
+}
+.navMore summary .icon:last-child {
+  margin-left: auto;
+  width: 15px;
+  height: 15px;
+}
+.navMore[open] summary .icon:last-child {
+  transform: rotate(180deg);
+}
+.navMore a.navItem,
+.navMore button.navItem {
+  width: 100%;
+  box-sizing: border-box;
+  padding-left: 24px;
+}
+.mainNav .navItem.reportLink {
+  margin-top: 6px;
+}
+.reportChoices .btn {
+  justify-content: flex-start;
+  text-align: left;
+  gap: 14px;
+  padding: 14px;
+}
+.reportChoices .btn span,
+.reportChoices .btn small {
+  display: block;
+}

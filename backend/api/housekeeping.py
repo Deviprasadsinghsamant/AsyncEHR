@@ -4,9 +4,9 @@ from fastapi import Request
 
 from backend.clinical.records import check, ref
 from backend.clinical.service import audit
+from backend.facilities import crew
 from backend.features import policy
 from backend.housekeeping import linen, places, report, rounds, waste
-from backend.safety.register import names
 
 FEATURE = "facility.housekeeping"
 # Recording finished work, corrections and hand-overs continue when the feature is off.
@@ -26,18 +26,6 @@ LEADS = (
 # These also need to know who asked or recorded.
 OWN = {"cancel": rounds.cancel, "undo": rounds.undo}
 WORK = {**rounds.ACTIONS, **linen.ACTIONS, **waste.ACTIONS, **OWN, "bed": None}
-
-
-def home(tx, actor, plan, now):
-    """Every staff member may open the page, because anyone may ask for cleaning."""
-    sites = names(plan)
-
-    def first(k):
-        # Places where this person works come before the others.
-        held = places.rights(actor, plan, k, now, tx.get("house-" + k))
-        return "work" not in held, sites[k].casefold(), k
-
-    return dict(staff=actor, sites={k: sites[k] for k in sorted(sites, key=first)})
 
 
 def look(tx, actor, plan, site, now, held, action, d, wards):
@@ -94,10 +82,10 @@ def mount(router, run, mutation, wards):
         def invoke(tx, actor, plan, now):
             d = cmd.data
             if cmd.action == "home":
-                return home(tx, actor, plan, now)
+                return crew.home(tx, actor, plan, now, "house-")
             site = ref(d.get("facility"))
             house = tx.get("house-" + site)
-            held = places.rights(actor, plan, site, now, house)
+            held = crew.rights(actor, plan, site, now, house)
             return look(tx, actor, plan, site, now, held, cmd.action, d, wards())
 
         return run(request, invoke)
@@ -107,7 +95,7 @@ def mount(router, run, mutation, wards):
         def allowed(tx, actor, plan, now):
             check(cmd.action in SETUP or cmd.action in WORK, "Unsupported action.", 422)
             site = ref(cmd.data.get("facility"))
-            held = places.rights(actor, plan, site, now, tx.get("house-" + site))
+            held = crew.rights(actor, plan, site, now, tx.get("house-" + site))
             if cmd.action in SETUP:
                 places.permit(held, "manage")
             elif cmd.action in LEADS:

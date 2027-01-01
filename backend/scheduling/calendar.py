@@ -2,6 +2,7 @@
 
 from uuid import uuid4
 
+from backend.auth.jobs import covers
 from backend.clinical.records import intake_chart, string, sync_booking
 from backend.facilities.directory import DIRECTORY_KEY
 from backend.scheduling.queue import check, day_key, empty_day, find, minutes, person
@@ -93,7 +94,8 @@ def existing(tx, cmd, actor):
     record = tx.get(day_key(cmd.day), empty_day())
     a = find(record["appointments"], cmd.id)
     check(
-        actor["role"] == "Reception" or a.get("providerId") == actor["id"],
+        (actor["role"] == "Reception" and covers(actor, a.get("facility", "")))
+        or a.get("providerId") == actor["id"],
         "Appointment unavailable.",
         403,
     )

@@ -60,6 +60,8 @@ PHASES = [
     "business",
     "support",
     "features",
+    "showcase",
+    "jobs",
 ]
 LEGACY = ["clinic", "records", "notifications", "pilot", "continuity", "organisation"]
 
@@ -108,8 +110,10 @@ def check_emulator():
             from tests import (
                 test_clinic,
                 test_facilities,
+                test_jobs,
                 test_outpatient,
                 test_records,
+                test_showcase,
             )
 
             store = IsolatedCloudStore
@@ -120,6 +124,8 @@ def check_emulator():
                 patch.object(test_records, "LocalStore", store),
                 patch.object(test_facilities, "LocalStore", store),
                 patch.object(test_outpatient, "LocalStore", store),
+                patch.object(test_showcase, "LocalStore", store),
+                patch.object(test_jobs, "LocalStore", store),
                 patch.object(demo_outpatient, "LocalStore", store),
                 patch.object(demo_pharmacy, "LocalStore", store),
                 patch.object(demo_housekeeping, "LocalStore", store),
@@ -137,6 +143,10 @@ def check_emulator():
                             if "--pharmacy" in sys.argv
                             else ["housekeeping"]
                             if "--housekeeping" in sys.argv
+                            else ["showcase"]
+                            if "--showcase" in sys.argv
+                            else ["jobs", "organisation"]
+                            if "--jobs" in sys.argv
                             else ["clinical_quality"]
                             if "--quality" in sys.argv
                             else ["interoperability"]

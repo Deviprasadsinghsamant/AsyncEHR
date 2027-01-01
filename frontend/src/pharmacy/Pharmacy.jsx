@@ -133,7 +133,6 @@ function Shop({ facility, home, tab, target, loaded }) {
       {tab === "Buying" && (
         <Buying
           {...shared}
-          me={home.staff.id}
           target={Object.hasOwn(home.sites, target) ? "" : target}
         />
       )}

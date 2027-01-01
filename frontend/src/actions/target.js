@@ -1,8 +1,10 @@
+import { chooseDesk } from "../shared/jobs";
 import { site } from "../shared/paths";
 
 // Carry only opaque references between screens. The destination reauthorises every read.
 export function goToWork(row) {
-  const { kind, id, lane, ward, module, facility, dental, tab } = row;
+  const { kind, id, lane, ward, module, facility, dental, tab, job } = row;
+  if (kind === "order") chooseDesk(job);
   const pages = {
     order: "/diagnostics",
     booking: "/bookings",

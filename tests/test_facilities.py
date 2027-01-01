@@ -80,13 +80,14 @@ class DirectoryTests(unittest.TestCase):
 
     def test_two_doctors_scheduling_and_legacy_isolation(self):
         self.assertEqual(self.owner.get(PATH).status_code, 401)
-        for client in (self.admin, self.doctor):
-            self.assertEqual(client.get("/api/board").status_code, 403)
+        # A manager works the desk. A doctor needs several-doctor queues first.
+        for client, status in ((self.admin, 200), (self.doctor, 403)):
+            self.assertEqual(client.get("/api/board").status_code, status)
             self.assertEqual(
                 client.post(
                     "/api/care", json={"action": "home", "request_id": str(uuid4())}
                 ).status_code,
-                403,
+                status,
             )
         self.assertEqual(self.dentist.get("/api/board").status_code, 200)
         self.assertEqual(self.desk.get("/api/board").status_code, 200)

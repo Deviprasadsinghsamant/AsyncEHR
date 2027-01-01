@@ -1,5 +1,6 @@
 """One facility boundary for diagnostic and cash desk reads and commands."""
 
+from backend.auth import jobs
 from backend.auth.permissions import CLINICIANS
 from backend.billing import accounts, reconciliation
 from backend.clinical.records import (
@@ -29,6 +30,19 @@ from backend.operations.common import (
 )
 
 
+def tests(actor, day):
+    """The jobs this person can switch between in Tests, their own first."""
+    own = actor.get("post", actor["role"])
+    found = [] if own not in (*CLINICIANS, *OPERATOR, VERIFY) else [("", own)]
+    for name in ("laboratory", "imaging", "results"):
+        (job,) = jobs.DESKS[name]
+        if job != own and jobs.places(actor, job, day):
+            found.append((name, job))
+    return [
+        dict(desk=name, job=job, active=job == actor["role"]) for name, job in found
+    ]
+
+
 def read(tx, actor, plan, now, action, d):
     choices = sites(tx, actor, plan, now)
     diagnostic = actor["role"] in (*CLINICIANS, *OPERATOR, VERIFY)
@@ -47,6 +61,12 @@ def read(tx, actor, plan, now, action, d):
                 "Dentist",
             ),
             desk="diagnostics" if diagnostic else "billing",
+            desks=tests(actor, str(now.date())) if diagnostic else [],
+            off=[
+                k
+                for k in choices
+                if not plan.get("operations", {}).get(k, {}).get("enabled")
+            ],
             today=str(now.date()),
         )
     site = ref(d.get("facility"))
@@ -67,7 +87,7 @@ def read(tx, actor, plan, now, action, d):
         }
     check(
         enabled,
-        "The finance supervisor must activate diagnostics and billing at this facility first.",
+        "Billing and tests are not switched on here yet. A manager or finance supervisor does this in Billing, under Tariffs.",
     )
     page = integer(d.get("page", -1), 10000000, -1)
     check(
@@ -126,7 +146,11 @@ def read(tx, actor, plan, now, action, d):
             "Select your own till.",
             403,
         )
-        return dict(shift=s, **listing(tx, "postings-" + s["id"], page))
+        return dict(
+            shift=s,
+            mayApprove=accounts.approver(tx, s, actor, str(now.date())),
+            **listing(tx, "postings-" + s["id"], page),
+        )
     if action == "search":
         return dict(
             items=[
@@ -159,7 +183,8 @@ def execute(tx, actor, plan, now, action, d):
     if action == "grant":
         return setup(tx, plan, site, actor, now, d)
     check(site in sites(tx, actor, plan, now), "No active coverage.", 403)
-    config = plan.get("operations", {}).get(site, {})
+    # A manager may be the first to work here, before anyone was given access.
+    config = plan.setdefault("operations", {}).setdefault(site, {"grants": {}})
     if action in ("activate", "tariff", "rollout"):
         check(
             actor["role"] == SUPERVISOR and not plan.get("paused"),

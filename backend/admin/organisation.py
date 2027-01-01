@@ -43,6 +43,7 @@ def summary(user):
             "registration",
             "expires",
             "directoryScope",
+            "jobs",
         )
         if k in user
     }
@@ -215,7 +216,13 @@ def manage(tx, actor, data):
                 )
         target = user["id"]
         if action == "directory-access" or (
-            action == "invite" and user["role"] == "Facility admin"
+            action == "invite"
+            and (
+                user["role"] == "Facility admin"
+                # A doctor who will also run the clinic.
+                or user["role"] in features.CLINICAL
+                and data.get("directoryScope")
+            )
         ):
             check(
                 not workspace(user["role"]),

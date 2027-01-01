@@ -17,6 +17,30 @@ The front desk handles interruptions throughout the day. Keep the person in the 
 | [Schedule](../frontend/src/desk/Schedule.jsx) | Shared week picker and appointment views |
 | [Dashboard](../frontend/src/analytics/Dashboard.jsx) | On-demand reports and per-session history |
 
+## Who sees what in the menu
+
+Each role sees its own daily work. Being allowed to open a page is not a reason to list it. The table lives in `staffMenu` in [navigation](../frontend/src/shared/navigation.js), and hiding an entry never changes what the server allows.
+
+| Role | Always shown | Under **More tools** |
+| --- | --- | --- |
+| Doctor | Overview, queue, appointments, history, results, referrals | Nursing intake, tests, codes, safety, team |
+| Dentist | The same with patients and inbox | History, nursing intake, tests, availability, catalogue, codes, safety, team |
+| Reception | Overview, queue, appointments, patients, registration, tests, referrals, ledger | History, availability |
+| Nurse | Nursing intake | |
+| Lab and imaging operator | Orders and results, tests | |
+| Result verifier | Orders and results | |
+| Cashier | Billing | |
+| Finance supervisor | Billing, pharmacy | |
+| Pharmacist, housekeeping | Their own page | |
+| Manager (Facility admin) | Overview, queue, appointments, patients, registration, billing, every service and every setting. No clinical notes | |
+| Doctor or dentist who runs the clinic | Their own list above, with **Front desk & billing** and **Manage clinic** as closed groups | |
+| Anyone given extra work | Their own list, plus the pages of that work. See [One person, several jobs](38-one-person-several-jobs.md) | |
+
+- **Manage clinic** holds team, registration, ledger, KPIs, codes, safety, pharmacy and housekeeping. Only managers see it, as one closed line under their own work. A dentist working alone is the manager.
+- **Report a problem** is open to all staff where several people work in parallel. It leads to an unsafe event, a cleaning request or app support.
+- Ward census and hospital services appear only where wards are on.
+- Put a new page in the one or two roles that use it daily. Use **Manage clinic** for its settings and **Pending actions** to bring anyone else to it.
+
 ## Interaction conventions
 
 - Use one primary action per task. Keep the patient's name and token in view when changing queue status. Confirm actions that end a visit or cancel an appointment.

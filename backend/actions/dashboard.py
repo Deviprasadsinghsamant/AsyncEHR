@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from fastapi import HTTPException, Query, Request
 
+from backend.auth import jobs
 from backend.auth.permissions import CLINICIANS, LEGACY, allow
 from backend.clinical import intake
 from backend.clinical.records import check
@@ -15,6 +16,62 @@ from backend.scheduling.roster import roster
 from backend.wards import directory, rollout, views
 
 from .projections import finance, orders, page
+
+
+def positions(tx, actor, plan, day):
+    """The same person in each of their jobs.
+
+    A manager can always work the front desk and the billing desk. Their own list
+    shows that work only while nobody else in the clinic does it.
+    """
+    found = [actor]
+    if not plan.get("outpatientV2"):
+        return found
+    for job in jobs.GIVEN:
+        if job != actor["role"] and jobs.places(actor, job, day, implied=False):
+            found.append(jobs.act_as(actor, (job,), day, implied=False))
+    held = {x["role"] for x in found}
+
+    def alone(site, *names):
+        return not any(
+            jobs.others(tx, plan, actor, name, site, day, implied=False)
+            for name in names
+        )
+
+    for job, names in (
+        (jobs.FRONT, (jobs.FRONT,)),
+        (jobs.SUPERVISOR, FINANCE),
+    ):
+        if held & set(names) or not jobs.places(actor, job, day):
+            continue
+        where = [
+            k
+            for k, r in plan["items"].items()
+            if r["kind"] == "facility"
+            and r["active"]
+            and allow(actor, "directory.manage", k)
+            and alone(k, *names)
+        ]
+        if where:
+            found.append(dict(actor, role=job, post=actor["role"], where=where))
+    return found
+
+
+def merge(views):
+    """One list. The same task is shown once, for the first job it belongs to."""
+    items, more = {}, {}
+    for view in views:
+        for x in view.items:
+            old = items.get(x["key"])
+            if old and (old["title"] == x["title"] or x["kind"] == "queue"):
+                continue
+            if old:
+                x = dict(x, key=x["key"] + ":" + view.role)
+            if "post" in view.actor:
+                x = dict(x, job=view.role)
+            items[x["key"]] = x
+        more.update({x["source"]: x for x in view.more})
+    return list(items.values()), list(more.values())
 
 
 class Worklist:
@@ -342,7 +399,22 @@ class Worklist:
                         not self.source,
                     )
                 else:
-                    finance(self.actor, k, rows, self.add)
+                    finance(
+                        self.actor,
+                        k,
+                        rows,
+                        self.add,
+                        # Nobody else may approve a till, so its own cashier does.
+                        k == "shifts"
+                        and not jobs.others(
+                            self.tx,
+                            self.plan,
+                            self.actor,
+                            jobs.SUPERVISOR,
+                            site,
+                            self.today,
+                        ),
+                    )
 
     def pharmacy(self):
         """Prescriptions to fill today, and orders and tills to approve."""
@@ -520,11 +592,16 @@ def mount(router, run, store, demo, ward_gate, service_gate):
         before: int = Query(10000000, ge=0, le=10000000),
     ):
         def read(tx, actor, plan, now):
-            view = Worklist(tx, actor, plan, now, source, before)
-            view.clinic()
-            view.bookings()
-            view.operations()
-            view.pharmacy()
+            views = [
+                Worklist(tx, x, plan, now, source, before)
+                for x in positions(tx, actor, plan, str(now.date()))
+            ]
+            for view in views:
+                view.clinic()
+                view.bookings()
+                view.operations()
+                view.pharmacy()
+            view = views[0]
             if (
                 plan.get("outpatientV2")
                 and plan.get("wardPilot")
@@ -543,17 +620,19 @@ def mount(router, run, store, demo, ward_gate, service_gate):
                         continue
                     collect(config)
             check(
-                not source or source in view.sources,
+                not source or any(source in x.sources for x in views),
                 "Access changed. Refresh pending actions.",
                 403,
             )
-            if view.items:
+            items, more = merge(views)
+            if items:
                 audit(tx, actor, "pending-actions", "", now, source or "overview")
             return dict(
-                items=view.items,
-                workflow=view.workflow,
-                warnings=view.warnings,
-                more=view.more,
+                items=items,
+                workflow=view.workflow
+                or next((x.workflow for x in views if x.workflow), None),
+                warnings=list(dict.fromkeys(w for x in views for w in x.warnings)),
+                more=more,
                 asOf=now.isoformat(),
                 today=view.today,
                 actor=actor["id"],

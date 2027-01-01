@@ -214,6 +214,14 @@ export const teams = [
     tour: "Pending actions",
     items: [
       [
+        "One login for a small clinic",
+        "A doctor who runs the clinic treats patients, works the desk and takes payments in one place.",
+      ],
+      [
+        "A menu for each job",
+        "Everyone sees the pages they use. Give someone extra work until a date you choose.",
+      ],
+      [
         "Team and services",
         "Departments, rooms, specialties, services and fees.",
       ],
@@ -226,7 +234,7 @@ export const teams = [
         "Several branches",
         "Each location has its own rooms, staff and queues.",
       ],
-      ["Access control", "Give access by role and location, with an end date."],
+      ["Access control", "Set access by role and by location."],
       [
         "Records export",
         "If you leave, you get your records in files you can open yourself.",

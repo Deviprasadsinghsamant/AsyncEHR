@@ -3,6 +3,7 @@
 import json
 from uuid import uuid4
 
+from backend.auth.jobs import front, reception
 from backend.auth.permissions import allow, require_access
 from backend.auth.staff import digest
 from backend.facilities.bootstrap import people, propose
@@ -142,7 +143,11 @@ def page(plan, rows, actor, day, offset, limit, token):
         if any(r["id"] == plan["primary"] for r in items)
         else None,
         "today": day,
-        "staff": {"name": actor["name"], "role": actor["role"]},
+        "staff": {
+            k: actor[k]
+            for k in ("name", "role", "directoryScope", "jobs")
+            if actor.get(k)
+        },
         "manage": bool(scope),
         "hospitalSetup": bool(scope) and hospital_enabled(False),
         "allSites": full,
@@ -151,7 +156,8 @@ def page(plan, rows, actor, day, offset, limit, token):
         "economicalQueue": bool(plan.get("economicalQueue")),
         "pausedCare": bool(plan.get("pausedCare")),
         "desk": allow(actor, "legacy")
-        or (actor["role"] == "Doctor" and bool(plan.get("outpatientV2"))),
+        or (actor["role"] == "Doctor" and bool(plan.get("outpatientV2")))
+        or (bool(plan["revision"]) and reception(front(actor, day))),
         "items": items[offset : offset + limit],
         "token": stamp,
         "nextOffset": offset + limit if len(items) > offset + limit else None,

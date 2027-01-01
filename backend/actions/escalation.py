@@ -1,6 +1,7 @@
 """One generic reminder per recipient/day. The live worklist remains authoritative."""
 
 from backend.actions.routing import Routing, tasks
+from backend.auth.jobs import places
 from backend.facilities.directory import DIRECTORY_KEY
 from backend.operations.common import VERIFY
 
@@ -25,7 +26,9 @@ def recipients(tx, instant):
             result.update(
                 k
                 for k, x in router.people.items()
-                if x["role"] == "Reception" or x.get("directoryScope") in ("*", site)
+                if x["role"] == "Reception"
+                or x.get("directoryScope") in ("*", site)
+                or places(x, "Reception", router.day)
             )
     # Rotate due pages instead of reading every clinic order or every site every tick.
     sites = sorted(
@@ -51,7 +54,8 @@ def recipients(tx, instant):
     verifiers = {
         uid
         for uid, p in router.people.items()
-        if p["role"] == VERIFY and grants.get(uid, "") >= router.day
+        if (p["role"] == VERIFY and grants.get(uid, "") >= router.day)
+        or {"*", site} & places(p, VERIFY, router.day)
     }
     for row in tx.get(key + "-" + page, {}).values():
         review = row["review"] in ("Pending", "Acknowledged", "Awaiting verification")

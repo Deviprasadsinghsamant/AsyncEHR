@@ -4,6 +4,7 @@ from datetime import date
 
 from backend.admin.subscription import check_intake, notice, policy
 from backend.admin.support import manages
+from backend.auth.jobs import clinician, covers
 from backend.auth.staff import digest
 from backend.clinical.records import intake_chart, sync_booking
 from backend.facilities.directory import DIRECTORY_KEY
@@ -60,13 +61,19 @@ def board(tx, actor, live, day, now, requested, demo):
         requested
         if requested in lanes
         else next(
-            (k for k, v in lanes.items() if v["state"] == "Active"),
+            (
+                k
+                # A doctor who also runs the desk starts on their own queue.
+                for k, v in sorted(lanes.items(), key=lambda x: not x[1]["canStart"])
+                if v["state"] == "Active"
+            ),
             next(iter(lanes), ""),
         )
     )
     head = tx.get("lane-" + key, empty_live()) if key else empty_live()
     data = tx.get(day_key(day), empty_day())
     reception = actor["role"] == "Reception"
+    unplaced = reception and covers(actor, "*")
     appointments = [
         a
         for a in data["appointments"]
@@ -74,7 +81,7 @@ def board(tx, actor, live, day, now, requested, demo):
             a.get("assignment") == key
             and (reception or a.get("providerId") == actor["id"])
         )
-        or (reception and a.get("assignment") not in lanes)
+        or (unplaced and a.get("assignment") not in lanes)
     ]
     closed = [
         t
@@ -83,9 +90,9 @@ def board(tx, actor, live, day, now, requested, demo):
             t.get("assignment") == key
             and (reception or t.get("providerId") == actor["id"])
         )
-        or (reception and t.get("assignment") not in lanes)
+        or (unplaced and t.get("assignment") not in lanes)
     ]
-    if actor["role"] == "Dentist":
+    if "Dentist" in (actor["role"], actor.get("post")):
         reminders = [
             x["due"]
             for x in tx.get("inbox", {}).get("items", [])
@@ -122,9 +129,9 @@ def board(tx, actor, live, day, now, requested, demo):
         else [],
         closed=closed,
         appointments=appointments,
-        unfinished=[]
-        if reception
-        else list(tx.get("unfinished-" + actor["id"], {}).values()),
+        unfinished=list(tx.get("unfinished-" + actor["id"], {}).values())
+        if clinician(actor)
+        else [],
     )
 
 

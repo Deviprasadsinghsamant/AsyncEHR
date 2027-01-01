@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 
+from backend.auth.jobs import front, places
 from backend.auth.permissions import CLINICIANS, allow
 from backend.clinical.records import as_date, check, find, ref, require, string
 from backend.facilities.directory import DIRECTORY_KEY
@@ -70,17 +71,28 @@ class Routing:
             and a["state"] == "Active"
             and (not service or a["service"] == service)
         }
+        found = {
+            uid: r["name"]
+            for uid, r in self.people.items()
+            if (
+                r["role"] in roles
+                and (
+                    uid in eligible
+                    if roles == CLINICIANS
+                    else grants.get(uid, "") >= self.day
+                    if roles == FINANCE
+                    else True
+                )
+            )
+            or any({"*", site} & places(r, job, self.day, False) for job in roles)
+        }
+        if found or roles == CLINICIANS:
+            return found
+        # Nobody holds this job here, so the facility's managers answer.
         return {
             uid: r["name"]
             for uid, r in self.people.items()
-            if r["role"] in roles
-            and (
-                uid in eligible
-                if roles == CLINICIANS
-                else grants.get(uid, "") >= self.day
-                if roles == FINANCE
-                else True
-            )
+            if r.get("directoryScope") in ("*", site)
         }
 
     def status(self, row):
@@ -105,7 +117,7 @@ class Routing:
         late = row["due"] < self.day
         offered = offer.get("to") == uid
         mine = owner == uid
-        allowed = uid in team and actor["role"] in TEAMS[group(row["kind"])]
+        allowed = uid in team
         can_read = allowed and (mine or offered)
         pool = allowed and uid in active and not owner
         exception = (not active or late) and (
@@ -280,7 +292,10 @@ def recipient(tx, actor, plan, now, key):
         )
         if person:
             label = person["name"] + " · " + person["role"]
-    elif actor["role"] == "Reception" and issue.get("target") != "doctor":
+    elif (
+        front(actor, str(now.date()))["role"] == "Reception"
+        and issue.get("target") != "doctor"
+    ):
         pid = ref(issue["target"])
         p = tx.get(record_key(pid))
         if p:

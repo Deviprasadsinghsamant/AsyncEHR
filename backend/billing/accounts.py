@@ -1,5 +1,6 @@
 """Event-linked OPD charges, immutable postings and cash reconciliation in paise."""
 
+from backend.auth.jobs import others
 from backend.auth.staff import digest
 from backend.billing import reconciliation
 from backend.billing.ledger import report
@@ -159,6 +160,21 @@ def save_shift(tx, s):
     tx.put("shift-" + s["id"], s)
 
 
+def approver(tx, s, actor, day):
+    """A second person approves a till. One person running a clinic approves their own."""
+    own = actor["id"] in (s.get("countedBy"), s["operator"])
+    return (
+        actor["role"] == SUPERVISOR
+        and s["state"] == "Variance"
+        and not (
+            own
+            and others(
+                tx, tx.get(DIRECTORY_KEY, {}), actor, SUPERVISOR, s["facility"], day
+            )
+        )
+    )
+
+
 def manage_shift(tx, site, actor, action, d, now, desk="Billing"):
     day = str(now.date())
     if action == "open":
@@ -217,10 +233,7 @@ def manage_shift(tx, site, actor, action, d, now, desk="Billing"):
             )
         else:
             check(
-                action == "approve"
-                and supervisor
-                and s["state"] == "Variance"
-                and actor["id"] not in (s["countedBy"], s["operator"]),
+                action == "approve" and approver(tx, s, actor, day),
                 "A separate finance supervisor must approve this variance.",
                 403,
             )
@@ -229,6 +242,9 @@ def manage_shift(tx, site, actor, action, d, now, desk="Billing"):
                 approvedBy=actor["id"],
                 approval=string(d.get("reason"), 300),
             )
+            if actor["id"] in (s["countedBy"], s["operator"]):
+                # Nobody else at this clinic could approve it.
+                s["approvedAlone"] = True
         s["version"] += 1
         if s["state"] == "Variance" or action == "approve":
             daily = report(tx, s["day"])

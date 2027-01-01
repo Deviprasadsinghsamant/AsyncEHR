@@ -51,29 +51,41 @@ def propose(tenant, name, roster, day, *, solo=True):
     for s in SPECIALTIES:
         add("specialty", "specialty/" + s, name=s)
     if solo:
-        dept = add("department", "dental", name="Dental care", facility=facility)
-        room = add("room", "chair", name="Chair 1", facility=facility, resource="Chair")
+        team = {k: p["role"] for k, p in people(tenant, roster).items() if p["enabled"]}
+        dentists = [k for k, role in team.items() if role == "Dentist"]
+        general = bool(team) and not dentists
+        if general:
+            dept = add(
+                "department", "general", name="Outpatient care", facility=facility
+            )
+            room = add(
+                "room", "room", name="Room 1", facility=facility, resource="Room"
+            )
+        else:
+            dept = add("department", "dental", name="Dental care", facility=facility)
+            room = add(
+                "room", "chair", name="Chair 1", facility=facility, resource="Chair"
+            )
         service = add(
             "service",
-            "dental-consult",
-            name="Dental consultation",
+            "general-consult" if general else "dental-consult",
+            name="Consultation" if general else "Dental consultation",
             facility=facility,
             department=dept,
-            specialty=stable(tenant, "specialty/Dentistry"),
-            duration=30,
+            specialty=stable(
+                tenant,
+                "specialty/" + ("General medicine" if general else "Dentistry"),
+            ),
+            duration=15 if general else 30,
             intake=False,
             fee=None,
         )
-        dentists = [
-            k
-            for k, p in people(tenant, roster).items()
-            if p["role"] == "Dentist" and p["enabled"]
-        ]
-        if len(dentists) == 1:
+        alone = list(team) if general else dentists
+        if len(alone) == 1:
             add(
                 "assignment",
                 "solo",
-                practitioner=dentists[0],
+                practitioner=alone[0],
                 facility=facility,
                 room=room,
                 service=service,

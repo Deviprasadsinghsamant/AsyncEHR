@@ -198,7 +198,7 @@ function OrderForm({ desk, items, suppliers, post, done }) {
   );
 }
 
-function Order({ id, desk, me, suppliers, post, receive, changed, close }) {
+function Order({ id, desk, suppliers, post, receive, changed, close }) {
   const { facility, rights } = desk;
   const [o, set] = useState(),
     [step, go] = useState(""),
@@ -230,7 +230,7 @@ function Order({ id, desk, me, suppliers, post, receive, changed, close }) {
       more={
         <>
           {mayApprove &&
-            (o.author === me ? (
+            (!o.mayDecide ? (
               <small>Another person must approve this order.</small>
             ) : (
               !step && (
@@ -647,7 +647,7 @@ function Older({ kind, facility, show, close }) {
   );
 }
 
-export function Buying({ desk, items, me, post, target }) {
+export function Buying({ desk, items, post, target }) {
   const { facility, rights, enabled } = desk;
   const [data, set] = useState(),
     [dialog, show] = useState(target ? { order: target } : {}),
@@ -803,7 +803,7 @@ export function Buying({ desk, items, me, post, target }) {
       {dialog.order && (
         <Order
           id={dialog.order}
-          {...{ desk, me, suppliers, post, close }}
+          {...{ desk, suppliers, post, close }}
           changed={load}
           receive={(o) => show({ form: "receive", for: o })}
         />

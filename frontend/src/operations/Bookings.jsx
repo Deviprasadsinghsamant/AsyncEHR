@@ -497,7 +497,6 @@ function Facility({ facility, home }) {
       seq.current++;
     };
   }, []);
-  const staff = home.staff.role;
   return (
     <>
       <div className="row">
@@ -546,7 +545,7 @@ function Facility({ facility, home }) {
           key={order}
           facility={facility}
           id={order}
-          urgentDesk={staff !== "Reception"}
+          urgentDesk={home.staff.role !== "Reception"}
           close={() => open("")}
           done={() => load()}
         />

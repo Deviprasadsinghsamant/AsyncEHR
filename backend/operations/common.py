@@ -1,6 +1,7 @@
 """Bounded direct-key projections shared by SQLite and Firestore."""
 
-from backend.auth.permissions import CLINICIANS
+from backend.auth import jobs
+from backend.auth.permissions import CLINICIANS, HOUSEKEEPING, require_access
 from backend.clinical.records import as_date, check, integer, ref, require, string
 from backend.scheduling.roster import roster
 
@@ -54,7 +55,10 @@ def listing(tx, key, page):
 
 
 def sites(tx, actor, plan, now):
-    if actor["role"] in CLINICIANS:
+    if "where" in actor:
+        # Someone doing a second job, at the facilities where they hold it.
+        keys = plan["items"] if "*" in actor["where"] else actor["where"]
+    elif actor["role"] in CLINICIANS:
         keys = {
             l["facility"]
             for l in roster(tx, now.date(), actor).values()
@@ -81,18 +85,71 @@ def clinicians(tx, facility, now):
     }
 
 
-def setup(tx, plan, facility, actor, now, data=None):
-    from backend.auth.permissions import require_access
+def give(tx, plan, facility, actor, now, user, job, through):
+    """Let someone do another job here until a date, or take it away."""
+    from backend.auth.staff import staff_key
 
+    team = tx.get("org-staff", {})
+    phone = next((k for k, a in team.items() if a["id"] == user), None)
+    member = tx.get(staff_key(phone)) if phone else None
+    check(
+        member and member["enabled"] and jobs.may_hold(member["role"], job),
+        "Choose an active staff member and the work they will do.",
+    )
+    # Reception is one desk for every facility, so only a manager of all may give it.
+    require_access(actor, "directory.manage", None if job == jobs.FRONT else facility)
+    # Tests show results, which a manager without clinical duties may not read.
+    check(
+        not (user == actor["id"] and job in jobs.TESTS and not jobs.clinician(actor)),
+        "Another manager or a doctor must give you this work.",
+        403,
+    )
+    held = jobs.current(member.get("jobs"), str(now.date()))
+    if through:
+        expiry = as_date(through)
+        check(expiry >= now.date(), "Choose a date from today.")
+        held.setdefault(job, {})[facility] = str(expiry)
+    else:
+        check(held.get(job, {}).pop(facility, None), "This work was already removed.")
+        if not held[job]:
+            del held[job]
+    member["jobs"] = team[phone]["jobs"] = held
+    tx.put(staff_key(phone), member)
+    tx.put("org-staff", team)
+
+
+def setup(tx, plan, facility, actor, now, data=None):
     require_access(actor, "directory.manage", facility)
     check(
         plan["items"].get(facility, {}).get("kind") == "facility",
         "Facility unavailable.",
     )
+    day = str(now.date())
     people = {
-        a["id"]: dict(name=a["name"], role=a["role"])
+        a["id"]: dict(
+            name=a["name"],
+            role=a["role"],
+            # Work that starts only after a manager names a last day.
+            dated=a["role"] in (*ROLES, "Pharmacist"),
+            jobs={
+                job: rows[facility]
+                for job, rows in jobs.current(a.get("jobs"), day).items()
+                if facility in rows
+            },
+            choices=[
+                job
+                for job in jobs.GIVEN
+                if jobs.may_hold(a["role"], job)
+                and (job != jobs.FRONT or actor.get("directoryScope") == "*")
+                and (
+                    job not in jobs.TESTS
+                    or a["id"] != actor["id"]
+                    or jobs.clinician(actor)
+                )
+            ],
+        )
         for a in tx.get("org-staff", {}).values()
-        if a["enabled"] and a["role"] in (*ROLES, "Pharmacist")
+        if a["enabled"] and a["role"] != HOUSEKEEPING
     }
     config = plan.setdefault("operations", {}).setdefault(facility, {"grants": {}})
     if data is None:
@@ -107,8 +164,14 @@ def setup(tx, plan, facility, actor, now, data=None):
         "Refresh settings first.",
     )
     user = ref(data.get("user"))
+    job = data.get("job")
+    if job and job != people.get(user, {}).get("role"):
+        give(tx, plan, facility, actor, now, user, job, data.get("through"))
+        # Nothing in the directory changed, so other open screens stay valid.
+        return dict(revision=plan["revision"])
     check(
-        user in people or user in config["grants"], "Choose an operations staff member."
+        people.get(user, {}).get("dated") or user in config["grants"],
+        "Choose an operations staff member.",
     )
     if data.get("through"):
         expiry = as_date(data["through"])

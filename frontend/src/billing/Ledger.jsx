@@ -110,7 +110,7 @@ export function Ledger({
   report: r,
   day,
   select,
-  doctor,
+  mayClose,
   today,
   write,
   safe,
@@ -216,7 +216,7 @@ export function Ledger({
             </small>
           </section>
         ) : (
-          doctor && <Reconcile key={day} {...{ report: r, day, write }} />
+          mayClose && <Reconcile key={day} {...{ report: r, day, write }} />
         )}
       </div>
       <section className="card ledgerEntries">

@@ -28,6 +28,7 @@ def readable(item, actor):
 
 def present(item, actor):
     """Hide who else has access from everyone except the author."""
+    item = {k: v for k, v in item.items() if k != "actor"}
     if not item.get("authorOnly") or item["authorOnly"] == actor["id"]:
         return item
     return {k: v for k, v in item.items() if k not in ("allowed", "opened")}

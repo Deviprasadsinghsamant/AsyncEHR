@@ -2,7 +2,7 @@
 
 ## Getting started
 
-Open Registration in the clinic sidebar, or use `/c/<clinic-code>/registration`. The single-clinic path is `/registration`. This is a staff workspace. Use the usual clinic login.
+Open Registration in the clinic sidebar (under **Manage clinic** for a dentist or manager), or use `/c/<clinic-code>/registration`. The single-clinic path is `/registration`. This is a staff workspace. Use the usual clinic login.
 
 - Reception and dentists can find or register patients, review identities, issue or revoke cards, and reconcile paper entries.
 - Team members with clinic-wide directory management in reception, dentistry, medicine or facility administration can review setup. A site-specific grant cannot change tenant-wide settings.

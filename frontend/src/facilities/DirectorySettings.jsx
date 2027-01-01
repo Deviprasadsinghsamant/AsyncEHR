@@ -82,9 +82,16 @@ function details(row, index, day) {
   }
 }
 
+// The proposal follows the doctors who have accounts: a chair for a dentist, a room
+// for a general doctor.
+const isGeneral = (index) =>
+  index.group("practitioner").some((x) => x.enabled) &&
+  !index.group("practitioner").some((x) => x.enabled && x.role === "Dentist");
+
 function Setup({ data, index, initialize }) {
   const [solo, choose] = useState(true);
   const initial = index.group("assignment")[0];
+  const general = isGeneral(index);
   return (
     <section className="card stack">
       <h2>
@@ -93,7 +100,7 @@ function Setup({ data, index, initialize }) {
           : "Directory setup pending"}
       </h2>
       {data.allSites ? (
-        <Form submit={() => initialize(solo)} label="Create directory">
+        <Form submit={() => initialize(solo, general)} label="Create directory">
           <p>
             Choose a starting point. You can edit these settings at any time.
           </p>
@@ -107,11 +114,17 @@ function Setup({ data, index, initialize }) {
               >
                 <Icon name={value ? "calendar" : "clinic"} />
                 <strong>
-                  {value ? "Solo dental practice" : "Custom setup"}
+                  {!value
+                    ? "Custom setup"
+                    : general
+                      ? "One-doctor clinic"
+                      : "Solo dental practice"}
                 </strong>
                 <small>
                   {value
-                    ? "Start with Dental care, Chair 1 and a 30-minute consultation."
+                    ? general
+                      ? "Start with Outpatient care, Room 1 and a 15-minute consultation."
+                      : "Start with Dental care, Chair 1 and a 30-minute consultation."
                     : "Start with one facility and a list of specialties. Add your own rooms, departments and services."}
                 </small>
               </button>
@@ -122,7 +135,9 @@ function Setup({ data, index, initialize }) {
               {initial
                 ? index.name(initial.practitioner) +
                   " · Mon–Sat, 09:00–17:00 IST, starting today. No fee set."
-                : "Choose a doctor after setup. No unique active dentist was found."}
+                : general
+                  ? "Choose each doctor's room and hours after setup."
+                  : "Choose a doctor after setup. No unique active dentist was found."}
             </p>
           )}
         </Form>
@@ -394,6 +409,7 @@ export function DirectorySettings() {
       select(result.id);
     open(null);
     await refresh();
+    return result;
   }
   async function invite(fields) {
     const { invite } = await api("v2/directory/invite", fields);
@@ -553,9 +569,21 @@ export function DirectorySettings() {
               <Setup
                 data={data}
                 index={index}
-                initialize={(solo) =>
-                  write({ action: "initialize", solo, preview: data.preview })
-                }
+                initialize={async (solo, general) => {
+                  const made = await write({
+                    action: "initialize",
+                    solo,
+                    preview: data.preview,
+                  });
+                  // A general doctor works from a queue, so it is ready at once.
+                  if (solo && general && index.group("assignment").length) {
+                    await api("v2/directory/outpatient", {
+                      revision: made.revision,
+                      pause: false,
+                    });
+                    await refresh();
+                  }
+                }}
               />
             ) : !facility ? (
               <Empty>

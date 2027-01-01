@@ -484,7 +484,7 @@ def issue(tx, p, kind, content, actor, now, release=False):
         content=content,
     )
     tx.put("document-" + doc["id"], doc)
-    meta = {k: doc[k] for k in ("id", "kind", "at", "author")}
+    meta = {k: doc[k] for k in ("id", "kind", "at", "author", "actor")}
     meta.update(released=release, status="Issued")
     if kind == "Visit":
         meta["preview"] = content.get("complaint", "")[:140]

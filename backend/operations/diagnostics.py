@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta
 
 from backend.actions.deadlines import mark, review_due
+from backend.auth.jobs import others
 from backend.auth.permissions import CLINICIANS
 from backend.auth.staff import digest
 from backend.billing import packages
@@ -22,6 +23,7 @@ from backend.clinical.records import (
     uid,
 )
 from backend.documents import reports
+from backend.facilities.directory import DIRECTORY_KEY
 from backend.interop import lab
 from backend.notifications.reminders import notify
 from backend.operations import alerts, slots
@@ -376,7 +378,19 @@ def available(tx, row, actor, now):
         actions = lab.available(tx, row, now, actions)
     elif actor["role"] == VERIFY:
         actions = ["cover"]
-        if status == "Preliminary" and row["preliminary"]["author"] != actor["id"]:
+        # A second person checks each report. When one person runs the tests alone,
+        # they check their own.
+        if status == "Preliminary" and (
+            row["preliminary"]["author"] != actor["id"]
+            or not others(
+                tx,
+                tx.get(DIRECTORY_KEY, {}),
+                actor,
+                VERIFY,
+                row["facility"],
+                str(now.date()),
+            )
+        ):
             actions += ["verify", "return"]
         if row["urgent"] and not row.get("contact"):
             actions.append("contact")

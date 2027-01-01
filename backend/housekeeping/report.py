@@ -3,6 +3,7 @@
 from calendar import monthrange
 
 from backend.auth.permissions import HOUSEKEEPING
+from backend.facilities import crew
 from backend.housekeeping import linen, places, rounds, waste
 from backend.safety.register import names
 
@@ -71,7 +72,7 @@ def pending(tx, actor, plan, now, add, locate):
         house = tx.get("house-" + site)
         if not house:
             continue
-        held = places.rights(actor, plan, site, now, house)
+        held = crew.rights(actor, plan, site, now, house)
         if "work" not in held:
             continue
         locate(site, name)

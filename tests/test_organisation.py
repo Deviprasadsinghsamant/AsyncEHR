@@ -171,6 +171,23 @@ class Workflows(unittest.TestCase):
             "invite", clinic=code, name="Clinic dentist", phone=phone, role="Dentist"
         )
         invited = team["team"][0]
+        self.assertFalse(invited.get("directoryScope"))
+        # A doctor can be invited as the person who runs the clinic. A nurse cannot.
+        for number, role, scope in (
+            ("9000000031", "Doctor", "*"),
+            ("9000000032", "Nurse", None),
+        ):
+            more = manage(
+                "invite",
+                clinic=code,
+                name="Clinic " + role,
+                phone=number,
+                role=role,
+                directoryScope="*",
+            )
+            (row,) = [x for x in more["team"] if x["phone"] == number]
+            self.assertEqual(row.get("directoryScope"), scope)
+            manage("disable", clinic=code, id=row["id"], phone=number)
         manage(
             "prescriber",
             clinic=code,

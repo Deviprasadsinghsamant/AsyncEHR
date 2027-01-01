@@ -6,6 +6,7 @@ Nothing here pays a supplier. A payment is recorded after it was made elsewhere.
 from datetime import timedelta
 
 from backend.admin.invoices import valid_gstin
+from backend.auth.jobs import SUPERVISOR, others
 from backend.auth.staff import digest
 from backend.clinical.records import (
     as_date,
@@ -17,6 +18,7 @@ from backend.clinical.records import (
     string,
     uid,
 )
+from backend.facilities.directory import DIRECTORY_KEY
 from backend.operations.common import listing, publish
 from backend.pharmacy import books, shop, stock
 
@@ -201,10 +203,21 @@ def current(tx, site, d):
     return o
 
 
+def approver(tx, actor, site, o, day):
+    """A second person approves an order. One person running a clinic approves it."""
+    return o["author"] != actor["id"] or not others(
+        tx, tx.get(DIRECTORY_KEY, {}), actor, SUPERVISOR, site, day
+    )
+
+
 def decide(tx, actor, site, sh, now, d):
     o = current(tx, site, d)
     check(o["status"] == WAITING, "This order is not waiting for approval.")
-    check(o["author"] != actor["id"], "Another person must approve this order.", 403)
+    check(
+        approver(tx, actor, site, o, str(now.date())),
+        "Another person must approve this order.",
+        403,
+    )
     require(type(d.get("approve")) is bool, "Approve it or turn it down.")
     note = string(d.get("note", ""), 300, d["approve"])
     o["status"] = APPROVED if d["approve"] else REJECTED
@@ -449,7 +462,7 @@ def send_back(tx, actor, site, sh, now, d):
     return {"id": s["id"], "number": number}
 
 
-def read(tx, site, action, d):
+def read(tx, actor, site, now, action, d):
     page = integer(d.get("page", -1), 100000, -1)
     if action == "buying":
         return dict(
@@ -466,7 +479,8 @@ def read(tx, site, action, d):
     if action == "orders":
         return listing(tx, "shop-orders-" + site, page)
     if action == "order":
-        return order(tx, site, d.get("id"))
+        o = order(tx, site, d.get("id"))
+        return dict(o, mayDecide=approver(tx, actor, site, o, str(now.date())))
     if action == "receipts":
         return listing(tx, "shop-receipts-" + site, page)
     if action == "receipt":

@@ -868,30 +868,31 @@ export function Visit({
                 ? "By signing, I confirm the chart and have checked indications, allergies, interactions, contraindications, doses and directions."
                 : "By signing, I confirm that I have reviewed this chart."}
             </p>
-            {general && !demo && !staff.registration && (
-              <p role="alert">
-                Ask your administrator to record your medical registration
-                before signing.
-              </p>
-            )}
-            {!general &&
-              !demo &&
-              draft.rx.length > 0 &&
+            {!demo &&
+              (general ? !staff.registration : draft.rx.length > 0) &&
               (staff.registration ? (
                 <small>
                   {staff.name} · Registration {staff.registration}
                 </small>
+              ) : general && staff.directoryScope !== "*" ? (
+                <p role="alert">
+                  Ask your administrator to record your medical registration
+                  before signing.
+                </p>
               ) : (
                 <>
                   <Field
                     name="registration"
-                    label="Dental council registration number"
+                    label={
+                      general
+                        ? "Medical council registration number"
+                        : "Dental council registration number"
+                    }
                     maxLength={80}
                     placeholder="As shown on your registration certificate"
                   />
                   <small>
-                    Saved once to your dentist profile and printed on
-                    prescriptions.
+                    Saved once to your profile and printed on prescriptions.
                   </small>
                 </>
               ))}

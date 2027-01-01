@@ -7,6 +7,7 @@ and every step is written to both in the same transaction.
 from datetime import datetime, timedelta
 
 from backend.admin.subscription import check_intake, policy
+from backend.auth.jobs import front, reception
 from backend.auth.permissions import CLINICIANS, allow
 from backend.clinical.records import (
     check,
@@ -62,10 +63,11 @@ def desks(tx, actor, plan, now):
     }
     keys = set()
     if actor["role"] in DESK:
+        desk = front(actor, str(now.date())) if reception(actor) else actor
         keys = {
             x["facility"]
-            for x in roster(tx, now.date(), actor).values()
-            if actor["role"] == "Reception" or x["state"] == "Active"
+            for x in roster(tx, now.date(), desk).values()
+            if reception(actor) or x["state"] == "Active"
         }
     managed = {k: v for k, v in names.items() if allow(actor, "directory.manage", k)}
     return {k: v for k, v in names.items() if k in keys}, managed
@@ -533,7 +535,7 @@ def available(c, actor, linked):
     if status in ("Declined", "Did not arrive") and mine:
         actions += ["redirect", "close"]
     if status in ("Requested", "Accepted", "Letter given") and (
-        mine or actor["role"] == "Reception"
+        mine or reception(actor)
     ):
         actions.append("cancel")
     return actions
@@ -712,7 +714,7 @@ def arrive(tx, c, actor, now, d):
     if c.get("patient"):
         p = tx.get(record_key(c["patient"]))
     elif d.get("new"):
-        check(actor["role"] == "Reception", "Reception registers new patients.", 403)
+        check(reception(actor), "Reception registers new patients.", 403)
         p = register(tx, d["new"], actor, now)
     else:
         p = tx.get(record_key(d.get("patientId")))

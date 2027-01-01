@@ -273,6 +273,7 @@ export function Registration() {
       workspace="Registration"
       clinic={home.clinic}
       multi={home.multi}
+      wards={home.wards}
       capabilities={home.capabilities}
     >
       <main className="desk stack registration">
