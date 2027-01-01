@@ -2,6 +2,7 @@
 
 from backend.auth.permissions import CLINICIANS
 from backend.billing import accounts
+from backend.clinical import library
 from backend.clinical.records import (
     check,
     find,
@@ -12,7 +13,7 @@ from backend.clinical.records import (
 )
 from backend.notifications.reminders import notify
 from backend.operations import diagnostics
-from backend.wards import directory, medicines, occupancy
+from backend.wards import directory, infection, medicines, occupancy
 
 FINAL_ACTIONS = (
     "release-summary",
@@ -131,7 +132,9 @@ def finish(tx, book, r, p, w, actor, d, now):
         "Bed ownership changed.",
     )
     occupancy.end(tx, r, w, b, now)
-    occupancy.change(tx, w, b, now, actor, "Cleaning", "Departed")
+    reason = infection.cleaning(r, "Departed")
+    occupancy.change(tx, w, b, now, actor, "Cleaning", reason)
+    infection.depart(tx, r, now)
     a = tx.get(r["account"])
     check(a.get("inpatientStay") == r["stay"], "Account link changed.")
     a.pop("inpatientStay")
@@ -284,6 +287,7 @@ def apply(tx, book, r, p, w, actor, action, d, now):
         }
         check(d.get("disposition") in DISPOSITIONS, "Choose a disposition.", 422)
         plan["disposition"] = d["disposition"]
+        plan["coded"] = library.chosen(tx, d.get("coded", []))
         if d.get("appointment"):
             appointment = p.get("appointments", {}).get(ref(d["appointment"]))
             check(
@@ -339,6 +343,8 @@ def apply(tx, book, r, p, w, actor, action, d, now):
     )
     data.pop("notifications", None)
     meta = issue(tx, p, "Discharge", data, actor, now)
+    if not r.get("prior"):
+        library.signed(tx, p, data.get("coded", []), book["facility"], actor, now)
     meta["patientOnly"] = True
     if r.get("prior"):
         find(p["timeline"], r["prior"])["status"] = "Superseded"

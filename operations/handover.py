@@ -56,6 +56,8 @@ KEEP = (
     "form-version-",
     "quality-",
     "safety-",
+    "implant-",
+    "package-",
     "transfer-",
     "catalogue",
     "audit-",
@@ -79,6 +81,7 @@ HIDDEN = {
     "alias",
     "digest",
     "entry",
+    "find",
     "fromTemplate",
     "id",
     "image",
@@ -86,6 +89,7 @@ HIDDEN = {
     "intakeRevision",
     "mime",
     "owner",
+    "page",
     "patientFields",
     "pieces",
     "previousDraft",
@@ -126,7 +130,8 @@ README = """AsyncEHR clinic records
 
 Open index.html to find a patient. Each patient page holds the profile and every
 signed document, including report pages. It opens in any browser without internet.
-registers.html holds police cases, incidents, feedback, referrals and transfers.
+registers.html holds police cases, incidents, feedback, disease reports, implants,
+referrals and transfers.
 
 The CSV files open in a spreadsheet. Amounts are in rupees. Times are India time.
 records.jsonl holds the same clinical and financial records for another system to
@@ -427,17 +432,33 @@ def export(rows, folder, clinic, restricted=False):
     )
     entries = [rows[k] for k in keys(rows, "safety-", "[0-9a-f]{32}")]
     moves = [rows[k] for k in keys(rows, "transfer-", "[0-9a-f]{32}")]
-    for group in (entries, moves):
-        group.sort(key=lambda c: c["created"])
+    carried = [rows[k] for k in keys(rows, "implant-", "[0-9a-f]{32}")]
+    # The registers keep the first date as "at", transfers as "created".
+    for group in (entries, moves, carried):
+        group.sort(key=lambda c: c.get("created") or c.get("at", ""))
     folder.table(
         "safety-register",
         "Number,Register,About,Status,Recorded,Updated,Patient ID,Name".split(","),
         (
             [
                 c.get(k, "")
-                for k in "number kind category status created updated patient label".split()
+                for k in "number kind category status at updated patient label".split()
             ]
             for c in entries
+        ),
+    )
+    folder.table(
+        "implants",
+        "Number,Implant,Maker,Model,Lot,Serial,Put in on,Status,Patient ID,Name".split(
+            ","
+        ),
+        (
+            [
+                c.get(k, "")
+                for k in "number product maker model lot serial date status patient "
+                "label".split()
+            ]
+            for c in carried
         ),
     )
     folder.table(
@@ -466,7 +487,8 @@ def export(rows, folder, clinic, restricted=False):
                     for c in group
                 )
                 for title, group in (
-                    ("Police cases, incidents and feedback", entries),
+                    ("Police cases, incidents, feedback and disease reports", entries),
+                    ("Implants", carried),
                     ("Referrals and transfers", moves),
                 )
             ),

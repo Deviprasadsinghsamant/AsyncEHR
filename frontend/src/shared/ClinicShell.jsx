@@ -257,6 +257,8 @@ export function ClinicShell({
     services.push(secondary("Referrals & transfers", "/transfers", "arrow"));
   if (multi && staff.role && staff.role !== "Owner")
     services.push(secondary("Safety & feedback", "/safety", "check"));
+  if (multi && (clinical || staff.role === "Facility admin"))
+    services.push(secondary("Codes & order sets", "/library", "book"));
   if (finance)
     services.push(secondary("Billing & accounts", "/billing", "wallet"));
   if (staff.role === "Pharmacist")

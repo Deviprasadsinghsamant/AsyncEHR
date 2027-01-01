@@ -10,6 +10,8 @@ import { ReportForm } from "./Reports";
 import { readSafety } from "./client";
 import "../operations/operations.css";
 import "../transfers/transfers.css";
+import { ImplantRegister } from "./Implants";
+import "../clinical/library.css";
 import "./safety.css";
 
 export const lists = {
@@ -25,6 +27,13 @@ export const lists = {
     add: "Report an incident",
     empty: "No incidents waiting.",
   },
+  disease: {
+    tab: "Disease reports",
+    title: "Reports to send to the health department",
+    add: "Report a disease",
+    empty: "No reports waiting.",
+  },
+  implants: { tab: "Implants" },
   feedback: {
     tab: "Patient feedback",
     title: "Feedback to answer",
@@ -42,7 +51,9 @@ function Row({ r, open }) {
           {r.rating ? ` · ${r.rating} of 5` : ""}
         </b>
         <small className="status">
-          {[r.type, r.status, r.ownerName].filter(Boolean).join(" · ")}
+          {[r.type, r.status, r.certainty, r.ownerName]
+            .filter(Boolean)
+            .join(" · ")}
         </small>
         <small>
           {[r.label && r.category, r.number, dateText(r.at)]
@@ -76,6 +87,59 @@ function Scores({ rows }) {
         </div>
       ))}
     </div>
+  );
+}
+
+function Weeks({ rows }) {
+  const [n, choose] = useState(0);
+  if (!rows) return null;
+  const week = rows[n];
+  return (
+    <details>
+      <summary>Weekly count for the health department</summary>
+      <div className="stack">
+        <Field
+          name="week"
+          label="Week"
+          options={rows.map((w, i) => ({
+            value: i,
+            label: `${dateText(w.start)} to ${dateText(w.end)}`,
+          }))}
+          value={n}
+          onChange={(e) => choose(Number(e.target.value))}
+        />
+        {week.rows.length ? (
+          <div className="weekTable">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Disease</th>
+                  <th scope="col">New cases</th>
+                  <th scope="col">Confirmed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {week.rows.map((r) => (
+                  <tr key={r.name}>
+                    <th scope="row">{r.name}</th>
+                    <td>{r.cases}</td>
+                    <td>{r.confirmed}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p>No listed diseases were signed in this week.</p>
+        )}
+        <small>
+          Counts diagnoses added to signed visits and discharges. A patient is
+          counted once in 30 days for the same disease. Ask your district
+          surveillance office which diseases your state adds and how to send
+          them. Tuberculosis is reported on Ni-kshay.
+        </small>
+      </div>
+    </details>
   );
 }
 
@@ -114,6 +178,7 @@ function List({ facility, kind, open, version }) {
       {errorBox(error)}
       {!data && !error && <p role="status">Loading…</p>}
       <Scores rows={data?.scores} />
+      <Weeks rows={data?.weeks} />
       {data?.items.length === 0 && <Empty>{lists[kind].empty}</Empty>}
       {data?.items.map((r) => (
         <Row key={r.id} r={r} open={open} />
@@ -136,11 +201,18 @@ function List({ facility, kind, open, version }) {
 function Facility({ facility, home, target }) {
   const { post } = useCommands(facility, "v2/safety");
   const manager = home.managed.includes(facility);
-  const readable = Object.keys(lists).filter((k) =>
-    k === "legal" ? home.care || manager : manager,
+  const readable = Object.keys(lists).filter(
+    (k) =>
+      manager ||
+      (k === "legal" && home.care) ||
+      (["disease", "implants"].includes(k) && home.clinician),
   );
   const reportable = Object.keys(lists).filter(
-    (k) => k !== "legal" || home.care || manager,
+    (k) =>
+      lists[k].add &&
+      (k === "disease"
+        ? home.clinician
+        : k !== "legal" || home.care || manager),
   );
   const [kind, change] = useState(readable[0]),
     [form, start] = useState(""),
@@ -180,7 +252,9 @@ function Facility({ facility, home, target }) {
           {sent}
         </p>
       )}
-      {kind ? (
+      {kind === "implants" ? (
+        <ImplantRegister {...{ facility, home }} />
+      ) : kind ? (
         <List
           key={kind}
           {...{ facility, kind, version }}
@@ -209,8 +283,8 @@ function Facility({ facility, home, target }) {
               start("");
               bump((n) => n + 1);
               note(`Saved as ${r.number}.`);
-              if (form === "legal") {
-                change("legal");
+              if (["legal", "disease"].includes(form)) {
+                change(form);
                 select(r.id);
               }
             }}

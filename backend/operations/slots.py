@@ -8,7 +8,15 @@ import re
 from datetime import datetime, timedelta
 
 from backend.auth.staff import digest
-from backend.clinical.records import as_date, check, ref, require, string, uid
+from backend.clinical.records import (
+    as_date,
+    check,
+    record_key,
+    ref,
+    require,
+    string,
+    uid,
+)
 from backend.operations.common import book
 
 TYPES = ("Imaging", "Laboratory")
@@ -299,6 +307,50 @@ def mark(tx, row, **fields):
     if row["id"] in entries:
         entries[row["id"]].update(fields)
         tx.put(row["booking"]["key"], entries)
+
+
+def waiting(entries):
+    """Arrived patients in the order they go in: urgent first, then by booked time."""
+    return sorted(
+        (k for k, x in entries.items() if x.get("state") == "Arrived"),
+        key=lambda k: (not entries[k].get("urgent"), entries[k]["start"]),
+    )
+
+
+def slip(tx, row, patient, details=None):
+    """The patient's copy of a booked time, and the day list used for reminders."""
+    slips = patient.setdefault("testSlots", {})
+    old = slips.pop(row["id"], None)
+    if not (old or details):
+        return
+    for day in {x["start"][:10] for x in (old, details) if x}:
+        key = "test-reminders-" + day
+        due = tx.get(key, {})
+        due.pop(row["id"], None)
+        if details and details["start"][:10] == day:
+            due[row["id"]] = dict(patient=patient["id"], start=details["start"])
+        tx.put(key, due)
+    if details:
+        slips[row["id"]] = details
+    tx.put(record_key(patient["id"]), patient)
+
+
+def upcoming(tx, patient, now, live):
+    """Booked tests for the portal, with the patient's own place once they arrive."""
+    today = str(now.date())
+    result = []
+    for key, slip in patient.get("testSlots", {}).items():
+        if slip["start"][:10] < today:
+            continue
+        line = {k: v for k, v in slip.items() if k != "list"}
+        if live and slip.get("list") and slip["start"][:10] == today:
+            entries = tx.get(slip["list"], {})
+            queue = waiting(entries)
+            line["arrived"] = key in queue
+            if key in queue:
+                line["position"] = queue.index(key) + 1
+        result.append(line)
+    return sorted(result, key=lambda x: x["start"])
 
 
 def questions(row):

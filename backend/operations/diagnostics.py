@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from backend.actions.deadlines import mark, review_due
 from backend.auth.permissions import CLINICIANS
 from backend.auth.staff import digest
+from backend.billing import packages
 from backend.billing.accounts import capture
 from backend.clinical.records import (
     as_date,
@@ -110,6 +111,7 @@ def details(tx, encounter, raw, draft):
                 item[field] = string(d[field], limit)
         result.append(item)
     draft["orderDetails"] = result
+    draft["packages"] = packages.chosen(entries, raw.get("packages") or [], result)
 
 
 def offer_active(row, now):
@@ -288,9 +290,13 @@ def create(tx, encounter, patient, draft, actor, now):
         )
         if encounter.get("ward"):
             row["ward"] = encounter["ward"]
-        save(tx, row, actor, now, "Ordered")
         created.append(row)
         draft["requests"].append(dict(item, id=key, status=status))
+    if draft.get("packages"):
+        items = book(tx, site)["items"]
+        packages.book(tx, encounter, patient, items, draft, created, now)
+    for row in created:
+        save(tx, row, actor, now, "Ordered")
     alerts.note(tx, created, now)
     encounter["orders"] = [r["id"] for r in draft["requests"]]
 
@@ -594,8 +600,7 @@ def seen(tx, r, p, now):
     """The patient's part is over, so the room queue and their portal move on."""
     if (r.get("booking") or {}).get("room"):
         slots.mark(tx, r, state="Done", finished=now.isoformat())
-        if p.get("testSlots", {}).pop(r["id"], None):
-            tx.put(record_key(p["id"]), p)
+        slots.slip(tx, r, p)
 
 
 def change(tx, site, actor, now, action, d):
@@ -658,8 +663,7 @@ def change(tx, site, actor, now, action, d):
     elif action in ("decline", "cancel", "unschedule"):
         if r.get("booking"):
             slots.release(tx, r, now)
-            p.get("testSlots", {}).pop(r["id"], None)
-            tx.put(record_key(p["id"]), p)
+            slots.slip(tx, r, p)
         r.pop("refused", None)
         if action == "unschedule":
             r["status"] = "Accepted"
@@ -730,13 +734,8 @@ def change(tx, site, actor, now, action, d):
             )
         seen(tx, r, p, now)
         r.update(status="Performed", performed=timestamp)
-        capture(
-            tx,
-            r,
-            r["category"],
-            r.get("service") or {"name": r["name"], "department": r["queue"]},
-            now,
-        )
+        price = r.get("service") or {"name": r["name"], "department": r["queue"]}
+        capture(tx, r, r["category"], packages.performed(tx, r, price, now), now)
     elif action in ("report", "correct"):
         if action == "correct":
             r.update(

@@ -13,7 +13,8 @@ from backend.clinical.records import (
 )
 from backend.operations import alerts, diagnostics
 from backend.operations.common import listing, publish
-from backend.wards import directory
+from backend.safety import diseases
+from backend.wards import directory, infection, kitchen
 from backend.wards import medicines as rx
 from backend.wards import transition as dc
 
@@ -25,6 +26,8 @@ ACTIONS = (
     "complete-task",
     "escalate-task",
     "investigate",
+    "diet",
+    *infection.ACTIONS,
     *rx.CLINICAL,
     *rx.PHARMACY,
     *dc.ACTIONS,
@@ -45,11 +48,22 @@ def detail(tx, r, p, actor, now):
         pharmacy=dc.estimate(r),
         today=now.isoformat(),
         units=intake.UNITS,
+        meals=kitchen.eaten(tx, r, now),
+        allergies=(p.get("profile") or {}).get("allergies", ""),
+        choices=dict(
+            devices=infection.DEVICES,
+            isolation=infection.ISOLATION,
+            infections=list(infection.INFECTIONS),
+            diets=kitchen.DIETS,
+            food=kitchen.FOOD,
+            needs=kitchen.NEEDS,
+        ),
     )
     if r.get("summary"):
         data["document"] = document(tx, p, r["summary"])
     elif actor["id"] == r["doctor"]:
         data["orderAlerts"] = alerts.context(tx, p, now)
+        data["reporting"] = diseases.hints()
     return data
 
 
@@ -219,9 +233,20 @@ def command(tx, book, actor, action, d, now):
             diagnostics.create(tx, visit, p, draft, actor, now)
             r.setdefault("tests", []).extend(visit["orders"])
             event = dict(orders=visit["orders"], tests=draft["tests"])
+        elif action == "diet":
+            event = kitchen.order(r, actor, d, now)
+        elif action in infection.ACTIONS:
+            event = infection.apply(tx, book, r, p, actor, action, d, now)
         else:
             event = task(r, actor, d, action, now)
-        if r.get("stage") == "Discharge planned":
+        # A line out or a last meal does not change the plan the doctor reviewed.
+        if r.get("stage") == "Discharge planned" and action not in (
+            "diet",
+            "device-in",
+            "device-out",
+            "isolate",
+            "end-isolation",
+        ):
             r["stage"] = "Review plan"
     result = ad.record(tx, r, actor, action, now, event)
     if r["status"] == "Departed":

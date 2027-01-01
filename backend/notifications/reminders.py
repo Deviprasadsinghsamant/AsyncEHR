@@ -100,6 +100,7 @@ def notify(tx, target, kind, instant):
 def collect(tx, instant, box, devices):
     now = int(instant.timestamp())
     current = set()
+    patients = any(d["target"] != "doctor" for d in devices.values())
     for day in (instant.date(), instant.date() + timedelta(days=1)):
         appointments = tx.get(day_key(day), {}).get("appointments", [])
         for a in appointments:
@@ -116,6 +117,20 @@ def collect(tx, instant, box, devices):
                     event = f"slot-{a['id']}-{start}"
                     current.update(
                         enqueue(box, devices, target, "reminder", now, event, start)
+                    )
+        if patients:
+            for key, x in tx.get(f"test-reminders-{day}", {}).items():
+                start = int(
+                    datetime.fromisoformat(x["start"])
+                    .replace(tzinfo=instant.tzinfo)
+                    .timestamp()
+                )
+                if 0 < start - now <= 86400:
+                    event = f"slot-{key}-{start}"
+                    current.update(
+                        enqueue(
+                            box, devices, x["patient"], "reminder", now, event, start
+                        )
                     )
     if instant.hour >= 8:
         for item in tx.get("inbox", {}).get("items", []):

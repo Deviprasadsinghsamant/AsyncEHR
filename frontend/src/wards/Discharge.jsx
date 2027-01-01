@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Field, Form, Button } from "../shared/UI";
 import { money } from "../shared/api";
+import { Diagnoses } from "../clinical/Diagnoses";
+import { diagnosisText } from "../clinical/diagnosis";
 import { Document } from "../clinical/Document";
 import { personOptions, Identify } from "./Forms";
 import { Facts, stamp } from "./Ledger";
@@ -41,6 +43,7 @@ function Owners({ r, home }) {
 export default function Discharge({ r, home, census, save }) {
   const [view, show] = useState(false),
     [disposition, set] = useState(r.plan?.disposition || "Home");
+  const [coded, code] = useState(r.plan?.coded || []);
   const me = home.staff.id,
     attending = r.doctor === me,
     open = r.status === "Admitted",
@@ -80,7 +83,12 @@ export default function Discharge({ r, home, census, save }) {
       {r.plan && !r.summary && (
         <details open>
           <summary>Review planned discharge</summary>
-          <Facts data={r.plan} />
+          <Facts
+            data={{
+              ...r.plan,
+              coded: r.plan.coded?.map(diagnosisText).join("; "),
+            }}
+          />
         </details>
       )}
       {attending && open && !r.summary && !r.transfer && (
@@ -89,8 +97,15 @@ export default function Discharge({ r, home, census, save }) {
             <summary>{r.plan ? "Update plan" : "Plan discharge"}</summary>
             <Form
               label="Save plan for review"
-              submit={(d) => save("plan", { ...d, due: d.due + ":00+05:30" })}
+              submit={(d) =>
+                save("plan", { ...d, coded, due: d.due + ":00+05:30" })
+              }
             >
+              <Diagnoses
+                items={coded}
+                update={code}
+                reporting={r.care.reporting}
+              />
               <Field
                 name="disposition"
                 label="Disposition"

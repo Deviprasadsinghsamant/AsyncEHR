@@ -5,7 +5,9 @@ from datetime import timedelta
 from unittest.mock import patch
 from uuid import uuid4
 
+from backend.clinical.records import Batch
 from backend.facilities.directory import DIRECTORY_KEY
+from backend.notifications import reminders
 from backend.operations import slots
 from backend.scheduling.queue import today
 from tests import test_operations as ops
@@ -190,6 +192,7 @@ class Bookings(unittest.TestCase):
         self.book(order)
         portal = self.store.run(lambda get, put: get("patient-" + self.pid))
         self.assertEqual(portal["testSlots"][order]["start"], self.at(0, "10:00"))
+        self.assertEqual(self.mine(), dict(arrived=False))
         self.change(order, "arrive", 409)
         self.change(order, "arrive", 422, answers=dict(pregnancy="Maybe"))
         self.change(order, "arrive", answers=dict(pregnancy="Not sure"))
@@ -199,6 +202,8 @@ class Bookings(unittest.TestCase):
             {k: line["items"][0][k] for k in ("token", "position", "state", "hold")},
             dict(token=1, position=1, state="Arrived", hold=True),
         )
+        self.assertEqual(self.mine(), dict(arrived=True, position=1))
+        self.assertEqual(self.mine(live=False), {})
 
         def step(action, status=200, **fields):
             row = self.api(self.scan, "order", read=True, id=order)
@@ -232,6 +237,61 @@ class Bookings(unittest.TestCase):
         self.assertEqual(portal["testSlots"], {})
         self.change(order, "free", 403, reason="Too late")
         self.assertEqual(room, line["id"])
+
+    def mine(self, live=True):
+        """The queue part of what this patient sees in their own portal."""
+
+        def view(get, put):
+            tx = Batch(get)
+            return slots.upcoming(tx, tx.get("patient-" + self.pid), self.now, live)
+
+        (line,) = self.store.run(view)
+        self.assertNotIn("list", line)
+        return {k: line[k] for k in ("arrived", "position") if k in line}
+
+    def test_reminder_a_day_before(self):
+        self.room(urgent=0)
+        order = self.order(["Chest X-ray"], [dict(name="Chest X-ray")])[0]
+        tomorrow = self.at(1, "10:30")
+        self.book(order, tomorrow)
+
+        def device(get, put):
+            put(
+                reminders.DEVICES,
+                dict(
+                    phone=dict(
+                        token="t" * 30,
+                        owner="account",
+                        role="Patient",
+                        target=self.pid,
+                        auth="portal-x",
+                        session="s",
+                        quiet=False,
+                        until=int(self.now.timestamp()) + 9 * 86400,
+                    )
+                ),
+            )
+
+        self.store.run(device)
+
+        def due(now):
+            def scan(get, put):
+                tx, box = Batch(get), {}
+                reminders.collect(tx, now, box, tx.get(reminders.DEVICES))
+                return list(box.values())
+
+            return self.store.run(scan)
+
+        self.assertEqual(due(self.now), [])
+        early = self.now + timedelta(hours=2)
+        (job,) = due(early)
+        self.assertEqual((job["kind"], job["scheduled"]), ("reminder", True))
+        # Moving or cancelling the test also moves or cancels its reminder.
+        self.book(order, self.at(2, "09:00"))
+        self.assertEqual(due(early), [])
+        self.assertEqual(len(due(early + timedelta(days=1))), 1)
+        self.change(order, "free", reason="Patient asked")
+        self.assertEqual(due(early + timedelta(days=1)), [])
 
     def api_actions(self, c):
         r = c.get(opd.BASE + "v2/actions")

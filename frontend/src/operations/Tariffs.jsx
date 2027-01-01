@@ -6,6 +6,9 @@ import { Amount } from "./Parts";
 export function Tariffs({ data, submit }) {
   const [item, set] = useState(),
     [category, choose] = useState("Laboratory");
+  const offered = Object.values(data.catalog.items).filter(
+    (x) => x.active && ["Laboratory", "Imaging"].includes(x.category),
+  );
   function edit(x) {
     set(x);
     choose(x?.category || "Laboratory");
@@ -60,7 +63,16 @@ export function Tariffs({ data, submit }) {
           label="Publish tariff"
           submit={(d) =>
             submit("tariff", {
-              ...d,
+              ...Object.fromEntries(
+                Object.entries(d).filter(([k]) => !k.startsWith("test-")),
+              ),
+              ...(category === "Package"
+                ? {
+                    includes: offered
+                      .filter((x) => d["test-" + x.code])
+                      .map((x) => x.code),
+                  }
+                : {}),
               version: data.catalog.version,
               price: d.price === "" ? null : rupees(d.price),
               retire: !!d.retire,
@@ -81,7 +93,7 @@ export function Tariffs({ data, submit }) {
               options={
                 item.code
                   ? [item.category]
-                  : ["Laboratory", "Imaging", "Consultation"]
+                  : ["Laboratory", "Imaging", "Consultation", "Package"]
               }
               value={category}
               onChange={(e) => choose(e.target.value)}
@@ -104,16 +116,50 @@ export function Tariffs({ data, submit }) {
               name="department"
               label="Performing department"
               maxLength={80}
-              defaultValue={item.department}
+              defaultValue={
+                item.department ||
+                (category === "Package" ? "Health check" : "")
+              }
             />
             <Amount
               name="price"
-              label="Fee (₹) · blank for pricing review"
-              optional
+              label={
+                category === "Package"
+                  ? "Price for the whole package (₹)"
+                  : "Fee (₹) · blank for pricing review"
+              }
+              optional={category !== "Package"}
               defaultValue={item.price == null ? "" : item.price / 100}
             />
           </div>
-          {category !== "Consultation" && (
+          {category === "Package" && (
+            <fieldset className="packageTests">
+              <legend>Tests in this package</legend>
+              {offered.map((x) => (
+                <Check
+                  key={x.code}
+                  name={"test-" + x.code}
+                  required={false}
+                  defaultChecked={item.includes?.includes(x.code)}
+                >
+                  {x.name} · {x.price == null ? "No fee yet" : money(x.price)}
+                </Check>
+              ))}
+              {!offered.length && (
+                <small>Add your laboratory tests and scans first.</small>
+              )}
+            </fieldset>
+          )}
+          {category === "Package" && (
+            <Field
+              name="requirements"
+              label="What the patient should do before coming"
+              maxLength={240}
+              optional
+              defaultValue={item.requirements}
+            />
+          )}
+          {!["Consultation", "Package"].includes(category) && (
             <>
               <Field
                 name="requirements"
@@ -149,6 +195,7 @@ export function Tariffs({ data, submit }) {
             <small>
               {x.code} · {x.category} · v{x.version} ·{" "}
               {x.active ? "Active" : "Retired"}
+              {x.includes && " · " + x.includes.length + " tests"}
             </small>
           </div>
           <Button onClick={() => edit(x)}>Revise</Button>

@@ -1,6 +1,7 @@
 import { IssuedSheet } from "../operations/IssuedSheet";
 import { Modal, Button } from "../shared/UI";
 import { PrescriptionSheet } from "./PrescriptionSheet";
+import { diagnosisText } from "./diagnosis";
 import { dateText, clock, money, demographics } from "../shared/api";
 const hidden = [
   "owner",
@@ -37,6 +38,7 @@ const hidden = [
   "items",
   "pending",
   "reviewedBy",
+  "package",
 ];
 const prices = [
   "net",
@@ -74,7 +76,11 @@ export function Details({ data, labels = data.signedForm?.fields }) {
                 : labels?.[key] || key.replace(/([A-Z])/g, " $1")}
             </dt>
             <dd>
-              {Array.isArray(v) ? (
+              {key === "diagnoses" && Array.isArray(v) ? (
+                v.map((x, i) => <p key={i}>{diagnosisText(x)}</p>)
+              ) : key === "packages" && Array.isArray(v) ? (
+                v.map((x) => x.name).join(", ")
+              ) : Array.isArray(v) ? (
                 v.map((x, i) => (
                   <article className="report" key={i}>
                     {typeof x === "object" ? (

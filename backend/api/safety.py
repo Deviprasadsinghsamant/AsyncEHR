@@ -4,7 +4,7 @@ from fastapi import Request
 
 from backend.clinical.records import check, ref
 from backend.clinical.service import audit
-from backend.safety import register
+from backend.safety import implants, register
 
 KINDS = tuple(register.PREFIX)
 
@@ -40,6 +40,39 @@ def mount(router, run, mutation):
             else:
                 c = register.change(tx, actor, plan, site, now, cmd.action, d)
             audit(tx, actor, "safety-" + cmd.action, c.get("patient", ""), now, c["id"])
+            return dict(id=c["id"], number=c["number"], status=c["status"])
+
+        def recheck(tx, actor, plan, now):
+            allowed(actor, plan)
+
+        return run(request, invoke, cmd, recheck=recheck)
+
+    @router.post("/implants/read")
+    def carried(request: Request, cmd: mutation):
+        def invoke(tx, actor, plan, now):
+            site = ref(cmd.data.get("facility"))
+            implants.enter(actor, plan, site)
+            result = implants.read(tx, actor, site, cmd.action, cmd.data)
+            pid = result.pop("patient", "")
+            audit(tx, actor, "implant-" + cmd.action, pid, now, result.get("id", ""))
+            return result
+
+        return run(request, invoke)
+
+    @router.post("/implants")
+    def implant(request: Request, cmd: mutation):
+        def allowed(actor, plan):
+            site = ref(cmd.data.get("facility"))
+            implants.enter(actor, plan, site, cmd.action == "add")
+            return site
+
+        def invoke(tx, actor, plan, now):
+            site = allowed(actor, plan)
+            if cmd.action == "add":
+                c = implants.add(tx, actor, plan, site, now, cmd.data)
+            else:
+                c = implants.change(tx, actor, site, now, cmd.action, cmd.data)
+            audit(tx, actor, "implant-" + cmd.action, c["patient"], now, c["id"])
             return dict(id=c["id"], number=c["number"], status=c["status"])
 
         def recheck(tx, actor, plan, now):

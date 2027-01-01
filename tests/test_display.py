@@ -24,6 +24,10 @@ class DisplayTests(unittest.TestCase):
         self.patcher = patch.object(fx.main, "today", lambda: self.now)
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
+        # Sign-in uses the real clock. At night that is over a session before noon.
+        lasting = patch("backend.auth.portal.SESSION_AGE", 2 * 86400)
+        lasting.start()
+        self.addCleanup(lasting.stop)
         self.screen = TestClient(fx.main.app, headers=fx.H)
         self.facility = self.board(self.a)["lanes"][0]["facility"]
         self.route = BASE + "v2/display/board"

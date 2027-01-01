@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button, Field, Check } from "../shared/UI";
 import { api, uuid, demographics, money } from "../shared/api";
+import { Carried } from "../safety/Implants";
 import { LegalLabel } from "../safety/LegalLabel";
 import { Observations } from "./Observations";
 
@@ -43,6 +44,13 @@ export function Banner({ p, status, reload, dirty, entry }) {
         {p.clinician} · {p.location} · {p.duty} · Form v{p.form.revision}
       </small>
       {p.legal?.length > 0 && <LegalLabel numbers={p.legal} />}
+      <Carried
+        p={p}
+        canAdd
+        facility={p.facility}
+        source={{ encounter: p.encounter }}
+        reload={reload}
+      />
       <div className="row">
         <span className="grow">
           <b>Allergies</b> · {p.profile.allergies || "Not recorded"}

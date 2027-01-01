@@ -24,6 +24,9 @@ import { Dental } from "./Dental";
 import { Prescription } from "./Prescription";
 import { Details } from "./Document";
 import { VisitType, OngoingPlan, PatientInstructions } from "./Continuity";
+import { Diagnoses } from "./Diagnoses";
+import { OrderSets } from "./OrderSets";
+import { Packages } from "./Packages";
 
 const fields = {
   complaint: "Chief complaint",
@@ -219,6 +222,11 @@ export function Visit({
     verify(false);
     dirty.current = true;
     note("Review dictation before saving");
+  }
+  function replace(next) {
+    set(next);
+    dirty.current = true;
+    note("Unsaved changes");
   }
   function addTest(test) {
     if (
@@ -555,6 +563,19 @@ export function Visit({
               onChange={(e) => update("followUp", e.target.value)}
             />
           </section>
+          <Diagnoses
+            items={draft.diagnoses}
+            update={(items) => update("diagnoses", items)}
+            list={catalog?.diagnoses || []}
+            earlier={p.coded}
+            reporting={p.reporting}
+            notes={draft.assessment}
+          />
+          <OrderSets
+            {...{ catalog, draft }}
+            services={p.services}
+            replace={replace}
+          />
           {p.form && (
             <>
               {general && <OngoingPlan {...{ p, draft, update, today }} />}
@@ -662,6 +683,11 @@ export function Visit({
                     </div>
                   </details>
                 )}
+                <Packages
+                  offered={p.packages}
+                  draft={draft}
+                  replace={replace}
+                />
                 <TestPicker
                   {...{ catalog, write }}
                   items={tests}

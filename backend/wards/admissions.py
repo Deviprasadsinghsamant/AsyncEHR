@@ -16,7 +16,7 @@ from backend.clinical.records import (
 )
 from backend.operations.common import publish
 from backend.wards import directory as directory
-from backend.wards import medicines, occupancy
+from backend.wards import infection, kitchen, medicines, occupancy
 
 FINAL = ("Declined", "Withdrawn", "Ended", "Departed")
 SETUP = ("create", "pause", "grant", "rate", "add-bed")
@@ -114,6 +114,9 @@ def snapshot(r, patient):
             ],
             default=None,
         ),
+        isolation=(r.get("isolation") or {}).get("kind"),
+        devices=infection.brief(r),
+        diet=r.get("diet"),
         review=bool(r.get("correction")),
         escalated=bool((r.get("offer") or {}).get("escalated")),
     )
@@ -307,7 +310,9 @@ def assign(tx, book, w, r, p, actor, action, d, now, details):
         )
         medicines.transfer(tx, r, w["id"], actor, now)
         occupancy.end(tx, r, source, old, now)
-        occupancy.change(tx, source, old, now, actor, "Cleaning", "Transferred")
+        infection.leave(tx, r, now)
+        reason_ = infection.cleaning(r, "Transferred")
+        occupancy.change(tx, source, old, now, actor, "Cleaning", reason_)
         source["queue"].pop(r["id"])
         directory.save(tx, source, now)
         details.update(fromWard=source["name"], fromBed=old["name"], transfer=incoming)
@@ -446,6 +451,9 @@ def command(tx, book, actor, action, d, now):
     w = directory.ward(tx, wid)
     if action in BED_ACTIONS:
         return handle_bed(tx, w, actor, action, d, now)
+    if action == "meals":
+        allowed(actor["role"] in directory.CLINICAL)
+        return kitchen.serve(tx, w, actor, d, now)
     details = {}
     if action == "request":
         r, p = request(tx, book, w, actor, d, now)

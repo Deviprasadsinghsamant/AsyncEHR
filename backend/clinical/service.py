@@ -12,6 +12,7 @@ from backend.clinical import (
     continuity,
     dictation,
     forms,
+    library,
     metrics,
     privacy,
     private,
@@ -46,6 +47,7 @@ from backend.clinical.tasks import resolve_task, task
 from backend.documents import reports
 from backend.facilities.directory import DIRECTORY_KEY
 from backend.notifications.reminders import notify
+from backend.safety import implants
 from backend.scheduling import calendar, encounters
 from backend.scheduling.availability import availability, publish, reserve
 from backend.scheduling.queue import Command, empty_live, execute, today
@@ -128,6 +130,8 @@ def patient_view(tx, p, actor):
         result["aiScope"] = dictation.scope()
         result["reports"] = p.get("reports", [])
         result["legal"] = list(p.get("legal", {}).values())
+        result["coded"] = library.earlier(p)
+        result["implants"] = implants.carried(p)
     elif actor.get("scope") == "Patient":
         result["delegates"] = privacy.grants(p, today())
         result["reports"] = [
@@ -163,6 +167,7 @@ def patient_view(tx, p, actor):
             from backend.safety import register
 
             if actor["scope"] in ("Patient", "Family"):
+                result["implants"] = implants.carried(p)
                 result["feedback"] = register.mine(tx, actor["id"])
                 result["feedbackAreas"] = list(register.AREAS)
 
@@ -570,7 +575,13 @@ def write(tx, actor, cmd, now, demo):
             referrals.send(tx, encounter, p["draft"], now)
             previousCount = len(p["timeline"])
         follow_up = (p.get("draft") or {}).get("followUp") or "Review signed visit"
+        diagnoses = (p.get("draft") or {}).get("diagnoses", [])
         response["documentId"] = sign(tx, p, d, actor, now, demo)
+        opened = library.signed(
+            tx, p, diagnoses, encounter["facility"] if encounter else "", actor, now
+        )
+        if opened:
+            response["reports"] = opened
         if d.get("recallDue"):
             recall = task(
                 tx,

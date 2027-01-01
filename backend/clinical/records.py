@@ -582,6 +582,10 @@ def clinical_draft(tx, p, d, encounter=None):
         from backend.clinical.treatment import patient_copy
 
         result["treatment"] = patient_copy(tx, p, d["treatment"])
+    if d.get("diagnoses"):
+        from backend.clinical.library import chosen
+
+        result["diagnoses"] = chosen(tx, d["diagnoses"])
     if result["entry"] and not prior and not encounter:
         entry = find(tx.get("live", empty_live())["active"], result["entry"])
         check(

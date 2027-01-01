@@ -136,6 +136,8 @@ COMMON = {
     "reviewVisit",
     "patientFields",
     "orderDetails",
+    "packages",
+    "diagnoses",
     "referral",
     "estimate",
     "profileBase",
@@ -474,6 +476,7 @@ def attach(tx, row, chart, actor, now):
         tariff=row.get("tariff"),
         draft=row["draft"],
         encounter=row["id"],
+        facility=row["facility"],
         signed=row.get("signed", False),
         pending=intake.get("pending", []),
         observations=intake.get("values", []),
@@ -501,13 +504,19 @@ def attach(tx, row, chart, actor, now):
                 for k in ("name", "code", "category", "requirements", "department")
             }
             for v in book(tx, row["facility"])["items"].values()
-            if v["active"] and v["category"] != "Consultation"
+            if v["active"] and v["category"] not in ("Consultation", "Package")
         ]
+        from backend.billing import packages
+
+        chart["packages"] = packages.offered(book(tx, row["facility"])["items"])
         from backend.operations import alerts
 
         chart["orderAlerts"] = alerts.context(
             tx, tx.get(record_key(row["patient"])), now
         )
+    from backend.safety import diseases
+
+    chart["reporting"] = diseases.hints()
     continuity.attach(tx, row, chart)
     chart["escalation"] = intake.get("escalation")
     chart["documents"] = row.get("documents", [])

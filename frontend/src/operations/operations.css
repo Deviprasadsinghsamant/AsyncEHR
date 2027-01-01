@@ -156,3 +156,16 @@
 .issuedSheet {
   overflow-wrap: anywhere;
 }
+.packageTests {
+  border: 1px solid #dae6e7;
+  border-radius: 14px;
+  padding: 10px 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 4px 14px;
+  min-width: 0;
+}
+.packageTests legend {
+  font-weight: 700;
+  padding: 0 6px;
+}

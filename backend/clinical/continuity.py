@@ -160,11 +160,9 @@ def overview(tx, p, actor, chart, now):
 
         result["queue"] = personal(tx, actor, now)
     if scope == "Patient":
-        today = str(now.date())
-        result["tests"] = sorted(
-            (x for x in p.get("testSlots", {}).values() if x["start"][:10] >= today),
-            key=lambda x: x["start"],
-        )
+        from backend.operations import slots
+
+        result["tests"] = slots.upcoming(tx, p, now, chart.get("queueEnabled"))
     if scope in ("Patient", "Family"):
         latest = next((m for m in chart["timeline"] if m["kind"] == "Summary"), None)
         if latest:

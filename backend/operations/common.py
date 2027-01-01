@@ -140,7 +140,7 @@ def tariff(tx, facility, d, actor, now):
     previous = catalog["items"].get(code)
     category = d.get("category")
     require(
-        category in ("Laboratory", "Imaging", "Consultation"),
+        category in ("Laboratory", "Imaging", "Consultation", "Package"),
         "Choose the service type.",
     )
     check(
@@ -195,6 +195,17 @@ def tariff(tx, facility, d, actor, now):
         active=d.get("retire") is not True,
     )
     check(previous or item["active"], "Select an existing tariff to retire.")
+    from backend.billing import packages
+
+    if category == packages.PACKAGE:
+        item["includes"] = (
+            packages.contents(catalog["items"], d, code)
+            if item["active"]
+            else previous["includes"]
+        )
+    elif not item["active"]:
+        holder = packages.holding(catalog["items"], code)
+        check(not holder, f"Take it out of the package {holder} first.")
     catalog["items"][code] = item
     check(len(catalog["items"]) <= 300, "Service book full.")
     catalog["version"] = version

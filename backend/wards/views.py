@@ -12,9 +12,13 @@ from backend.clinical.records import (
     string,
 )
 from backend.operations.common import listing
+from backend.safety import implants
 from backend.wards import admissions as ad
-from backend.wards import care, occupancy
+from backend.wards import care, infection, kitchen, occupancy
 from backend.wards import directory as dr
+
+# Reception manages beds. Isolation is the only care detail it needs.
+HIDDEN = ("escalated", "handover", "review", "due", "tasks", "devices", "diet")
 
 
 def header(p):
@@ -46,7 +50,7 @@ def project(tx, book, actor, w, now):
         if row.get("hold") and row["hold"]["expires"] <= now.isoformat():
             row["hold"] = None
         if actor["role"] == "Reception":
-            for key in ("escalated", "handover", "review", "due", "tasks"):
+            for key in HIDDEN:
                 row.pop(key, None)
         queue.append(row)
     return dict(
@@ -107,6 +111,7 @@ def query(tx, book, actor, action, d, now):
         ad.allowed(manager or visible)
         return dict(
             staff=actor,
+            facility=book["facility"],
             manager=manager,
             version=book["version"],
             today=str(now.date()),
@@ -146,6 +151,11 @@ def query(tx, book, actor, action, d, now):
             service=v["serviceName"],
             day=v["day"],
         )
+    if action in ("infection", "meals"):
+        ad.allowed(actor["role"] in dr.CLINICAL)
+        if action == "infection":
+            return infection.view(tx, w, now)
+        return kitchen.sheet(tx, book, actor, d, now)
     if action == "follow":
         ad.allowed(actor["role"] in CLINICIANS)
         return dict(items=list(tx.get("ward-follow-" + wid, {}).values()))
@@ -161,7 +171,7 @@ def query(tx, book, actor, action, d, now):
         item = ad.snapshot(r, p)
         if item["hold"] and item["hold"]["expires"] <= now.isoformat():
             item["hold"] = None
-        for field in ("handover", "review", "escalated", "due", "tasks"):
+        for field in HIDDEN:
             item.pop(field, None)
         return dict(
             item, patient=header(p), ward=r["ward"], requestedBy=r["requestedBy"]
@@ -187,7 +197,11 @@ def query(tx, book, actor, action, d, now):
         )
         return dict(windows=interval["windows"])
     check(action == "detail", "Invalid view.", 422)
-    item = dict(r, patient=header(p), context=clinical_context(tx, r))
+    item = dict(
+        r,
+        patient=dict(header(p), implants=implants.carried(p)),
+        context=clinical_context(tx, r),
+    )
     item["teamNames"] = {
         m["id"]: m["name"]
         for m in tx.get("org-staff", {}).values()

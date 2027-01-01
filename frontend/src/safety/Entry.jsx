@@ -9,6 +9,8 @@ const names = {
   record: "Add a record",
   identify: "Link the chart",
   injuries: "Update injuries",
+  reported: "Report sent",
+  "not-needed": "Not needed",
   take: "I will handle this",
   comment: "Add a note",
   close: "Close",
@@ -20,6 +22,9 @@ const past = {
   record: "Record added",
   identify: "Chart linked",
   injuries: "Injuries updated",
+  reported: "Report sent",
+  "not-needed": "Marked as not needed",
+  confirmed: "Diagnosis now confirmed",
   take: "Taken for review",
   comment: "Note",
   close: "Closed",
@@ -40,6 +45,15 @@ function facts(c) {
     ["Injuries", c.injuries],
     ["What happened", c.kind === "incident" && c.text],
     ["What they said", c.kind === "feedback" && c.text],
+    ["How sure", c.certainty],
+    ["Diagnosis", c.kind === "disease" && c.text],
+    [
+      "Sent to",
+      c.sent &&
+        [c.sent.to, c.sent.reference, when(c.sent.at)]
+          .filter(Boolean)
+          .join(" · "),
+    ],
     ["Rating", c.rating && c.rating + " of 5"],
     ["Phone", c.phone],
     ["Done straight away", c.action],
@@ -77,6 +91,33 @@ function Step({ action, c, home, facility, submit }) {
         <Field
           name="reference"
           label="Diary or FIR number · optional"
+          maxLength={80}
+          optional
+        />
+        <Field
+          name="at"
+          label="When · IST"
+          type="datetime-local"
+          defaultValue={now()}
+        />
+      </div>
+    );
+  else if (action === "reported")
+    body = (
+      <div className="grid">
+        <Field
+          name="to"
+          label="Sent to"
+          defaultValue={
+            c.category === "Tuberculosis"
+              ? "Ni-kshay"
+              : "District surveillance office"
+          }
+          maxLength={120}
+        />
+        <Field
+          name="reference"
+          label="Reference number · optional"
           maxLength={80}
           optional
         />
@@ -139,11 +180,13 @@ function Step({ action, c, home, facility, submit }) {
       <Field
         name="reason"
         label={
-          action === "close" && !c.police
-            ? "Why the police were not needed"
-            : action === "close"
-              ? "How it ended"
-              : "Reason"
+          action === "not-needed"
+            ? "Why no report is needed"
+            : action === "close" && !c.police
+              ? "Why the police were not needed"
+              : action === "close"
+                ? "How it ended"
+                : "Reason"
         }
         multi
         maxLength={500}

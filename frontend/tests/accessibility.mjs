@@ -24,7 +24,15 @@ const visits = [
   [
     second,
     "9000000088",
-    ["/desk", "/desk/settings", "/wards", "/hospital", "/diagnostics"],
+    [
+      "/desk",
+      "/desk/settings",
+      "/wards",
+      "/hospital",
+      "/diagnostics",
+      "/library",
+      "/safety",
+    ],
   ],
   [second, "9000000000", ["/bookings", "/transfers", "/safety"]],
   [second, "9000000077", ["/nursing", "/safety"]],
@@ -59,7 +67,23 @@ const forms = {
     ["Report an incident"],
     ["Record feedback"],
     ["Open"],
+    ["Report a disease"],
+    ["Implants"],
+    ["Implants", "Add an implant"],
   ],
+  "/library": [
+    ["Add one"],
+    ["Add a list"],
+    ["Order sets", "New set"],
+    ["Most common"],
+  ],
+  "/wards": [
+    ["Meals"],
+    ["Infection rates"],
+    ["Open menu", "Meals"],
+    ["Open menu", "Infection rates"],
+  ],
+  "/billing": [["Tariffs", "Add service"]],
 };
 
 // Runs inside the page and returns a list of faults.

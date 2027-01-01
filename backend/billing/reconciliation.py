@@ -147,7 +147,7 @@ def posted(tx, site, pid, line, document, actor, now):
         check(actor["role"] == SUPERVISOR, "Finance supervisor required.", 403)
         marker.update(pricing=document["id"], approvedBy=actor["id"])
     else:
-        if line["status"] in EXEMPT:
+        if line["status"] in EXEMPT and not included(tx, line, marker):
             check(
                 marker.get("pricing")
                 and marker.get("approvedBy")
@@ -185,6 +185,13 @@ def posted(tx, site, pid, line, document, actor, now):
     )
     if legacy_order:
         tx.put("order-" + token, origin)
+
+
+def included(tx, line, marker):
+    """Free because its package was charged, not because someone changed the price."""
+    from backend.billing.packages import genuine
+
+    return line == marker["original"] and genuine(tx, line)
 
 
 def matches(doc, pid, kind):
@@ -227,6 +234,14 @@ def inspect(tx, site, source, r):
             or visit["status"] != "Completed"
         ):
             return "Consultation not completed or mismatched"
+    elif kind == "Package":
+        package = tx.get("package-" + r["id"])
+        if not package or package["patient"] != pid or package["facility"] != site:
+            return "Package missing or mismatched"
+        if not any(
+            (tx.get("order-" + k) or {}).get("performed") for k in package["orders"]
+        ):
+            return "Package charged before any test was done"
     if not marker:
         return "Missing charge"
     if (
@@ -292,7 +307,9 @@ def inspect(tx, site, source, r):
             or not line.get("reason")
         ):
             return "Pricing authorisation missing"
-    elif line != marker["original"] or line["status"] in EXEMPT:
+    elif line != marker["original"] or (
+        line["status"] in EXEMPT and not included(tx, line, marker)
+    ):
         return "Unapproved price change"
     if r["state"] == "Needs pricing":
         return "Needs pricing"
@@ -390,6 +407,7 @@ def details(tx, site, d, now):
             for x in rows.values()
             if x["category"] == "Consultation"
         ]
+        + ["package-" + x["id"] for x in rows.values() if x["category"] == "Package"]
     )
     tx.prefetch(
         list(

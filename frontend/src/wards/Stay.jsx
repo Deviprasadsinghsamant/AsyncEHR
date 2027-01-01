@@ -2,6 +2,7 @@ import Care from "./Care";
 import { useState } from "react";
 import { Button, Field, Form } from "../shared/UI";
 import { choices } from "../operations/client";
+import { Carried } from "../safety/Implants";
 import { Patient, Identify, Handoff, personOptions, Team } from "./Forms";
 import { stamp, Facts, Ledger } from "./Ledger";
 
@@ -73,7 +74,7 @@ const labels = {
   "approve-correction": "Approve correction",
   "reject-correction": "Reject correction",
 };
-export default function Stay({ home, census, r, save, tab, select }) {
+export default function Stay({ home, census, r, save, reload, tab, select }) {
   const [action, choose] = useState("");
   const { staff } = home,
     { ward, beds } = census,
@@ -154,6 +155,15 @@ export default function Stay({ home, census, r, save, tab, select }) {
   return (
     <div className="stack">
       <Patient p={r.patient} />
+      {clinical && (
+        <Carried
+          p={r.patient}
+          canAdd={r.status === "Admitted" && local && member}
+          facility={home.facility}
+          source={{ stay: r.id }}
+          reload={reload}
+        />
+      )}
       <div className="wardBox stack">
         <strong>
           {r.stage || r.status} · {home.wards[r.ward]}{" "}

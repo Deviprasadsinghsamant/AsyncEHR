@@ -75,10 +75,7 @@ def hides(actor, requester):
 
 def queue(room, day, entries, actor):
     """One room's day in clock order, with the live waiting order for arrived patients."""
-    waiting = sorted(
-        (k for k, x in entries.items() if x.get("state") == "Arrived"),
-        key=lambda k: (not entries[k].get("urgent"), entries[k]["start"]),
-    )
+    waiting = slots.waiting(entries)
     total, urgent = slots.tally(entries)
     items = []
     for k, x in sorted(entries.items(), key=lambda e: e[1]["start"]):
@@ -249,21 +246,20 @@ def available(row, actor, now):
 
 def show(tx, row, patient, room=None):
     """What the patient sees in their own portal. Never contains results."""
-    slips = patient.setdefault("testSlots", {})
+    details = None
     if row.get("booking"):
         service = book(tx, row["facility"])["items"].get(row.get("code") or "", {})
-        slips[row["id"]] = dict(
+        details = dict(
             name=row["name"],
             room=room["name"],
             start=row["booking"]["start"],
             end=row["booking"]["end"],
+            list=row["booking"]["key"],
             preparation=" ".join(
                 filter(None, [room["preparation"], service.get("requirements", "")])
             ),
         )
-    else:
-        slips.pop(row["id"], None)
-    tx.put(record_key(patient["id"]), patient)
+    slots.slip(tx, row, patient, details)
 
 
 def drop(tx, row, now):

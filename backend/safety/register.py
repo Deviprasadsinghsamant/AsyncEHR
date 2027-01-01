@@ -22,7 +22,10 @@ from backend.operations.common import listing, publish
 from backend.scheduling import encounters
 
 LEGAL, INCIDENT, FEEDBACK = "legal", "incident", "feedback"
-PREFIX = {LEGAL: "MLC-", INCIDENT: "IN-", FEEDBACK: "FB-"}
+DISEASE = "disease"
+PREFIX = {LEGAL: "MLC-", INCIDENT: "IN-", FEEDBACK: "FB-", DISEASE: "DR-"}
+# "Reported" is not here: that is how a new incident starts.
+DONE = ("Closed", "Sent", "Not needed")
 CARE = (*CLINICIANS, "Nurse", "Reception")
 CASES = (
     "Road accident",
@@ -87,10 +90,12 @@ def managed(actor, plan):
 
 
 def enter(actor, plan, site, kind, change=False):
-    """Anyone may report. Only care staff read police cases, only managers the rest."""
+    """Anyone may report an incident. Who may read depends on the kind of entry."""
     check(site in names(plan), "Facility unavailable.", 403)
     if kind == LEGAL:
         allowed = actor["role"] in CARE or site in managed(actor, plan)
+    elif kind == DISEASE:
+        allowed = actor["role"] in CLINICIANS or site in managed(actor, plan)
     else:
         allowed = change or site in managed(actor, plan)
     check(allowed, "You do not have access to this list.", 403)
@@ -129,7 +134,10 @@ def summary(c):
             "ownerName",
             "rating",
             "due",
+            "certainty",
+            "doctor",
         )
+        if k in c or k not in ("certainty", "doctor")
     }
 
 
@@ -141,7 +149,7 @@ def save(tx, c, by, action, now, note=""):
     group = c["kind"] + "-" + c["facility"]
     publish(tx, "safety-" + group, c, row)
     waiting = tx.get("safety-open-" + group, {})
-    if c["status"] == "Closed":
+    if c["status"] in DONE:
         waiting.pop(c["id"], None)
     else:
         waiting[c["id"]] = row
@@ -272,6 +280,13 @@ def start_feedback(tx, site, now, d, label, **source):
 
 
 def report(tx, actor, site, now, kind, d):
+    if kind == DISEASE:
+        from backend.safety import diseases
+
+        p = chart(tx, actor, site, now, d)
+        c = diseases.start(tx, actor, site, now, d, p)
+        tx.put(record_key(p["id"]), p)
+        return c
     if kind == LEGAL:
         c = start_legal(tx, actor, site, now, d)
     elif kind == INCIDENT:
@@ -332,8 +347,10 @@ def from_portal(tx, p, actor, now, d):
 
 def available(c, actor, plan):
     manager = c["facility"] in managed(actor, plan)
-    if c["status"] == "Closed":
+    if c["status"] in DONE:
         return ["reopen"] if manager else []
+    if c["kind"] == DISEASE:
+        return ["reported", "not-needed", "comment"]
     if c["kind"] == LEGAL:
         actions = ["record"]
         if c["status"] == "Police not informed":
@@ -380,6 +397,18 @@ def change(tx, actor, plan, site, now, action, d):
         # Earlier wording stays in the history, as a court may ask for it.
         note = "Earlier: " + c["injuries"] if c["injuries"] else ""
         c["injuries"] = string(d.get("injuries"), 2000)
+    elif action == "reported":
+        c["sent"] = dict(
+            to=string(d.get("to"), 120),
+            reference=string(d.get("reference", ""), 80, True),
+            at=past(d.get("at"), now),
+            by=actor["name"],
+        )
+        c.update(status="Sent", urgent=False)
+        note = " · ".join(filter(None, [c["sent"]["to"], c["sent"]["reference"]]))
+    elif action == "not-needed":
+        note = string(d.get("reason"), 500)
+        c.update(status="Not needed", urgent=False)
     elif action == "take":
         c.update(owner=actor["id"], ownerName=actor["name"], status="In review")
     elif action == "comment":
@@ -389,6 +418,8 @@ def change(tx, actor, plan, site, now, action, d):
         c["status"] = (
             ("Police informed" if c.get("police") else "Police not informed")
             if c["kind"] == LEGAL
+            else "To report"
+            if c["kind"] == DISEASE
             else "In review"
         )
     elif action == "close":
@@ -440,6 +471,8 @@ def scores(tx, site, now):
 
 
 def read(tx, actor, plan, now, action, d):
+    from backend.safety import diseases, implants
+
     if action == "home":
         return dict(
             staff=actor,
@@ -453,6 +486,9 @@ def read(tx, actor, plan, now, action, d):
                 incidents=INCIDENTS,
                 harm=HARM,
                 areas=AREAS,
+                diseases=[x for x in diseases.CONDITIONS if x in diseases.SEPARATE],
+                mri=list(implants.MRI),
+                sides=list(implants.SIDES),
             ),
         )
     site = ref(d.get("facility"))
@@ -463,7 +499,7 @@ def read(tx, actor, plan, now, action, d):
         result = {
             k: v
             for k, v in c.items()
-            if k not in ("page", "account", "reporter", "patient", "facility")
+            if k not in ("page", "account", "reporter", "patient", "facility", "doctor")
         }
         if actor["role"] == "Reception":
             result.pop("injuries", None)
@@ -489,6 +525,8 @@ def read(tx, actor, plan, now, action, d):
         result = dict(items=sorted(rows, key=lambda r: (not r["urgent"], r["at"])))
         if kind == FEEDBACK:
             result["scores"] = scores(tx, site, now)
+        if kind == DISEASE:
+            result["weeks"] = diseases.weeks(tx, site, now)
         return result
     check(action == "history", "Unsupported action.", 422)
     return listing(tx, "safety-" + group, integer(d.get("page", -1), 100000, -1))
@@ -505,6 +543,12 @@ def pending(tx, actor, plan, now, add, locate):
                 (r, "Inform the police about a case")
                 for r in tx.get(f"safety-open-{LEGAL}-{site}", {}).values()
                 if r["status"] == "Police not informed"
+            ]
+        if site in managing or actor["role"] in CLINICIANS:
+            rows += [
+                (r, "Report a disease to the health department")
+                for r in tx.get(f"safety-open-{DISEASE}-{site}", {}).values()
+                if site in managing or r.get("doctor") == actor["id"]
             ]
         if site in managing:
             for kind, title in (

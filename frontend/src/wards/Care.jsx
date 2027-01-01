@@ -4,8 +4,10 @@ import { OrderAlerts } from "../operations/OrderAlerts";
 import { query, Identify, selectFirst } from "./Forms";
 import { stamp, Pages } from "./Ledger";
 import Discharge from "./Discharge";
+import { Infection } from "./Infection";
+import { Diet } from "./Meals";
+import { ist } from "./time";
 
-export const ist = (v) => v + ":00+05:30";
 function ChartEntry({ r, save, amend }) {
   const [action, select] = useState(
     amend
@@ -408,7 +410,15 @@ export default function Care({ r, home, census, save, tab, select }) {
   return (
     <div className="stack">
       <div className="careTabs">
-        {["Chart", "Tasks", "Medicines", "Tests", "Discharge"].map((x) => (
+        {[
+          "Chart",
+          "Tasks",
+          "Medicines",
+          "Tests",
+          "Diet",
+          "Infection control",
+          "Discharge",
+        ].map((x) => (
           <Button
             key={x}
             primary={tab === x}
@@ -445,6 +455,10 @@ export default function Care({ r, home, census, save, tab, select }) {
       )}
       {tab === "Tests" && (
         <Tests capabilities={home.capabilities} {...{ r, save, doctor, me }} />
+      )}
+      {tab === "Diet" && <Diet {...{ r, save, canEdit }} />}
+      {tab === "Infection control" && (
+        <Infection {...{ r, save, canEdit, doctor }} />
       )}
       {tab === "Discharge" && <Discharge {...{ r, home, census, save }} />}
     </div>

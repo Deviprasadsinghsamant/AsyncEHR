@@ -4,14 +4,18 @@ import csv
 import hashlib
 import json
 import unittest
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
+from backend.clinical.records import Batch
+from backend.safety import implants, register
 from operations.handover import handover
 from operations.recovery import CODE, records
 from tests import test_records
+from tests.test_implants import item as implant_details
 from tests.test_offline import SCOPE, fixture, saved
 
 HARMFUL = '=HYPERLINK("http://example.com")<script>alert(1)</script>'
@@ -108,18 +112,42 @@ class Handover(unittest.TestCase):
 
     def test_registers_and_unsigned_private_answers(self):
         now = "2026-01-10T10:00:00+05:30"
+        moment = datetime.fromisoformat(now)
         shared = dict(facility="f" * 32, created=now, updated=now, patient=self.uid)
-        self.rows["safety-" + "b" * 32] = dict(
-            shared,
-            id="b" * 32,
-            number="MLC-TEST01",
-            kind="legal",
+        # Let the registers write their own entries, so the export meets real ones.
+        tx = Batch(self.rows.get)
+        entry = register.blank(
+            register.LEGAL,
+            "f" * 32,
+            moment,
             category="Road accident",
             status="Police informed",
+            urgent=False,
             label=HARMFUL,
             injuries="Synthetic wound",
-            events=[dict(action="report", by="Synthetic Doctor", at=now, note="")],
+            patient=self.uid,
         )
+        register.save(tx, entry, "Synthetic Doctor", "Opened", moment)
+        person = tx.get(self.patient)
+        implant = dict(
+            implants.fields(implant_details(date="2026-01-09"), moment),
+            id="e" * 32,
+            number="IM-TEST01",
+            facility="f" * 32,
+            place="Synthetic Clinic",
+            patient=self.uid,
+            label=person["name"],
+            suffix="EEEEEE",
+            status=implants.IN,
+            removed="",
+            told="",
+            at=now,
+            revision=0,
+            events=[],
+            find={},
+        )
+        implants.save(tx, implant, person, "Synthetic Doctor", "Added", moment)
+        tx.flush(self.rows.__setitem__)
         self.rows["transfer-" + "c" * 32] = dict(
             shared,
             id="c" * 32,
@@ -145,7 +173,12 @@ class Handover(unittest.TestCase):
         )
         self.run_export()
         self.assertEqual(
-            [r["Number"] for r in table(self.root, "safety-register")], ["MLC-TEST01"]
+            [(r["Number"], r["Recorded"]) for r in table(self.root, "safety-register")],
+            [(entry["number"], now)],
+        )
+        self.assertEqual(
+            [(r["Implant"], r["Lot"]) for r in table(self.root, "implants")],
+            [("Example knee joint", "LOT-0042")],
         )
         self.assertEqual(
             [r["Hospital"] for r in table(self.root, "transfers")],
@@ -154,6 +187,7 @@ class Handover(unittest.TestCase):
         page = (self.root / "registers.html").read_text("utf8")
         for text in ("Synthetic wound", "Synthetic Doctor", "Synthetic reason"):
             self.assertIn(text, page)
+        self.assertNotIn("implant-find-", page)
         self.assertNotIn("<script>", page)
         text = self.everything()
         self.assertIn("Synthetic risk", text)

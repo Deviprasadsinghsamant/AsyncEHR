@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "../shared/UI";
 import { Document } from "../clinical/Document";
+import { MyImplants } from "../safety/ImplantCard";
 import { summaryFor } from "./summary";
 import "./summary.css";
 
@@ -216,6 +217,30 @@ export function VisitSummary({ p, staff, change, read, hi, setHindi }) {
                 <p>
                   {x.name} · {x.room}
                 </p>
+                {x.position && (
+                  <p>
+                    {x.position === 1
+                      ? text("You are next.", "अगली बारी आपकी है।")
+                      : text(
+                          `${x.position - 1} waiting before you.`,
+                          `आपसे पहले ${x.position - 1} लोग हैं।`,
+                        )}{" "}
+                    <small>
+                      {text(
+                        "Urgent patients may go first.",
+                        "ज़रूरी मरीज़ पहले जा सकते हैं।",
+                      )}
+                    </small>
+                  </p>
+                )}
+                {x.arrived === false && (
+                  <p>
+                    {text(
+                      "Tell reception when you arrive.",
+                      "पहुँचने पर रिसेप्शन को बताएँ।",
+                    )}
+                  </p>
+                )}
                 {x.preparation && (
                   <small>
                     {text("Before you come", "आने से पहले")} · {x.preparation}
@@ -281,6 +306,7 @@ export function VisitSummary({ p, staff, change, read, hi, setHindi }) {
             )}
           </article>
         )}
+        <MyImplants p={p} hi={hi} />
         {progress.length > 0 && (
           <article>
             <h3>{text("Treatment progress", "इलाज की प्रगति")}</h3>

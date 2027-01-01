@@ -397,5 +397,8 @@ def outpatient(store, cookie, demo, clock):
     from backend.api.safety import mount as safety
 
     safety(router, run, Mutation)
+    from backend.api.library import mount as library
+
+    library(router, run, Mutation)
     mount(router, run, Mutation)
     return router

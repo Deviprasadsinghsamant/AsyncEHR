@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta
 
 from backend.clinical.records import require
 from backend.operations.slots import QUESTIONS
+from backend.safety import implants
 
 REPEAT_DAYS = 7
 KEEP_DAYS = 30
@@ -69,7 +70,11 @@ def written(notes):
 def risks(patient, now, draft=None):
     """What is known: safety answers first, then the history, then today's notes."""
     result = {}
+    if carried := implants.caution(patient):
+        result["implant"] = carried
     for key, row in patient.get("risks", {}).items():
+        if key in result:
+            continue
         if not row.get("until") or row["until"] >= str(now.date()):
             result[key] = f"Answered yes on {short(row['at'])}"
     for text, source in (

@@ -1,3 +1,4 @@
+import { diagnosisText } from "../clinical/diagnosis";
 import { dateText, clock, demographics, money } from "../shared/api";
 
 function Line({ label, value }) {
@@ -99,6 +100,7 @@ function DischargeSheet({ c }) {
       <Line label="Disposition" value={c.disposition + " · " + c.destination} />
       {[
         ["Diagnoses", c.diagnoses],
+        ["Diagnosis codes", c.coded?.map(diagnosisText).join("\n")],
         ["Procedures", c.procedures],
         ["Hospital course", c.course],
         ["Investigations", c.investigations],

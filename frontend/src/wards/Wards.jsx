@@ -7,6 +7,8 @@ import { clock, money } from "../shared/api";
 import { useCommands } from "../operations/client";
 import { Request, Setup, query } from "./Forms";
 import { Pages, stamp } from "./Ledger";
+import { dayNumber, InfectionRates } from "./Infection";
+import { Meals } from "./Meals";
 import Stay from "./Stay";
 import "./wards.css";
 
@@ -76,6 +78,16 @@ function Board({ home, census, open }) {
                     {b.issue || person?.label || b.reason || b.kind}
                   </small>
                   {b.expires && <small>Until {clock(b.expires)}</small>}
+                  {person?.isolation && (
+                    <small className="isolationTag">
+                      {person.isolation} isolation
+                    </small>
+                  )}
+                  {person?.devices?.map((x) => (
+                    <small key={x.kind + x.start}>
+                      {x.kind} · day {dayNumber(x.start, census.asOf)}
+                    </small>
+                  ))}
                 </button>
               );
             })}
@@ -325,6 +337,18 @@ export default function Wards() {
                 "calendar",
                 () => open("follow"),
               ],
+            census &&
+              home?.staff.role !== "Reception" && [
+                "Meals",
+                "clock",
+                () => open("meals"),
+              ],
+            census &&
+              home?.staff.role !== "Reception" && [
+                "Infection rates",
+                "bars",
+                () => open("rates"),
+              ],
             home?.manager && ["Ward settings", "settings", () => open("setup")],
           ]}
         />
@@ -404,6 +428,8 @@ export default function Wards() {
                 detail: "Admission record",
                 archive: "Closed requests & stays",
                 follow: "Follow-up & pending results",
+                meals: "Meals",
+                rates: "Infection rates · " + home?.wards[ward],
               }[type]
             }
           >
@@ -425,6 +451,8 @@ export default function Wards() {
               />
             )}
             {type === "bed" && <Bed bed={item} save={save} />}
+            {type === "meals" && <Meals {...{ ward, home, post }} />}
+            {type === "rates" && <InfectionRates ward={ward} />}
             {type === "detail" &&
               ["Doctor", "Dentist"].includes(home.staff.role) && (
                 <HospitalHistory
@@ -439,6 +467,7 @@ export default function Wards() {
                 census={census}
                 r={item}
                 save={save}
+                reload={() => open("detail", { id: item.id })}
               />
             )}
             {type === "follow" && (

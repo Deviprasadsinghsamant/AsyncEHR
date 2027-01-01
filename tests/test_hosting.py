@@ -23,6 +23,7 @@ PAGES = (
     "bookings",
     "transfers",
     "safety",
+    "library",
     "billing",
     "activate",
     "care",

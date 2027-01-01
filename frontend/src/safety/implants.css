@@ -1,0 +1,32 @@
+.implantCard dl {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+}
+.implantCard dl > div {
+  display: grid;
+  grid-template-columns: minmax(96px, 30%) minmax(0, 1fr);
+  gap: 10px;
+}
+.implantCard dt {
+  color: #4c6069;
+}
+.implantCard dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.implantCard article {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  break-inside: avoid;
+}
+.implantCard h3 {
+  margin: 0;
+}
+.carried {
+  gap: 8px;
+}
+.carried ul {
+  margin: 0;
+  padding-left: 18px;
+}

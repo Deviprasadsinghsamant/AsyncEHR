@@ -23,6 +23,7 @@ from backend.clinical.records import (
 from backend.facilities.directory import DIRECTORY_KEY
 from backend.notifications.reminders import notify
 from backend.operations.common import clinicians, listing, publish
+from backend.safety import implants
 from backend.scheduling import encounters
 from backend.scheduling.queue import Command, empty_live
 from backend.scheduling.roster import roster
@@ -312,7 +313,15 @@ def prefill(tx, actor, site, now, d):
         chart=p["id"][-6:].upper(),
         letter=dict(
             reason=(visit.get("assessment") or visit.get("complaint") or "")[:1000],
-            condition=(visit.get("exam") or "")[:1000],
+            condition="\n".join(
+                filter(
+                    None,
+                    [
+                        visit.get("exam"),
+                        (carried := implants.brief(p)) and "Implants: " + carried,
+                    ],
+                )
+            )[:1000],
             treatment=(visit.get("plan") or "")[:1500],
             medicines="\n".join(filter(None, [profile.get("current"), *medicines]))[
                 :1500

@@ -4,6 +4,7 @@ const Hospital = lazy(() => import("./expansion/Hospital"));
 const Bookings = lazy(() => import("./operations/Bookings"));
 const Transfers = lazy(() => import("./transfers/Transfers"));
 const Safety = lazy(() => import("./safety/Safety"));
+const Library = lazy(() => import("./clinical/Library"));
 const Wards = lazy(() => import("./wards/Wards"));
 import { Operations } from "./operations/Operations";
 import { Nursing } from "./nursing/Nursing";
@@ -150,6 +151,12 @@ function App() {
     return (
       <Suspense fallback={<p role="status">Loading safety & feedback…</p>}>
         <Safety />
+      </Suspense>
+    );
+  if (page === "/library")
+    return (
+      <Suspense fallback={<p role="status">Loading codes…</p>}>
+        <Library />
       </Suspense>
     );
   if (page === "/pharmacy")

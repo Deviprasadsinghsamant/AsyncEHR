@@ -96,8 +96,12 @@ def capture(tx, row, kind, price, now):
         discount=0,
         tax=0,
         taxBasis="No additional tax",
-        status="Needs pricing" if price.get("price") is None else "Pending",
+        status="Needs pricing"
+        if price.get("price") is None
+        else price.get("status", "Pending"),
     )
+    if price.get("package"):
+        item["package"] = price["package"]
     marker = {
         "id": item["id"],
         "patient": pid,

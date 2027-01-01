@@ -1,0 +1,283 @@
+{
+ "rules": {
+  "rules": [
+   [
+    "Tuberculosis",
+    "tubercul\\w*|\\b(?:mdr[- ]?|p)?tb\\b",
+    "A15 A16 A17 A18 A19"
+   ],
+   [
+    "Dengue",
+    "dengue|\\bdhf\\b",
+    "A90 A91 A97"
+   ],
+   [
+    "Malaria",
+    "malaria\\w*|plasmodium",
+    "B50 B51 B52 B53 B54"
+   ],
+   [
+    "Chikungunya",
+    "chikungunya",
+    "A92.0"
+   ],
+   [
+    "Cholera",
+    "cholera",
+    "A00"
+   ],
+   [
+    "Enteric fever",
+    "enteric fever|typhoid",
+    "A01"
+   ],
+   [
+    "Bacillary dysentery",
+    "bacillary dysentery|shigell\\w*",
+    "A03"
+   ],
+   [
+    "Viral hepatitis",
+    "viral hepatitis|hepatitis [abce]\\b",
+    "B15 B16 B17 B18 B19"
+   ],
+   [
+    "Acute encephalitis syndrome",
+    "encephalitis",
+    "A83 A84 A85 A86 G04 G05"
+   ],
+   [
+    "Meningitis",
+    "mening(?:itis|ococc\\w*)",
+    "A39 A87 G00 G01 G02 G03"
+   ],
+   [
+    "Measles or rubella",
+    "measles|rubella",
+    "B05 B06"
+   ],
+   [
+    "Diphtheria",
+    "diphtheria",
+    "A36"
+   ],
+   [
+    "Pertussis",
+    "pertussis|whooping cough",
+    "A37"
+   ],
+   [
+    "Acute flaccid paralysis",
+    "flaccid paralysis|poliomyelitis|guillain",
+    "A80 G61.0"
+   ],
+   [
+    "Leptospirosis",
+    "leptospir\\w*",
+    "A27"
+   ],
+   [
+    "Chickenpox",
+    "chicken ?pox|varicella",
+    "B01"
+   ],
+   [
+    "Acute diarrhoeal disease",
+    "diarrh\\w*|gastroenteritis",
+    "A09"
+   ],
+   [
+    "Pneumonia",
+    "pneumonia",
+    "J12 J13 J14 J15 J16 J17 J18"
+   ],
+   [
+    "Acute respiratory infection",
+    "influenza|covid\\w*|acute respiratory infection|upper respiratory",
+    "J00 J06 J09 J10 J11 J22 U07"
+   ],
+   [
+    "Fever of unknown origin",
+    "(?:fever|pyrexia) of unknown origin|\\bpuo\\b",
+    "R50"
+   ],
+   [
+    "Dog bite",
+    "dog bite",
+    "W54"
+   ],
+   [
+    "Snake bite",
+    "snake ?bite",
+    "T63.0"
+   ]
+  ],
+  "past": "^old\\b|\\b(?:history of|h/o|past|previous|healed|sequelae|contact with|exposure to|screening|vaccination|vaccine)\\b",
+  "denial": "\\b(?:no|not|denies|denied|without|nil|negative for)\\b[^.;,\\n]*$",
+  "separate": [
+   "Acute encephalitis syndrome",
+   "Acute flaccid paralysis",
+   "Bacillary dysentery",
+   "Chikungunya",
+   "Cholera",
+   "Dengue",
+   "Diphtheria",
+   "Enteric fever",
+   "Leptospirosis",
+   "Malaria",
+   "Measles or rubella",
+   "Meningitis",
+   "Other disease listed by the state",
+   "Pertussis",
+   "Tuberculosis",
+   "Unusual illness or cluster",
+   "Viral hepatitis"
+  ]
+ },
+ "cases": [
+  {
+   "name": "Dengue fever",
+   "code": "",
+   "system": "",
+   "expected": [
+    "Dengue"
+   ]
+  },
+  {
+   "name": "Fever",
+   "code": "A91",
+   "system": "ICD-10",
+   "expected": [
+    "Dengue"
+   ]
+  },
+  {
+   "name": "Fever",
+   "code": "A91",
+   "system": "Clinic code",
+   "expected": []
+  },
+  {
+   "name": "Lung infection",
+   "code": "A15.0",
+   "system": "ICD-10",
+   "expected": [
+    "Tuberculosis"
+   ]
+  },
+  {
+   "name": "MDR-TB",
+   "code": "",
+   "system": "",
+   "expected": [
+    "Tuberculosis"
+   ]
+  },
+  {
+   "name": "Old pulmonary tuberculosis",
+   "code": "",
+   "system": "",
+   "expected": []
+  },
+  {
+   "name": "History of malaria",
+   "code": "",
+   "system": "",
+   "expected": []
+  },
+  {
+   "name": "Plasmodium falciparum malaria",
+   "code": "B50.9",
+   "system": "ICD-10",
+   "expected": [
+    "Malaria"
+   ]
+  },
+  {
+   "name": "Tuberculous meningitis",
+   "code": "",
+   "system": "",
+   "expected": [
+    "Tuberculosis",
+    "Meningitis"
+   ]
+  },
+  {
+   "name": "Partially treated meningitis",
+   "code": "",
+   "system": "",
+   "expected": [
+    "Meningitis"
+   ]
+  },
+  {
+   "name": "Community-acquired pneumonia",
+   "code": "J18.9",
+   "system": "ICD-10",
+   "expected": [
+    "Pneumonia"
+   ]
+  },
+  {
+   "name": "Typhoid vaccination",
+   "code": "",
+   "system": "",
+   "expected": []
+  },
+  {
+   "name": "Type 2 diabetes mellitus",
+   "code": "E11.9",
+   "system": "ICD-10",
+   "expected": []
+  },
+  {
+   "name": "Viper bite",
+   "code": "T63.0",
+   "system": "ICD-10",
+   "expected": [
+    "Snake bite"
+   ]
+  },
+  {
+   "name": "Insect sting",
+   "code": "T63.4",
+   "system": "ICD-10",
+   "expected": []
+  }
+ ],
+ "notes": [
+  {
+   "text": "Fever 5 days, likely dengue.",
+   "items": [],
+   "expected": [
+    "Dengue"
+   ]
+  },
+  {
+   "text": "Fever. No dengue or malaria.",
+   "items": [],
+   "expected": []
+  },
+  {
+   "text": "Past history of tuberculosis, now viral fever",
+   "items": [],
+   "expected": []
+  },
+  {
+   "text": "Dengue with warning signs",
+   "items": [
+    {
+     "name": "Dengue fever",
+     "code": "",
+     "system": ""
+    }
+   ],
+   "expected": []
+  },
+  {
+   "text": "Pneumonia on the right side",
+   "items": [],
+   "expected": []
+  }
+ ]
+}

@@ -172,6 +172,25 @@ export function ReportForm({ kind, home, facility, submit }) {
         )}
       </Form>
     );
+  if (kind === "disease")
+    return (
+      <Form label="Save report" submit={submit}>
+        <p>
+          Reports are prepared on their own when a listed diagnosis is signed.
+          Use this form for anything that was missed.
+        </p>
+        <PatientFields {...{ home, facility }} />
+        <div className="grid">
+          <Field name="category" label="Disease" options={choices.diseases} />
+          <Field
+            name="certainty"
+            label="How sure"
+            options={["Suspected", "Confirmed"]}
+          />
+        </div>
+        <Field name="text" label="Details" multi maxLength={500} />
+      </Form>
+    );
   if (kind === "incident")
     return (
       <Form label="Send report" submit={submit}>

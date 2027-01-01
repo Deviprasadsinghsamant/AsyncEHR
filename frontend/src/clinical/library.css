@@ -1,0 +1,69 @@
+.diagnosisLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.diagnosisLine > strong {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.diagnosisLine .row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.diagnosisLine select {
+  width: auto;
+}
+.diagnosisLine .btn[aria-pressed="true"] {
+  background: #e3f3ef;
+  border-color: #087968;
+}
+.codeTag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #e9f1f4;
+  font-variant-numeric: tabular-nums;
+}
+.setItems {
+  border: 1px solid #dae6e7;
+  border-radius: 14px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.setItems legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+.setItems .check span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.setItems .check small {
+  display: block;
+}
+.libraryTable,
+.weekTable {
+  overflow-x: auto;
+}
+.libraryTable table,
+.weekTable table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.libraryTable :is(th, td),
+.weekTable :is(th, td) {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.libraryTable td,
+.weekTable td {
+  font-variant-numeric: tabular-nums;
+}
