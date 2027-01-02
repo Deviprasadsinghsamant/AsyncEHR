@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 const Pharmacy = lazy(() => import("./pharmacy/Pharmacy"));
 const Housekeeping = lazy(() => import("./housekeeping/Housekeeping"));
+const Roster = lazy(() => import("./roster/Roster"));
 const Hospital = lazy(() => import("./expansion/Hospital"));
 const Bookings = lazy(() => import("./operations/Bookings"));
 const Transfers = lazy(() => import("./transfers/Transfers"));
@@ -170,6 +171,12 @@ function App() {
     return (
       <Suspense fallback={<p role="status">Loading housekeeping…</p>}>
         <Housekeeping />
+      </Suspense>
+    );
+  if (page === "/roster")
+    return (
+      <Suspense fallback={<p role="status">Loading the roster…</p>}>
+        <Roster />
       </Suspense>
     );
   if (page === "/hospital")

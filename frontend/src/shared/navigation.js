@@ -29,6 +29,7 @@ export const places = {
   "Billing & accounts": ["/billing", "wallet"],
   Pharmacy: ["/pharmacy", "pill"],
   Housekeeping: ["/housekeeping", "broom"],
+  "Roster & leave": ["/roster", "roster"],
   "Team & services": ["/desk/settings", "settings"],
 };
 const inpatient = ["Ward census", "Hospital services"];
@@ -45,6 +46,7 @@ const roles = {
       "Tests & scans",
       "Availability",
       "Catalogue",
+      "Roster & leave",
       "Codes & order sets",
       "Safety & feedback",
       "Team & services",
@@ -54,6 +56,7 @@ const roles = {
     work: ["Overview", "Queue", "Appointments", "History"],
     care: [...treating, ...inpatient],
     more: [
+      "Roster & leave",
       "Nursing intake",
       "Tests & scans",
       "Codes & order sets",
@@ -64,20 +67,34 @@ const roles = {
   Reception: {
     work: ["Overview", "Queue", "Appointments", "Patients", "Registration"],
     care: ["Tests & scans", "Referrals & transfers", "Ledger", ...inpatient],
-    more: ["History", "Availability"],
+    more: ["Roster & leave", "History", "Availability"],
   },
-  Nurse: { work: ["Nursing intake", ...inpatient] },
+  Nurse: { work: ["Nursing intake", ...inpatient, "Roster & leave"] },
   "Lab operator": {
-    work: ["Orders & results", "Tests & scans", "Hospital services"],
+    work: [
+      "Orders & results",
+      "Tests & scans",
+      "Hospital services",
+      "Roster & leave",
+    ],
   },
-  "Imaging operator": { work: ["Orders & results", "Tests & scans"] },
-  "Result verifier": { work: ["Orders & results", "Hospital services"] },
-  Cashier: { work: ["Billing & accounts"] },
+  "Imaging operator": {
+    work: ["Orders & results", "Tests & scans", "Roster & leave"],
+  },
+  "Result verifier": {
+    work: ["Orders & results", "Hospital services", "Roster & leave"],
+  },
+  Cashier: { work: ["Billing & accounts", "Roster & leave"] },
   "Finance supervisor": {
-    work: ["Billing & accounts", "Pharmacy", "Hospital services"],
+    work: [
+      "Billing & accounts",
+      "Pharmacy",
+      "Hospital services",
+      "Roster & leave",
+    ],
   },
-  Pharmacist: { work: ["Pharmacy"] },
-  Housekeeping: { work: ["Housekeeping"] },
+  Pharmacist: { work: ["Pharmacy", "Roster & leave"] },
+  Housekeeping: { work: ["Housekeeping", "Roster & leave"] },
   // A manager runs the clinic all day, and never opens clinical notes.
   "Facility admin": {
     work: [
@@ -108,6 +125,7 @@ const covering = [
 ];
 const running = [
   "Team & services",
+  "Roster & leave",
   "KPIs",
   "Ledger",
   "Pharmacy",
@@ -158,6 +176,8 @@ export function staffMenu(staff, { multi, wards, capabilities } = {}) {
       return (
         several && (!admin || Boolean(scope)) && has("facility.housekeeping")
       );
+    if (name === "Roster & leave")
+      return several && (!admin || Boolean(scope)) && has("facility.roster");
     return (
       Boolean(several) &&
       (!admin || Boolean(scope) || name === "Codes & order sets")
@@ -168,10 +188,16 @@ export function staffMenu(staff, { multi, wards, capabilities } = {}) {
     names.filter((name) => may(name) && !seen.has(name) && seen.add(name));
   const all = (part) =>
     [role, ...jobs].flatMap((job) => roles[job][part] || []);
-  const work = pick([
+  const daily = [
     ...own.work,
     ...(role === "Doctor" && scope ? ["Patients"] : []),
     ...all("work"),
+  ];
+  // Someone's own duties come after the work of every job they have.
+  const duties = daily.filter((name) => name === "Roster & leave");
+  const work = pick([
+    ...daily.filter((name) => name !== "Roster & leave"),
+    ...duties,
   ]);
   const care = pick(all("care"));
   // In a one-doctor clinic the dentist runs everything.

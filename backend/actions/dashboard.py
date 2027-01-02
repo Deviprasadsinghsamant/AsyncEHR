@@ -351,6 +351,9 @@ class Worklist:
         from backend.housekeeping.report import pending as housekeeping
 
         housekeeping(self.tx, self.actor, self.plan, self.now, self.add, locate)
+        from backend.rota.report import pending as rosters
+
+        rosters(self.tx, self.actor, self.plan, self.now, self.add, locate)
         self.site = ""
 
     def operations(self):

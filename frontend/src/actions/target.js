@@ -19,6 +19,7 @@ export function goToWork(row) {
     pharmacy: "/pharmacy",
     counter: "/pharmacy",
     housekeeping: "/housekeeping",
+    roster: "/roster",
     hospital: "/hospital",
     intake: "/nursing",
     referral: "/desk",

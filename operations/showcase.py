@@ -355,6 +355,7 @@ def build(store, code, password, seed, now=None):
     """Everything in order. Logins are saved last, so a failure leaves none behind."""
     from backend.demo_housekeeping import plan_cleaning
     from backend.demo_pharmacy import stock
+    from backend.demo_roster import plan_roster
 
     now = now or today()
     # Hashing is slow on purpose, so it happens before the clinic is touched.
@@ -368,8 +369,9 @@ def build(store, code, password, seed, now=None):
         site = departments(tx, code, live, now)
         machines(tx, site, now)
         charts = patients(tx, now, portal, secret)
-        stock(tx.get, tx.put)
-        plan_cleaning(tx.get, tx.put)
+        stock(tx.get, tx.put, now)
+        plan_cleaning(tx.get, tx.put, now)
+        plan_roster(tx.get, tx.put, now)
         tx.put(MARK, dict(charts=charts, portal=portal, at=now.isoformat()))
         tx.flush(put)
 
@@ -382,9 +384,12 @@ def build(store, code, password, seed, now=None):
 
 
 def refresh(store, code, now=None):
+    from backend.demo_roster import renew_roster
+
     def change(get, put):
         tx = Batch(get)
         added = fill_today(tx, now or today())
+        renew_roster(tx, now or today())
         tx.flush(put)
         return added
 

@@ -66,6 +66,14 @@ define(
     ("opd.parallel",),
     setup="A facility manager lists the places to clean",
 )
+define(
+    "facility.roster",
+    "Duty rosters, leave and attendance",
+    "Care",
+    STAFF_ROLES,
+    ("opd.parallel",),
+    setup="A facility manager adds the shifts and the people",
+)
 define("care.plans", "Treatment and ongoing care plans", "Care", CLINICAL, site=False)
 define(
     "diagnostics.order",
@@ -189,6 +197,7 @@ PACKAGES["legacy@1"] = PACKAGES["hospital@1"] | {
     "pharmacy.dispense",
     "pharmacy.counter",
     "facility.housekeeping",
+    "facility.roster",
     *(
         "hospital." + m
         for m in (

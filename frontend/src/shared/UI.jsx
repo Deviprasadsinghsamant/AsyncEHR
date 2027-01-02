@@ -170,8 +170,19 @@ export function Opening({ children }) {
   );
 }
 export function Tabs({ choices, value, change }) {
+  const bar = useRef();
+  // On a phone the chosen tab may be outside the strip.
+  useEffect(() => {
+    const strip = bar.current,
+      tab = strip.querySelector("[aria-pressed=true]");
+    if (!tab || strip.scrollWidth <= strip.clientWidth) return;
+    const box = strip.getBoundingClientRect(),
+      at = tab.getBoundingClientRect();
+    if (at.left < box.left || at.right > box.right)
+      strip.scrollLeft += at.left - box.left - (box.width - at.width) / 2;
+  }, [value]);
   return (
-    <nav className="tabs">
+    <nav className="tabs" ref={bar}>
       {choices.filter(Boolean).map((x) => (
         <button
           type="button"

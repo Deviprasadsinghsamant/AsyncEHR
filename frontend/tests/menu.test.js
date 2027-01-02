@@ -31,6 +31,7 @@ test("a doctor sees care, and no cleaning, pharmacy or money", () => {
     "Referrals & transfers",
   ]);
   assert.deepEqual(m.manage, []);
+  assert.ok(m.more.includes("Roster & leave"));
   for (const name of ["Housekeeping", "Pharmacy", "Registration", "Ledger"])
     assert.ok(!flat(m).includes(name), name);
 });
@@ -38,7 +39,13 @@ test("a doctor sees care, and no cleaning, pharmacy or money", () => {
 test("running the clinic stays apart from a doctor's own work", () => {
   const m = menu("Dentist", "*");
   assert.ok(m.work.length + m.care.length <= 8);
-  for (const name of ["Housekeeping", "Pharmacy", "KPIs", "Team & services"]) {
+  for (const name of [
+    "Housekeeping",
+    "Pharmacy",
+    "KPIs",
+    "Team & services",
+    "Roster & leave",
+  ]) {
     assert.ok(m.manage.includes(name), name);
     assert.ok(![...m.work, ...m.care, ...m.more].includes(name), name);
   }
@@ -132,8 +139,9 @@ test("single-task roles open on their own work only", () => {
     "Lab operator": ["Orders & results", "Tests & scans"],
     "Finance supervisor": ["Billing & accounts", "Pharmacy"],
   };
+  // Everyone finds their own duties last in the same list.
   for (const [role, names] of Object.entries(only))
-    assert.deepEqual(flat(menu(role)), names, role);
+    assert.deepEqual(flat(menu(role)), [...names, "Roster & leave"], role);
 });
 
 test("a dentist working alone keeps every tool of a small clinic", () => {
@@ -177,11 +185,12 @@ test("every role has somewhere to go, once, and wards follow the clinic", () => 
 test("switched-off features leave the menu", () => {
   const off = {
     "facility.housekeeping": false,
+    "facility.roster": false,
     "analytics.kpi": false,
     "patient.booking": false,
   };
   const names = flat(menu("Dentist", "*", { capabilities: off }));
-  for (const name of ["Housekeeping", "KPIs", "Availability"])
+  for (const name of ["Housekeeping", "KPIs", "Availability", "Roster & leave"])
     assert.ok(!names.includes(name), name);
   // Cleaning staff can still finish work that has started.
   assert.deepEqual(flat(menu("Housekeeping", "", { capabilities: off })), [

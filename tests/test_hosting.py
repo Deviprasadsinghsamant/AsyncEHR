@@ -26,6 +26,7 @@ PAGES = (
     "library",
     "pharmacy",
     "housekeeping",
+    "roster",
     "billing",
     "activate",
     "care",

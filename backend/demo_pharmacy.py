@@ -20,14 +20,14 @@ MEDICINES = (
 )
 
 
-def stock(get, put):
+def stock(get, put, now=None):
     tx = Batch(get)
     plan = tx.get(DIRECTORY_KEY)
     site = plan["primary"] if plan else ""
     person = tx.get("org-staff", {}).get("9000000066")
     if not (site and person and plan.get("operations")) or tx.get("shop-" + site):
         return
-    now = today()
+    now = now or today()
     actor = dict(id=person["id"], name=person["name"], role=person["role"])
     plan["operations"][site]["grants"][person["id"]] = "2099-12-31"
     tx.put(DIRECTORY_KEY, plan)

@@ -136,14 +136,17 @@ class Showcase(unittest.TestCase):
             self.enter(showcase.PHARMACY), "pharmacy", "shelves", facility=site
         )
         self.assertEqual(len(stock["items"]), 5)
-        clean = self.read(
-            self.enter(showcase.CLEANING), "housekeeping", "today", facility=site
-        )
-        self.assertEqual(len(clean["rows"]), 5)
+        cleaner = self.enter(showcase.CLEANING)
+        clean = self.read(cleaner, "housekeeping", "today", facility=site)
+        # The record room is cleaned at 8:00, before this clinic was set up at 10:00.
+        self.assertEqual(len(clean["rows"]), 4)
         rooms = self.read(self.enter("9000000062"), "bookings", "desk", facility=site)[
             "rooms"
         ]
         self.assertEqual([r["name"] for r in rooms], ["X-ray 1"])
+        mine = self.read(cleaner, "roster", "mine", facility=site)
+        self.assertEqual(mine["published"], [True, False])
+        self.assertTrue(any(x["shifts"] for x in mine["days"]))
 
     def test_the_queue_can_be_filled_again_on_another_day(self):
         self.build()
@@ -153,6 +156,16 @@ class Showcase(unittest.TestCase):
         self.assertEqual(showcase.refresh(self.store, "asyncbros", self.now), 6)
         board = self.enter(showcase.DOCTOR).get("/api/board").json()
         self.assertEqual({t["day"] for t in board["active"]}, {str(self.now.date())})
+        # Weeks later the sample roster is there again.
+        live = self.get("live")
+        live["subscription"]["through"] = str(self.now.date() + timedelta(days=30))
+        self.store.run(lambda get, put: put("live", live))
+        self.now += timedelta(days=21)
+        showcase.refresh(self.store, "asyncbros", self.now)
+        site = self.get(DIRECTORY_KEY)["primary"]
+        cleaner = self.enter(showcase.CLEANING)
+        mine = self.read(cleaner, "roster", "mine", facility=site)
+        self.assertEqual(mine["published"], [True, False])
 
     def test_it_refuses_a_clinic_that_is_already_set_up(self):
         with self.assertRaises(HTTPException):

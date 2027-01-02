@@ -40,7 +40,14 @@ const visits = [
   [
     second,
     "9000000000",
-    ["/bookings", "/transfers", "/safety", "/pharmacy", "/housekeeping"],
+    [
+      "/bookings",
+      "/transfers",
+      "/safety",
+      "/pharmacy",
+      "/housekeeping",
+      "/roster",
+    ],
   ],
   [
     second,
@@ -48,6 +55,7 @@ const visits = [
     ["/desk", "/registration", "/billing", "/desk/settings"],
   ],
   [second, "9000000077", ["/nursing", "/safety"]],
+  [second, "9000000078", ["/roster"]],
   [second, "9000000067", ["/housekeeping"]],
   [second, "9000000061", ["/diagnostics"]],
   [second, "9000000065", ["/billing"]],
@@ -144,6 +152,30 @@ const forms = {
     ["Settings", "Add places"],
     ["Settings", "Change Hema Housekeeping"],
     ["Settings", "Add a person"],
+  ],
+  "/roster": [
+    ["My duties"],
+    ["My duties", "Swap"],
+    ["My duties", "Ask for leave"],
+    ["My duties", "All my leave"],
+    ["Roster", "Repeat this week"],
+    ["Roster", "Print"],
+    ["Requests"],
+    ["Requests", "Open"],
+    ["Roster", "Ask the team"],
+    ["On duty now"],
+    ["Attendance"],
+    ["Attendance", "Record"],
+    ["Reports"],
+    ["Reports", "Print"],
+    ["Settings"],
+    ["Settings", "Add people"],
+    ["Settings", "Change Joseph Example"],
+    ["Settings", "Add a shift"],
+    ["Settings", "Change Nursing"],
+    ["Settings", "Add a lead"],
+    ["Settings", "Add a type"],
+    ["Settings", "Change limits"],
   ],
 };
 
@@ -372,7 +404,7 @@ try {
           let found = true;
           for (const step of steps) {
             found &&= await run(
-              `(()=>{const b=[...document.querySelectorAll("button")].find(b=>b.getClientRects().length&&((b.ariaLabel||b.textContent.trim())+":").startsWith(${JSON.stringify(step + ":")}));b?.click();return !!b})()`,
+              `(()=>{const b=[...document.querySelectorAll("button")].find(b=>b.getClientRects().length&&((b.ariaLabel||b.textContent.trim().replace(/ \\(\\d+\\)$/,""))+":").startsWith(${JSON.stringify(step + ":")}));b?.click();return !!b})()`,
             );
             await pause(900);
           }

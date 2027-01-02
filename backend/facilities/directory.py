@@ -18,6 +18,14 @@ def fingerprint(obj):
     return digest(json.dumps(obj, sort_keys=True, ensure_ascii=False))
 
 
+def on_leave(plan, account, duty, day):
+    """Leave approved on the duty roster of the same facility."""
+    return any(
+        x["site"] == duty["facility"] and x["from"] <= day <= x["through"]
+        for x in plan.get("away", {}).get(account, ())
+    )
+
+
 def joined(plan, practitioners, day):
     rows = dict(plan["items"])
     for uid, p in practitioners.items():
@@ -39,16 +47,16 @@ def joined(plan, practitioners, day):
             rows[uid] = dict(row, name="Former clinician", role="Former", enabled=False)
         elif row["kind"] == "assignment":
             person = rows[row["practitioner"]]
-            rows[uid] = dict(
+            state = duty_state(
                 row,
-                state=duty_state(
-                    row,
-                    day,
-                    person.get("enabled")
-                    and person["active"]
-                    and row["practitioner"] in practitioners,
-                ),
+                day,
+                person.get("enabled")
+                and person["active"]
+                and row["practitioner"] in practitioners,
             )
+            if state == "Active" and on_leave(plan, person["account"], row, day):
+                state = "On leave"
+            rows[uid] = dict(row, state=state)
     return rows
 
 

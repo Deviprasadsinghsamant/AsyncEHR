@@ -23,20 +23,20 @@ Each role sees its own daily work. Being allowed to open a page is not a reason 
 
 | Role | Always shown | Under **More tools** |
 | --- | --- | --- |
-| Doctor | Overview, queue, appointments, history, results, referrals | Nursing intake, tests, codes, safety, team |
-| Dentist | The same with patients and inbox | History, nursing intake, tests, availability, catalogue, codes, safety, team |
-| Reception | Overview, queue, appointments, patients, registration, tests, referrals, ledger | History, availability |
-| Nurse | Nursing intake | |
-| Lab and imaging operator | Orders and results, tests | |
-| Result verifier | Orders and results | |
-| Cashier | Billing | |
-| Finance supervisor | Billing, pharmacy | |
-| Pharmacist, housekeeping | Their own page | |
+| Doctor | Overview, queue, appointments, history, results, referrals | Roster and leave, nursing intake, tests, codes, safety, team |
+| Dentist | The same with patients and inbox | Roster and leave, history, nursing intake, tests, availability, catalogue, codes, safety, team |
+| Reception | Overview, queue, appointments, patients, registration, tests, referrals, ledger | Roster and leave, history, availability |
+| Nurse | Nursing intake, roster and leave | |
+| Lab and imaging operator | Orders and results, tests, roster and leave | |
+| Result verifier | Orders and results, roster and leave | |
+| Cashier | Billing, roster and leave | |
+| Finance supervisor | Billing, pharmacy, roster and leave | |
+| Pharmacist, housekeeping | Their own page, roster and leave | |
 | Manager (Facility admin) | Overview, queue, appointments, patients, registration, billing, every service and every setting. No clinical notes | |
 | Doctor or dentist who runs the clinic | Their own list above, with **Front desk & billing** and **Manage clinic** as closed groups | |
 | Anyone given extra work | Their own list, plus the pages of that work. See [One person, several jobs](38-one-person-several-jobs.md) | |
 
-- **Manage clinic** holds team, registration, ledger, KPIs, codes, safety, pharmacy and housekeeping. Only managers see it, as one closed line under their own work. A dentist working alone is the manager.
+- **Manage clinic** holds team, rosters, registration, ledger, KPIs, codes, safety, pharmacy and housekeeping. Only managers see it, as one closed line under their own work. A dentist working alone is the manager.
 - **Report a problem** is open to all staff where several people work in parallel. It leads to an unsafe event, a cleaning request or app support.
 - Ward census and hospital services appear only where wards are on.
 - Put a new page in the one or two roles that use it daily. Use **Manage clinic** for its settings and **Pending actions** to bring anyone else to it.

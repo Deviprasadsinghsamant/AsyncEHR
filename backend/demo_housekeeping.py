@@ -23,14 +23,14 @@ PEOPLE = ("Asha Example", "Imran Example", "Lata Example")
 LINEN = (("Bed sheet", 24), ("Pillow cover", 24), ("Blanket", 10), ("Gown", 16))
 
 
-def plan_cleaning(get, put):
+def plan_cleaning(get, put, now=None):
     tx = Batch(get)
     plan = tx.get(DIRECTORY_KEY)
     site = plan["primary"] if plan else ""
     person = tx.get("org-staff", {}).get("9000000067")
     if not (site and person) or tx.get("house-" + site):
         return
-    now = today()
+    now = now or today()
     actor = dict(id=person["id"], name=person["name"], role=person["role"])
 
     def setup(action, **d):

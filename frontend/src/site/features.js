@@ -304,6 +304,35 @@ export const teams = [
     ],
   },
   {
+    id: "roster",
+    name: "Staff rosters",
+    icon: "roster",
+    summary: "Plan the week once. Everyone sees it on their phone.",
+    items: [
+      [
+        "Weekly duty roster",
+        "Morning, evening, night and on-call shifts for each team.",
+      ],
+      [
+        "Warnings before you publish",
+        "Too few people, long weeks, short rest and shifts that overlap.",
+      ],
+      ["Leave", "Staff ask on their phone. The lead sees who else is away."],
+      [
+        "Shift swaps and cover",
+        "Colleagues agree first. The team can offer to take an open shift.",
+      ],
+      [
+        "Attendance",
+        "Staff sign in and out. Leads correct mistakes and give a reason.",
+      ],
+      [
+        "Monthly hours",
+        "Hours, late days, nights and leave, ready for your payroll sheet.",
+      ],
+    ],
+  },
+  {
     id: "security",
     name: "Privacy and security",
     icon: "lock",

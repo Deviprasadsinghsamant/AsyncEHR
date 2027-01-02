@@ -12,6 +12,7 @@ import json
 import re
 from collections import Counter
 from contextlib import closing
+from datetime import date, timedelta
 from getpass import getpass
 from pathlib import Path
 
@@ -60,6 +61,8 @@ KEEP = (
     "package-",
     "transfer-",
     "shop-",
+    "house-",
+    "rota-",
     "catalogue",
     "audit-",
 )
@@ -138,7 +141,9 @@ Open index.html to find a patient. Each patient page holds the profile and every
 signed document, including report pages. It opens in any browser without internet.
 pharmacy-bills, pharmacy-stock, pharmacy-purchases and schedule-h1-register list what
 the clinic's own pharmacy sold, holds and bought. cleaning-rounds, cleaning-requests,
-linen-register and medical-waste hold the housekeeping records. registers.html holds police cases, incidents, feedback, disease reports, implants,
+linen-register and medical-waste hold the housekeeping records. duty-roster,
+staff-leave and attendance hold the published rosters, leave and times of your staff.
+registers.html holds police cases, incidents, feedback, disease reports, implants,
 referrals and transfers.
 
 The CSV files open in a spreadsheet. Amounts are in rupees. Times are India time.
@@ -355,6 +360,104 @@ def pharmacy(rows, folder):
             [x[k] for k in fields]
             for x in sorted(sold, key=lambda x: (x["at"], x["medicine"]))
         ),
+    )
+
+
+def duties(rows, folder):
+    """Published rosters, leave and attendance. Drafts are left out."""
+    site, day = "[0-9a-f]{32}", r"\d{4}-\d\d-\d\d"
+    books = [rows[k] for k in keys(rows, "rota-", site)]
+    people = {k: x for book in books for k, x in book["people"].items()}
+    names = {k: x["name"] for k, x in people.items()}
+    names |= {x["id"]: x["name"] for x in rows.get("org-staff", {}).values()}
+    teams = {k: x["name"] for book in books for k, x in book["teams"].items()}
+    kinds = {k: x["name"] for book in books for k, x in book["kinds"].items()}
+
+    def roster():
+        for key in sorted(
+            keys(rows, "rota-week-", f"{site}-{day}"), key=lambda k: k[-10:]
+        ):
+            first = date.fromisoformat(key[-10:])
+            # The team names of this facility only.
+            book = rows.get("rota-" + key[10:42], {})
+            for team, x in sorted(rows[key]["live"].items()):
+                name = book.get("teams", {}).get(team, {}).get("name", "")
+                for pid, cells in x["cells"].items():
+                    who = x["people"][pid]
+                    for i, cell in enumerate(cells):
+                        when = str(first + timedelta(days=i))
+                        if cell == "off":
+                            yield when, name, who["name"], who["post"], "Day off"
+                        for k in cell.split("+") if cell not in ("", "off") else ():
+                            s = x["shifts"][k]
+                            yield (
+                                *(when, name, who["name"], who["post"], s["name"]),
+                                *(s["starts"], s["ends"], "Yes" if s["call"] else ""),
+                            )
+
+    folder.table(
+        "duty-roster",
+        "Day,Team,Name,Work,Shift,Starts,Ends,On call".split(","),
+        ((*row, "", "", "")[:8] for row in roster()),
+    )
+    leaves = sorted(
+        (
+            (x["from"], names.get(key[43:75], ""), x)
+            for key in keys(rows, "rota-own-", rf"{site}-{site}-\d{{4}}")
+            for x in rows[key]["rows"].values()
+        ),
+        key=lambda x: x[:2],
+    )
+    folder.table(
+        "staff-leave",
+        "Name,Leave,From,Until,Half,Days,Status,Reason,Asked,Answered,Answered by,"
+        "Answer".split(","),
+        (
+            (
+                *(name, kinds.get(x["leave"], ""), x["from"], x["through"], x["half"]),
+                *(x["days"], x["state"], x["note"], x["at"]),
+                *((x.get("decided") or {}).get(k, "") for k in ("at", "by", "note")),
+            )
+            for _, name, x in leaves
+        ),
+    )
+
+    def clock(n):
+        if n is None:
+            return ""
+        late = " next day" if n >= 1440 else ""
+        return f"{n // 60 % 24:02}:{n % 60:02}{late}"
+
+    def times():
+        for key in sorted(
+            keys(rows, "rota-day-", f"{site}-{day}"), key=lambda k: k[-10:]
+        ):
+            for pid, x in sorted(
+                rows[key].items(), key=lambda x: names.get(x[0], "").casefold()
+            ):
+                person = people.get(pid, {})
+                row = (
+                    key[-10:],
+                    names.get(pid, ""),
+                    person.get("code", ""),
+                    teams.get(person.get("team"), ""),
+                )
+                log = "; ".join(
+                    f"{y['was']} until {y['at']}, {y['by']}: {y['note']}"
+                    for y in x["log"]
+                )
+                for turn in x["times"] or [dict(a=None, b=None)]:
+                    yield (
+                        *(*row, clock(turn["a"]), clock(turn["b"])),
+                        *("Yes" if x.get("absent") else "", x["by"], log),
+                    )
+
+    folder.table(
+        "attendance",
+        "Day,Name,Staff number,Team,Came,Left,Absent,Recorded by,Corrections".split(
+            ","
+        ),
+        times(),
     )
 
 
@@ -647,6 +750,7 @@ def export(rows, folder, clinic, restricted=False):
     )
     pharmacy(rows, folder)
     housekeeping(rows, folder)
+    duties(rows, folder)
     entries = [rows[k] for k in keys(rows, "safety-", "[0-9a-f]{32}")]
     moves = [rows[k] for k in keys(rows, "transfer-", "[0-9a-f]{32}")]
     carried = [rows[k] for k in keys(rows, "implant-", "[0-9a-f]{32}")]

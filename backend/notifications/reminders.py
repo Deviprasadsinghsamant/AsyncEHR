@@ -17,6 +17,11 @@ WORKFLOW_STAFF = (
     "Cashier",
     "Result verifier",
     "Facility admin",
+    "Nurse",
+    "Pharmacist",
+    "Lab operator",
+    "Imaging operator",
+    "Housekeeping",
 )
 
 

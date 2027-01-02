@@ -41,6 +41,75 @@ class Handover(unittest.TestCase):
         self.patient = "patient-" + case.pid
         self.uid = case.pid
 
+    def test_rosters_leave_and_attendance(self):
+        site, who = uuid4().hex, uuid4().hex
+        shifts = {
+            "s1": dict(name="Night", starts="23:00", ends="07:00", call=False),
+            "s2": dict(name="On call", starts="20:00", ends="08:00", call=True),
+        }
+        self.rows |= {
+            "rota-" + site: dict(
+                people={who: dict(name=HARMFUL, code="N-7", team="t1")},
+                teams={"t1": dict(name="Nursing")},
+                kinds={"k1": dict(name="Casual leave")},
+            ),
+            f"rota-week-{site}-2026-12-28": dict(
+                draft={who: ["s1"] * 7},
+                live={
+                    "t1": dict(
+                        shifts=shifts,
+                        people={who: dict(name=HARMFUL, post="Nurse")},
+                        cells={who: ["s1", "off", "", "", "", "", "s1+s2"]},
+                    )
+                },
+            ),
+            f"rota-own-{site}-{who}-2027": dict(
+                rows={
+                    "a": {
+                        "from": "2027-01-05",
+                        "through": "2027-01-06",
+                        "leave": "k1",
+                        "half": "",
+                        "days": 2,
+                        "state": "Asked",
+                        "note": "Family",
+                        "at": "2026-12-30T10:00",
+                    }
+                }
+            ),
+            f"rota-day-{site}-2026-12-28": {
+                who: dict(
+                    times=[dict(a=1380, b=1860)],
+                    absent=False,
+                    by="Lead",
+                    log=[
+                        dict(was="Absent", at="2026-12-29", by="Lead", note="Mistake")
+                    ],
+                )
+            },
+        }
+        self.run_export()
+        rows = table(self.root, "duty-roster")
+        self.assertEqual(
+            [(r["Day"], r["Shift"], r["On call"]) for r in rows],
+            [
+                ("2026-12-28", "Night", ""),
+                ("2026-12-29", "Day off", ""),
+                ("2027-01-03", "Night", ""),
+                ("2027-01-03", "On call", "Yes"),
+            ],
+        )
+        self.assertEqual({r["Team"] for r in rows}, {"Nursing"})
+        self.assertFalse(any(r["Name"].startswith("=") for r in rows))
+        leave = table(self.root, "staff-leave")
+        self.assertEqual(
+            [(r["Leave"], r["Until"], r["Days"], r["Status"]) for r in leave],
+            [("Casual leave", "2027-01-06", "2", "Asked")],
+        )
+        day = table(self.root, "attendance")[0]
+        self.assertEqual((day["Came"], day["Left"]), ("23:00", "07:00 next day"))
+        self.assertIn("Mistake", day["Corrections"])
+
     def run_export(self, **options):
         with fixture(list(self.rows.items())):
             blob = saved(None, SCOPE, self.secret)

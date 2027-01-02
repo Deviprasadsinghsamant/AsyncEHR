@@ -423,5 +423,8 @@ def outpatient(store, cookie, demo, clock):
     from backend.api.housekeeping import mount as housekeeping
 
     housekeeping(router, run, Mutation, lambda: hospital_enabled(demo()))
+    from backend.api.rota import mount as rosters
+
+    rosters(router, run, Mutation)
     mount(router, run, Mutation)
     return router

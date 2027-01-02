@@ -49,6 +49,11 @@ export function useReminderControls(staff) {
         "Finance supervisor",
         "Result verifier",
         "Facility admin",
+        "Nurse",
+        "Pharmacist",
+        "Lab operator",
+        "Imaging operator",
+        "Housekeeping",
       ].includes(staff.role) &&
       staff.scope !== "Patient"
     )

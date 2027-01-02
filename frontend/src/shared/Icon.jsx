@@ -53,6 +53,12 @@ const shapes = {
       <path d="M7 3v4m10-4v4M3 10h18M8 14h.1m4 0h.1m4 0h.1M8 17h.1m4 0h.1" />
     </>
   ),
+  roster: (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="3" />
+      <path d="M7 3v4m10-4v4M3 10h18M8.5 15.5l2.5 2.5 4.5-5" />
+    </>
+  ),
   history: (
     <>
       <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v6l3 2" />
